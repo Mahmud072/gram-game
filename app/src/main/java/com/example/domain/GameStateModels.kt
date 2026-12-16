@@ -78,6 +78,7 @@ enum class InteractableType {
     COW_SITE,
     MOSQUE,
     SCHOOL,
+    VILLAGER_NPC,
 }
 
 data class InteractableZone(
@@ -87,6 +88,7 @@ data class InteractableZone(
     val z: Float,
     val radius: Float = VillageConstants.INTERACT_RANGE_METERS,
     val plotId: Int? = null,
+    val npcId: String? = null,
 )
 
 enum class OverlayScreen {
@@ -102,6 +104,7 @@ enum class OverlayScreen {
     POND_GHAT,
     ANIMAL_SHELTER,
     MISSIONS,
+    NPC_DIALOGUE,
 }
 
 data class LoadedSaveSnapshot(
@@ -133,6 +136,7 @@ data class SimulationHudSnapshot(
     val weatherDurationLeftMinutes: Float = 240f,
     val totalElapsedGameMinutes: Double = VillageConstants.STARTING_TIME_MINUTES.toDouble(),
     val nearbyInteractable: InteractableZone? = null,
+    val nearbyNpcId: String? = null,
     val isRunning: Boolean = false,
     val isGrounded: Boolean = true,
     val activeCameraMode: CameraMode = CameraMode.THIRD_PERSON,
@@ -193,6 +197,9 @@ data class GameUiState(
     val activeInteractable: InteractableZone? = null,
     val selectedPlotId: Int? = null,
     val selectedShelterBuildingId: String? = null,
+    val activeNpcId: String? = null,
+    val npcDialogueTopic: DialogueTopic = DialogueTopic.GREETING,
+    val npcDialogueIndex: Int = 0,
     val moneyTaka: Long = VillageConstants.STARTING_MONEY_TAKA,
     val energyCondition: Int = FarmingBalance.ENERGY_MAX,
     val inventory: List<InventoryEntity> = emptyList(),

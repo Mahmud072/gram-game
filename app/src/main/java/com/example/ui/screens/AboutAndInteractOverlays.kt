@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Warning
@@ -42,6 +45,8 @@ import com.example.data.db.BuildingEntity
 import com.example.domain.FarmingBalance
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
+import com.example.domain.NpcDialogueCatalog
+import com.example.domain.NpcIds
 import com.example.domain.formatNumberLocalized
 
 @Composable
@@ -136,6 +141,7 @@ fun AboutOverlay(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InteractSheetOverlay(
     zone: InteractableZone,
@@ -149,10 +155,12 @@ fun InteractSheetOverlay(
     mainHouse: BuildingEntity? = null,
     ownedQuantity: (String) -> Int = { 0 },
     onUpgradeMainHouse: () -> Unit = {},
+    onTalkToTeaKeeper: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
     val isHomeDoor = zone.type == InteractableType.HOME_DOOR
+    val isTeaStall = zone.type == InteractableType.TEA_STALL
     val descRes = when (zone.type) {
         InteractableType.HOME_DOOR -> R.string.interact_home_desc
         InteractableType.FARMLAND, InteractableType.CROP_PLOT -> R.string.interact_farmland_desc
@@ -163,12 +171,13 @@ fun InteractSheetOverlay(
         InteractableType.MARKET_STALL -> R.string.interact_market_desc
         InteractableType.MOSQUE -> R.string.interact_mosque_desc
         InteractableType.SCHOOL -> R.string.interact_school_desc
+        InteractableType.VILLAGER_NPC -> R.string.interact_tea_desc
     }
     ModalScrimBox(modifier = modifier) {
         Surface(
             modifier = Modifier
-                .widthIn(min = 340.dp, max = if (isHomeDoor) 580.dp else 500.dp)
-                .fillMaxWidth(if (isHomeDoor) 0.84f else 0.78f),
+                .widthIn(min = 340.dp, max = if (isHomeDoor || isTeaStall) 580.dp else 500.dp)
+                .fillMaxWidth(if (isHomeDoor || isTeaStall) 0.86f else 0.78f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
@@ -198,10 +207,10 @@ fun InteractSheetOverlay(
                         onUpgrade = onUpgradeMainHouse,
                     )
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (zone.type == InteractableType.HOME_DOOR) {
                         Button(
@@ -221,6 +230,25 @@ fun InteractSheetOverlay(
                             )
                         }
                     } else if (zone.type == InteractableType.TEA_STALL) {
+                        OutlinedButton(
+                            onClick = onTalkToTeaKeeper,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("interact_tea_talk_button"),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.interact_talk_to_keeper,
+                                    stringResource(NpcDialogueCatalog.nameRes(NpcIds.KARIM_TEA)),
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         val isEnergyFull = energyCondition >= FarmingBalance.ENERGY_MAX
                         val canAfford = moneyTaka >= FarmingBalance.TEA_PRICE_TAKA
                         val teaLabel = when {

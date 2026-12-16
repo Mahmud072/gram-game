@@ -33,25 +33,26 @@ object Matrix4Util {
         rotYRad: Float = 0f,
         rotZRad: Float = 0f,
         out: FloatArray = FloatArray(16),
+        scale: Float = 1f,
     ): FloatArray {
         val cx = cos(rotXRad); val sx = sin(rotXRad)
         val cy = cos(rotYRad); val sy = sin(rotYRad)
         val cz = cos(rotZRad); val sz = sin(rotZRad)
 
         // R = Ry * Rx * Rz (column-major)
-        out[0] = cy * cz + sy * sx * sz
-        out[1] = cx * sz
-        out[2] = -sy * cz + cy * sx * sz
+        out[0] = (cy * cz + sy * sx * sz) * scale
+        out[1] = (cx * sz) * scale
+        out[2] = (-sy * cz + cy * sx * sz) * scale
         out[3] = 0f
 
-        out[4] = -cy * sz + sy * sx * cz
-        out[5] = cx * cz
-        out[6] = sy * sz + cy * sx * cz
+        out[4] = (-cy * sz + sy * sx * cz) * scale
+        out[5] = (cx * cz) * scale
+        out[6] = (sy * sz + cy * sx * cz) * scale
         out[7] = 0f
 
-        out[8] = sy * cx
-        out[9] = -sx
-        out[10] = cy * cx
+        out[8] = (sy * cx) * scale
+        out[9] = (-sx) * scale
+        out[10] = (cy * cx) * scale
         out[11] = 0f
 
         out[12] = tx

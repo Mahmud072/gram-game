@@ -260,10 +260,16 @@ fun SettingsOverlay(
                         onClick = { onGraphicsChange(GraphicsQuality.HIGH) },
                     )
                 }
+                val graphicsNoteRes = when (settings.graphicsQuality) {
+                    GraphicsQuality.LOW -> R.string.settings_graphics_low_note
+                    GraphicsQuality.MEDIUM -> R.string.settings_graphics_medium_note
+                    GraphicsQuality.HIGH -> R.string.settings_graphics_high_note
+                }
                 Text(
-                    text = stringResource(R.string.settings_graphics_note),
+                    text = stringResource(graphicsNoteRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("settings_graphics_profile_note"),
                 )
 
                 // Camera Mode

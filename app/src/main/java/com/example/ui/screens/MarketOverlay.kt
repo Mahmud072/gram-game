@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -91,6 +92,7 @@ fun MarketOverlay(
     onSell: (itemId: String, quantity: Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onTalkToShopkeeper: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -166,6 +168,26 @@ fun MarketOverlay(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onTalkToShopkeeper,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("market_talk_shopkeeper_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.ChatBubbleOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.interact_talk_chip),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                        )
                     }
                     IconButton(
                         onClick = onClose,

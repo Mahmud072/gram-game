@@ -22,6 +22,7 @@ import com.example.domain.AnimalZones
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
 import com.example.domain.CropGrowthEngine
+import com.example.domain.DialogueTopic
 import com.example.domain.EconomyResult
 import com.example.domain.FarmActionResult
 import com.example.domain.FarmingBalance
@@ -33,6 +34,7 @@ import com.example.domain.InteractableZone
 import com.example.domain.LivestockActionResult
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.MissionClaimResult
+import com.example.domain.NpcCatalog
 import com.example.domain.OverlayScreen
 import com.example.domain.PlotQuickAction
 import com.example.domain.SaveStatePayload
@@ -67,6 +69,7 @@ sealed interface EngineCommand {
     data class SyncBuildings(val buildings: List<BuildingEntity>) : EngineCommand
     data class SyncAnimals(val animals: List<AnimalEntity>) : EngineCommand
     data object PlayInteractAnim : EngineCommand
+    data class SetActiveTalkNpc(val npcId: String?) : EngineCommand
 }
 
 class GameViewModel(
@@ -133,7 +136,8 @@ class GameViewModel(
                     OverlayScreen.MARKET,
                     OverlayScreen.POND_GHAT,
                     OverlayScreen.ANIMAL_SHELTER,
-                    OverlayScreen.MISSIONS -> AudioDuckMode.OVERLAY
+                    OverlayScreen.MISSIONS,
+                    OverlayScreen.NPC_DIALOGUE -> AudioDuckMode.OVERLAY
                 }
                 audioManager.setDuckMode(duck)
             }
@@ -275,6 +279,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
         when (zone.type) {
             InteractableType.MARKET_STALL -> openMarket()
+            InteractableType.VILLAGER_NPC -> zone.npcId?.let { openNpcDialogue(it, playClick = false) }
             InteractableType.CROP_PLOT -> {
                 val plotId = zone.plotId ?: return
                 val plot = _uiState.value.cropPlots.firstOrNull { it.plotId == plotId } ?: return
@@ -386,6 +391,60 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.MISSIONS) }
+    }
+
+    fun openNpcDialogue(npcId: String, playClick: Boolean = true) {
+        val current = _uiState.value.overlay
+        if (current != OverlayScreen.PLAYING &&
+            current != OverlayScreen.INTERACT &&
+            current != OverlayScreen.MARKET
+        ) return
+        if (NpcCatalog.byId(npcId) == null) return
+        if (playClick) audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetPaused(true))
+        dispatchEngine(EngineCommand.SetActiveTalkNpc(npcId))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.NPC_DIALOGUE,
+                activeInteractable = null,
+                activeNpcId = npcId,
+                npcDialogueTopic = DialogueTopic.GREETING,
+                npcDialogueIndex = 0,
+            )
+        }
+    }
+
+    fun selectNpcDialogueTopic(topic: DialogueTopic) {
+        if (_uiState.value.overlay != OverlayScreen.NPC_DIALOGUE) return
+        if (_uiState.value.npcDialogueTopic == topic) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        _uiState.update {
+            it.copy(
+                npcDialogueTopic = topic,
+                npcDialogueIndex = 0,
+            )
+        }
+    }
+
+    fun nextNpcDialogueLine() {
+        if (_uiState.value.overlay != OverlayScreen.NPC_DIALOGUE) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        _uiState.update { it.copy(npcDialogueIndex = it.npcDialogueIndex + 1) }
+    }
+
+    fun openMarketFromDialogue() {
+        if (_uiState.value.overlay != OverlayScreen.NPC_DIALOGUE) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.MARKET,
+                activeNpcId = null,
+            )
+        }
+        viewModelScope.launch {
+            persistCurrentState(showToast = false)
+        }
     }
 
     fun tillPlot(plotId: Int) {
@@ -710,6 +769,7 @@ class GameViewModel(
         viewModelScope.launch {
             val snapshot = repository.loadActiveSave() ?: return@launch
             lastObservedWeather = snapshot.world.weather
+            dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
             _uiState.update {
                 it.copy(
@@ -720,6 +780,7 @@ class GameViewModel(
                     activeInteractable = null,
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
+                    activeNpcId = null,
                 )
             }
         }
@@ -743,6 +804,7 @@ class GameViewModel(
         viewModelScope.launch {
             val snapshot = repository.startNewGame()
             lastObservedWeather = snapshot.world.weather
+            dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
             _uiState.update {
                 it.copy(
@@ -754,6 +816,7 @@ class GameViewModel(
                     activeInteractable = null,
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
+                    activeNpcId = null,
                 )
             }
             emitToast(UiToast.NewGameStarted)
@@ -769,6 +832,7 @@ class GameViewModel(
 
     fun resumeGame() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
         dispatchEngine(EngineCommand.SetPaused(false))
         _uiState.update {
             it.copy(
@@ -776,6 +840,7 @@ class GameViewModel(
                 activeInteractable = null,
                 selectedPlotId = null,
                 selectedShelterBuildingId = null,
+                activeNpcId = null,
             )
         }
     }
@@ -815,6 +880,7 @@ class GameViewModel(
         viewModelScope.launch {
             persistCurrentState(showToast = false)
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
+            dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.EnterMenuOrbit)
             _uiState.update {
                 it.copy(
@@ -822,6 +888,7 @@ class GameViewModel(
                     activeInteractable = null,
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
+                    activeNpcId = null,
                 )
             }
         }
@@ -966,6 +1033,7 @@ class GameViewModel(
             OverlayScreen.POND_GHAT,
             OverlayScreen.ANIMAL_SHELTER,
             OverlayScreen.MISSIONS,
+            OverlayScreen.NPC_DIALOGUE,
         )
         if (inWorld) {
             viewModelScope.launch {

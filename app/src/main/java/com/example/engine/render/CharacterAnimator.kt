@@ -6,19 +6,22 @@ import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
 import com.google.android.filament.gltfio.FilamentAsset
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Animates the playable character asset.
- * - If the dropped-in player_villager.glb contains skeletal/node glTF animation clips,
- *   Filament's Animator plays the matching clip automatically.
- * - Otherwise, smoothly drives the starter articulated villager's hierarchical limb nodes
- *   (pelvis, torso, head, arm_left, arm_right, leg_left, leg_right).
+ * Animates a playable or NPC articulated character asset.
+ * - If the glTF asset contains skeletal/node animation clips, Filament's Animator plays the
+ *   matching clip automatically.
+ * - Otherwise, smoothly drives the hierarchical limb nodes (pelvis, torso, head, arm_left,
+ *   arm_right, leg_left, leg_right) anchored to each node's actual bind translation so characters
+ *   of different heights and silhouettes (including saree-draped villagers) never float or detach.
  */
 class CharacterAnimator(
-    private val engine: Engine,
+    engine: Engine,
     private val asset: FilamentAsset,
+    private val legStrideScale: Float = 1.0f,
 ) {
     private val tm = engine.transformManager
     private val pelvis = asset.getFirstEntityByName("pelvis")
@@ -32,6 +35,14 @@ class CharacterAnimator(
     private val hasEmbeddedClips: Boolean = asset.instance.animator.animationCount > 0
     private val matScratch = FloatArray(16)
     private var isAddedToScene = true
+
+    private val pelvisBind = readBindTranslation(pelvis, 0f, 0.90f, 0f)
+    private val torsoBind = readBindTranslation(torso, 0f, 0.06f, 0f)
+    private val headBind = readBindTranslation(head, 0f, 0.56f, 0f)
+    private val armLeftBind = readBindTranslation(armLeft, -0.24f, 0.46f, 0f)
+    private val armRightBind = readBindTranslation(armRight, 0.24f, 0.46f, 0f)
+    private val legLeftBind = readBindTranslation(legLeft, -0.105f, -0.02f, 0f)
+    private val legRightBind = readBindTranslation(legRight, 0.105f, -0.02f, 0f)
 
     fun setVisible(scene: Scene, visible: Boolean) {
         if (visible == isAddedToScene) return
@@ -50,6 +61,30 @@ class CharacterAnimator(
         yawDegrees: Float,
         anim: CharacterAnimState,
     ) {
+        updatePose(
+            posX = posX,
+            posY = posY,
+            posZ = posZ,
+            yawDegrees = yawDegrees,
+            stridePhase = anim.stridePhase,
+            speedRatio = anim.speedRatio,
+            isGrounded = anim.isGrounded,
+            interactProgress = anim.interactProgress,
+            idleTime = anim.idleTime,
+        )
+    }
+
+    fun updatePose(
+        posX: Float,
+        posY: Float,
+        posZ: Float,
+        yawDegrees: Float,
+        stridePhase: Float,
+        speedRatio: Float,
+        isGrounded: Boolean,
+        interactProgress: Float,
+        idleTime: Float,
+    ) {
         val rootInst = tm.getInstance(asset.root)
         if (rootInst != 0) {
             tm.setTransform(rootInst, Matrix4Util.trsYaw(posX, posY, posZ, yawDegrees, 1f, matScratch))
@@ -59,53 +94,64 @@ class CharacterAnimator(
             val animator = asset.instance.animator
             val clipCount = animator.animationCount
             val clipIdx = when {
-                anim.speedRatio > 0.72f && clipCount > 2 -> 2
-                anim.speedRatio > 0.08f && clipCount > 1 -> 1
+                speedRatio > 0.72f && clipCount > 2 -> 2
+                speedRatio > 0.08f && clipCount > 1 -> 1
                 else -> 0
             }
             val duration = animator.getAnimationDuration(clipIdx).coerceAtLeast(0.1f)
-            animator.applyAnimation(clipIdx, (anim.idleTime % duration))
+            animator.applyAnimation(clipIdx, (idleTime % duration))
             animator.updateBoneMatrices()
             return
         }
 
-        val moveAmt = anim.speedRatio.coerceIn(0f, 1f)
-        val strideSin = sin(anim.stridePhase)
-        val strideCos = cos(anim.stridePhase)
-        val breathe = sin(anim.idleTime * 2.3f)
+        val moveAmt = speedRatio.coerceIn(0f, 1f)
+        val strideSin = sin(stridePhase)
+        val strideCos = cos(stridePhase)
+        val breathe = sin(idleTime * 2.3f)
 
         // Subtle pelvis bob synchronized to footsteps
-        val bobY = if (anim.isGrounded) {
-            0.90f + kotlin.math.abs(strideCos) * 0.045f * moveAmt + breathe * 0.008f
+        val bobY = if (isGrounded) {
+            pelvisBind[1] + abs(strideCos) * 0.042f * moveAmt + breathe * 0.008f
         } else {
-            0.94f
+            pelvisBind[1] + 0.04f
         }
-        setLocal(pelvis, 0f, bobY, 0f, rotX = 0f, rotY = strideSin * 0.06f * moveAmt)
+        setLocal(pelvis, pelvisBind[0], bobY, pelvisBind[2], rotX = 0f, rotY = strideSin * 0.06f * moveAmt)
 
         // Slight forward lean when running/walking
         val leanX = 0.05f * moveAmt + if (moveAmt > 0.7f) 0.10f * (moveAmt - 0.7f) else 0f
-        setLocal(torso, 0f, 0.06f, 0f, rotX = leanX, rotY = -strideSin * 0.08f * moveAmt)
-        setLocal(head, 0f, 0.56f, 0f, rotX = -leanX * 0.55f + breathe * 0.015f, rotY = 0f)
+        setLocal(torso, torsoBind[0], torsoBind[1], torsoBind[2], rotX = leanX, rotY = -strideSin * 0.08f * moveAmt)
+        setLocal(head, headBind[0], headBind[1], headBind[2], rotX = -leanX * 0.55f + breathe * 0.015f, rotY = 0f)
 
-        // Leg stride swing
-        val legAmp = 0.72f * moveAmt
-        if (anim.isGrounded) {
-            setLocal(legLeft, -0.105f, -0.02f, 0f, rotX = -strideSin * legAmp)
-            setLocal(legRight, 0.105f, -0.02f, 0f, rotX = strideSin * legAmp)
+        // Leg stride swing scaled gently per silhouette (e.g. shorter swing for draped saree)
+        val legAmp = 0.72f * moveAmt * legStrideScale
+        if (isGrounded) {
+            setLocal(legLeft, legLeftBind[0], legLeftBind[1], legLeftBind[2], rotX = -strideSin * legAmp)
+            setLocal(legRight, legRightBind[0], legRightBind[1], legRightBind[2], rotX = strideSin * legAmp)
         } else {
-            setLocal(legLeft, -0.105f, -0.02f, 0f, rotX = -0.32f)
-            setLocal(legRight, 0.105f, -0.02f, 0f, rotX = 0.28f)
+            setLocal(legLeft, legLeftBind[0], legLeftBind[1], legLeftBind[2], rotX = -0.32f * legStrideScale)
+            setLocal(legRight, legRightBind[0], legRightBind[1], legRightBind[2], rotX = 0.28f * legStrideScale)
         }
 
         // Opposite arm swing + forward interact reach on right arm
         val armAmp = 0.58f * moveAmt
-        val interactSwing = if (anim.interactProgress > 0f) {
-            -sin(anim.interactProgress * PI.toFloat()) * 1.15f
+        val interactSwing = if (interactProgress > 0f) {
+            -sin(interactProgress * PI.toFloat()) * 1.15f
         } else {
             0f
         }
-        setLocal(armLeft, -0.24f, 0.46f, 0f, rotX = strideSin * armAmp, rotZ = 0.06f)
-        setLocal(armRight, 0.24f, 0.46f, 0f, rotX = -strideSin * armAmp + interactSwing, rotZ = -0.06f)
+        setLocal(armLeft, armLeftBind[0], armLeftBind[1], armLeftBind[2], rotX = strideSin * armAmp, rotZ = 0.06f)
+        setLocal(armRight, armRightBind[0], armRightBind[1], armRightBind[2], rotX = -strideSin * armAmp + interactSwing, rotZ = -0.06f)
+    }
+
+    private fun readBindTranslation(entity: Int, defX: Float, defY: Float, defZ: Float): FloatArray {
+        if (entity != 0 && EntityManager.get().isAlive(entity)) {
+            val inst = tm.getInstance(entity)
+            if (inst != 0) {
+                tm.getTransform(inst, matScratch)
+                return floatArrayOf(matScratch[12], matScratch[13], matScratch[14])
+            }
+        }
+        return floatArrayOf(defX, defY, defZ)
     }
 
     private fun setLocal(

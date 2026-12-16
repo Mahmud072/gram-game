@@ -49,6 +49,7 @@ class AnimalAndFishRenderer(
         val targetZ = FloatArray(capacity)
         val waitTimer = FloatArray(capacity)
         val phase = FloatArray(capacity)
+        var pendingDt: Float = 0f
     }
 
     private val chickens: LandFlockPool
@@ -57,6 +58,7 @@ class AnimalAndFishRenderer(
 
     private val fishInstances: List<FilamentInstance>
     private var activeFishCount: Int = 0
+    private var fishPendingDt: Float = 0f
     private var fishProgress: Float = 0f
     private var fishReady: Boolean = false
     private val fishAngle = FloatArray(LivestockBalance.POND_BATCH_FISH_COUNT)
@@ -165,12 +167,53 @@ class AnimalAndFishRenderer(
         }
     }
 
-    fun stepAnimation(dt: Float) {
+    fun stepAnimation(
+        dt: Float,
+        cameraX: Float = 0f,
+        cameraZ: Float = 0f,
+        frameTick: Int = 0,
+        lodProfile: LodProfile? = null,
+    ) {
         val clampedDt = dt.coerceIn(0.0f, 0.05f)
-        if (chickens.activeCount > 0) stepFlock(chickens, clampedDt)
-        if (ducks.activeCount > 0) stepFlock(ducks, clampedDt)
-        if (cows.activeCount > 0) stepFlock(cows, clampedDt)
-        if (activeFishCount > 0) stepFish(clampedDt)
+        if (chickens.activeCount > 0) stepFlockThrottled(chickens, clampedDt, cameraX, cameraZ, frameTick, lodProfile)
+        if (ducks.activeCount > 0) stepFlockThrottled(ducks, clampedDt, cameraX, cameraZ, frameTick + 1, lodProfile)
+        if (cows.activeCount > 0) stepFlockThrottled(cows, clampedDt, cameraX, cameraZ, frameTick + 2, lodProfile)
+        if (activeFishCount > 0) {
+            fishPendingDt += clampedDt
+            val skip = if (lodProfile != null) {
+                val dx = VillageTerrainMath.POND_CENTER_X - cameraX
+                val dz = VillageTerrainMath.POND_CENTER_Z - cameraZ
+                VillageLodPolicy.shouldSkipAnimationFrame(dx * dx + dz * dz, frameTick + 3, lodProfile)
+            } else {
+                false
+            }
+            if (!skip) {
+                val stepDt = fishPendingDt.coerceAtMost(0.10f)
+                fishPendingDt = 0f
+                stepFish(stepDt)
+            }
+        }
+    }
+
+    private fun stepFlockThrottled(
+        pool: LandFlockPool,
+        clampedDt: Float,
+        cameraX: Float,
+        cameraZ: Float,
+        tick: Int,
+        lodProfile: LodProfile?,
+    ) {
+        pool.pendingDt += clampedDt
+        if (lodProfile != null) {
+            val dx = pool.centerX - cameraX
+            val dz = pool.centerZ - cameraZ
+            if (VillageLodPolicy.shouldSkipAnimationFrame(dx * dx + dz * dz, tick, lodProfile)) {
+                return
+            }
+        }
+        val stepDt = pool.pendingDt.coerceAtMost(0.10f)
+        pool.pendingDt = 0f
+        stepFlock(pool, stepDt)
     }
 
     private fun initFlock(pool: LandFlockPool) {

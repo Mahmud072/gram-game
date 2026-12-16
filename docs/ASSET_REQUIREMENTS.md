@@ -1,6 +1,6 @@
 # Amar Gram (আমার গ্রাম) — Asset Requirements & Inventory
 
-All 50 3D models currently shipped under `app/src/main/assets/models/` (27 from Milestone 1 + 14 from Milestone 2 + 9 added in Milestone 3) are **real, spec-compliant binary glTF 2.0 (`.glb`) starter/placeholder assets** wrapped in photorealistic and procedural PBR textures. They are **not** final studio-sculpted photorealistic scans.
+All 63 3D models currently shipped under `app/src/main/assets/models/` (27 from Milestone 1 + 14 from Milestone 2 + 9 from Milestone 3 + 13 added in Milestone 4) are **real, spec-compliant binary glTF 2.0 (`.glb`) starter/placeholder assets** wrapped in photorealistic and procedural PBR textures. They are **not** final studio-sculpted photorealistic scans.
 
 ## Drop-In Replacement Contract (Zero Code Changes)
 - **Format:** Binary glTF 2.0 (`.glb`), right-handed **Y-up**, **1 unit = 1 meter**.
@@ -12,6 +12,11 @@ All 50 3D models currently shipped under `app/src/main/assets/models/` (27 from 
 | Asset Path | Status | Target Triangle Budget | Approx. Scale (m) | Notes / Orientation |
 | :--- | :--- | :---: | :---: | :--- |
 | `characters/player_villager.glb` | Starter Placeholder | 8,000–18,000 | H `1.72` | Faces `+Z`. Embedded clips (`Idle`, `Walk`, `Run`) auto-play; else starter nodes (`pelvis`, `torso`, `head`, `arm_left`, `arm_right`, `leg_left`, `leg_right`) animate procedurally. |
+| `characters/npc_tea_keeper.glb` | Starter Placeholder (M4, 474 tris) | 6,000–14,000 | H `~1.70` | Karim Chacha (Tea Stall keeper, stationary). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
+| `characters/npc_shopkeeper.glb` | Starter Placeholder (M4, 492 tris) | 6,000–14,000 | H `~1.71` | Rahim Mia (Rural Bazar keeper, stationary). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
+| `characters/npc_farmer.glb` | Starter Placeholder (M4, 552 tris) | 6,000–14,000 | H `~1.72` | Malek Bhai (walking farmer). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
+| `characters/npc_villager_elder.glb` | Starter Placeholder (M4, 474 tris) | 6,000–14,000 | H `~1.67` | Shamsul Kaku (walking elder). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
+| `characters/npc_villager_woman.glb` | Starter Placeholder (M4, 556 tris) | 6,000–14,000 | H `~1.61` | Amina Khala (walking neighbor in saree). Faces `+Z`; uses `CharacterAnimator` bind nodes with reduced stride swing. |
 | `buildings/tin_house.glb` | Starter Placeholder | 4,000–12,000 | `8.4 × 5.8 × 4.8` | Hero homestead Level 1; front veranda faces `-Z`. |
 | `buildings/tin_house_l2.glb` | Starter Placeholder (M3, 726 tris) | 4,000–14,000 | `8.4 × 5.8` footprint | Hero homestead Level 2 (improved tin-brick); door/veranda faces `-Z`. |
 | `buildings/chicken_shelter_l1.glb` | Starter Placeholder (M3, 210 tris) | 1,000–3,500 | `~3.9 × 2.7 × 2.5` | Bamboo & corrugated-tin poultry coop (cap 4); front faces `-Z` (`yaw = 0°`). |
@@ -48,6 +53,14 @@ All 50 3D models currently shipped under `app/src/main/assets/models/` (27 from 
 | `environment/build_site.glb` | Starter Placeholder | 150–400 | `4.0 × 3.0` | Staked Level 0 slot shown by `BuildingRenderer` until Chicken Shelter / Cow Shed is built. |
 | `environment/paddy_field.glb` | Starter Placeholder (Instanced) | 400–1,200 | `11.2 × 9.0` | Decorative flooded paddy bed. |
 | `environment/rain_sheet.glb` | Starter Placeholder | 260–500 | Radius `11` | Camera-following falling streaks. |
+| `environment/dingi_boat.glb` | Starter Placeholder (Instanced ×2, M4, 120 tris) | 600–2,000 | L `~3.8` | Curved wooden rural *dingi* boat; gently bobs on the pond and canal. |
+| `environment/haystack.glb` | Starter Placeholder (Instanced ×4, M4, 162 tris) | 400–1,200 | `~1.8 × 1.8 × 2.2` | Stacked paddy-straw *kherer gada* (`tex_straw_albedo.png`). |
+| `environment/clay_pots.glb` | Starter Placeholder (Instanced ×6, M4, 320 tris) | 300–1,000 | Cluster `~0.8` | Terracotta *kalshi* & water-pot cluster (`tex_terracotta_albedo.png`). |
+| `environment/tube_well.glb` | Starter Placeholder (Instanced ×2, M4, 162 tris) | 350–1,200 | `~1.1 × 1.1 × 1.25` | Cast-iron village hand-pump on a concrete pad. |
+| `environment/wooden_bench.glb` | Starter Placeholder (Instanced ×4, M4, 120 tris) | 200–800 | `~1.5 × 0.55 × 0.85` | Slatted rustic rural timber bench. |
+| `environment/market_baskets.glb` | Starter Placeholder (Instanced ×5, M4, 381 tris) | 400–1,400 | Cluster `~1.1` | Woven bamboo baskets and grain sacks for bazar & courtyard dressing. |
+| `environment/lantern_post.glb` | Starter Placeholder (Instanced ×8, M4, 257 tris) | 300–1,000 | H `~2.6` | Bamboo post with hanging *hariken* globe (`lantern_glass` material tinted/emissive at dusk/night). |
+| `environment/window_glow.glb` | Starter Placeholder (Instanced ×13, M4, 2 tris) | 2–24 | `1.0 × 1.0` quad | Flush `BLEND` emissive window accent (`window_glow` material, shown dusk-to-dawn). |
 | `animals/chicken.glb` | Starter Placeholder (Instanced ×8, M3, 312 tris) | 800–2,500 | H `~0.46` | Starter rural Bangladeshi hen; faces `+Z`. Zero-alloc wandering pool in `AnimalAndFishRenderer`. |
 | `animals/duck.glb` | Starter Placeholder (Instanced ×8, M3, 280 tris) | 800–2,500 | H `~0.48` | Starter village duck; faces `+Z`. Zero-alloc wandering pool in `AnimalAndFishRenderer`. |
 | `animals/cow.glb` | Starter Placeholder (Instanced ×4, M3, 472 tris) | 1,800–4,500 | L `~1.95`, H `~1.22` | Starter Bangladeshi *deshi* cow; faces `+Z`. Zero-alloc wandering pool in `AnimalAndFishRenderer`. |
@@ -57,7 +70,7 @@ All 50 3D models currently shipped under `app/src/main/assets/models/` (27 from 
 See `app/src/main/assets/materials/materials_manifest.json` for calibrated metallic/roughness values.
 - **Photorealistic Generated (512×512 seamless + 256×256 Sobel normal):** `tex_grass_albedo.jpg`, `tex_grass_dry_albedo.jpg`, `tex_mud_albedo.jpg`, `tex_brick_albedo.jpg`, `tex_tin_albedo.jpg` (+ `*_normal.png`).
 - **Derived Photographic Variants:** `tex_wet_soil_albedo.jpg`, `tex_dry_soil_albedo.jpg`, `tex_mud_plaster_albedo.jpg`, `tex_concrete_albedo.jpg`, `tex_sand_albedo.jpg`, `tex_stone_albedo.jpg`.
-- **Procedural Starter (PNG):** `tex_bamboo_albedo.png`, `tex_wood_albedo.png`, `tex_bark_albedo.png`, `tex_foliage_albedo.png`, `tex_banana_leaf_albedo.png`, `tex_rice_albedo.png`, `tex_rice_golden_albedo.png` (256×256, M2), `tex_tomato_fruit_albedo.png` (128×128, M2), `tex_feather_warm_albedo.png` (M3), `tex_cow_hide_albedo.png` (M3), `tex_fish_scale_albedo.png` (M3), `tex_water_albedo.png` (+ normal), `tex_furrow_soil_albedo.png` (+ normal).
+- **Procedural Starter (PNG):** `tex_bamboo_albedo.png`, `tex_wood_albedo.png`, `tex_bark_albedo.png`, `tex_foliage_albedo.png`, `tex_banana_leaf_albedo.png`, `tex_rice_albedo.png`, `tex_rice_golden_albedo.png` (256×256, M2), `tex_tomato_fruit_albedo.png` (128×128, M2), `tex_feather_warm_albedo.png` (M3), `tex_cow_hide_albedo.png` (M3), `tex_fish_scale_albedo.png` (M3), `tex_straw_albedo.png` (128×128, M4), `tex_terracotta_albedo.png` (128×128, M4), `tex_water_albedo.png` (+ normal), `tex_furrow_soil_albedo.png` (+ normal).
 
 ## 3. Audio Assets (`app/src/main/assets/audio/`) — 17 / 17 Starter Clips (516.6 KB total)
 All **17** `.ogg` cues are bundled as **original, royalty-free synthesized/procedural starter Ogg Vorbis files** (44.1 kHz, generated via `python3 tools/generate_audio_assets.py` + `ffmpeg`/`libvorbis`, packaged uncompressed via `noCompress`). They are **not** studio or field recordings. Replace any file using the exact same filename to drop in licensed/CC0 recordings with zero code changes.

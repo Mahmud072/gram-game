@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 3 · Pond, Livestock &amp; Building</string>
+    <string name="menu_milestone_badge">Milestone 4 · Living Village</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.3.1-m3 (Milestone 3 + Audio)</string>
+    <string name="about_version">Version 0.4.0-m4 (Milestone 4 · Release Polish)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">The current 50 starter binary .glb meshes (buildings, trees, character, 4-stage crops, shelters, poultry, cows, and pond fish) use realistic and procedural PBR textures — not final sculpted studio models. All 17 offline .ogg audio cues are original synthesized starter clips (not studio or field recordings). Replace any .glb or .ogg file using docs/ASSET_REQUIREMENTS.md. Farming, inventory, Rural Bazar, pond fish farming, poultry &amp; cattle care, instant building upgrades, 10 village missions, and dynamic offline audio are active; villager NPCs, expanded village dressing, and LOD tuning remain for Milestone 4.</string>
+    <string name="about_assets_note">All 63 starter binary .glb meshes (buildings, trees, player, 5 villager NPCs, 4-stage crops, shelters, poultry, cows, pond fish, rural props, dingi boats, lantern posts, and glowing windows) use realistic and procedural PBR textures — not final sculpted studio models. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. Replace any .glb or .ogg file using docs/ASSET_REQUIREMENTS.md. Farming, inventory, Rural Bazar, pond fish, poultry &amp; cattle care, instant building upgrades, 10 village missions, dynamic offline audio, villager conversations, warm dusk-to-dawn lighting, and quality-tiered LOD are all active.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -84,7 +84,7 @@
     <string name="interact_cow_title">Cow Shed</string>
     <string name="interact_cow_desc">Build and upgrade your cow shed to buy cows directly, feed them, and collect fresh milk to sell at the Rural Bazar.</string>
     <string name="interact_tea_title">Roadside Tea Stall</string>
-    <string name="interact_tea_desc">A quiet village chayer dokan beside the red-brick road. Grab a hot cup of tea to restore energy while working the fields. Villager NPCs and conversations arrive in Milestone 4.</string>
+    <string name="interact_tea_desc">Karim Chacha\'s quiet chayer dokan beside the red-brick road. Share a warm cup of tea to restore energy or stay a moment for village stories and tips.</string>
     <string name="interact_tea_buy">Hot Tea (৳ %1$s · +%2$s ⚡)</string>
     <string name="interact_tea_energy_full">Energy Full</string>
     <string name="interact_tea_need_taka">Not Enough ৳</string>
@@ -407,4 +407,110 @@
     <string name="mission_village_dairy_desc">Collect fresh milk 2 times from your cows.</string>
     <string name="mission_upgrade_house_title">Homestead Upgrade</string>
     <string name="mission_upgrade_house_desc">Upgrade your village house to Level 2 or higher.</string>
+    <!-- Milestone 4: Graphics profile details -->
+    <string name="settings_graphics_low_note">Low: dynamic resolution, shadows off, tighter prop distance, emissive night glow (no point lights), and alternate-frame distant animation. Best for smooth performance on entry-level phones.</string>
+    <string name="settings_graphics_medium_note">Medium: balanced resolution with FXAA, 1024px crisp foreground shadows, medium prop distance, and 3 warm night lantern lights. Recommended for most phones.</string>
+    <string name="settings_graphics_high_note">High: native resolution with 2x MSAA &amp; ambient occlusion, 1536px extended shadows, full prop distance, 5 warm night lantern lights, and subtle night bloom.</string>
+
+    <!-- Milestone 4: NPC interaction & dialogue UI -->
+    <string name="interact_talk_npc">Talk: %1$s</string>
+    <string name="interact_talk_chip">Talk</string>
+    <string name="interact_talk_to_keeper">Talk to %1$s</string>
+    <string name="npc_tab_greeting">Greeting</string>
+    <string name="npc_tab_story">Story</string>
+    <string name="npc_tab_tip">Tips</string>
+    <string name="npc_action_next">Next</string>
+    <string name="npc_counter_format">%1$s / %2$s</string>
+
+    <!-- Milestone 4: Villager names & roles -->
+    <string name="npc_karim_name">Karim Chacha</string>
+    <string name="npc_rahim_name">Rahim Mia</string>
+    <string name="npc_malek_name">Malek Bhai</string>
+    <string name="npc_shamsul_name">Shamsul Kaku</string>
+    <string name="npc_amina_name">Amina Khala</string>
+
+    <string name="npc_role_tea_keeper">Tea Stall Keeper</string>
+    <string name="npc_role_shopkeeper">Bazar Shopkeeper</string>
+    <string name="npc_role_farmer">Village Farmer</string>
+    <string name="npc_role_elder">Village Elder</string>
+    <string name="npc_role_neighbor">Neighbor</string>
+
+    <!-- Karim Chacha (Tea Stall) -->
+    <string name="npc_karim_greet_morning">Assalamu Alaikum, beta! The first kettle just came to a boil. Take a sip of hot ginger tea before heading to the fields.</string>
+    <string name="npc_karim_greet_noon">The midday sun is sharp today! Rest in the shade of my bamboo stall and catch your breath.</string>
+    <string name="npc_karim_greet_afternoon">Afternoon breeze is waking up along the brick road. Soon the whole neighborhood will drop by for tea and chatter.</string>
+    <string name="npc_karim_greet_evening">The hariken is lit and the milk tea is thick and sweet. A lovely evening after an honest day\'s work!</string>
+    <string name="npc_karim_greet_night">Still awake, neighbor? The crickets are singing, and I keep one last warm kettle for late walkers.</string>
+    <string name="npc_karim_greet_rain">Nothing beats steaming tea while rain drums on the tin roof! Step out of the drizzle and warm up.</string>
+    <string name="npc_karim_story_1">Twenty monsoons ago I set up a single wooden bench right here with a clay stove. Three generations of farmers have traded harvest news over this counter.</string>
+    <string name="npc_karim_story_2">Every Friday after noon prayers, Shamsul Kaku claims the corner bench and retells how the big mango tree stood taller than the old school roof.</string>
+    <string name="npc_karim_story_3">During winter fog, boatmen cross the northern canal just by following the smell of crushed cardamom and cinnamon from my boiling kettle.</string>
+    <string name="npc_karim_tip_1">Watch your energy bar when tilling or feeding the whole homestead. A hot cup of tea saves you the walk back to sleep mid-day.</string>
+    <string name="npc_karim_tip_2">When you are ready to skip straight to morning, your home door lets you rest for free and immediately advances watered crops and fed animals.</string>
+
+    <!-- Rahim Mia (Rural Bazar) -->
+    <string name="npc_rahim_greet_morning">Good morning! Fresh seeds, feed sacks, and bundles of sturdy bamboo are neatly stacked for you today.</string>
+    <string name="npc_rahim_greet_noon">Hot noon, fair prices! Bring your baskets whenever a crop is ripe or the hens have laid fresh eggs.</string>
+    <string name="npc_rahim_greet_afternoon">Afternoon haat hour is my favorite time. Step up if you need fertilizer, feed, or bricks and tin sheets.</string>
+    <string name="npc_rahim_greet_evening">Counting the day\'s coins under the hanging lantern. Need a quick trade before turning in?</string>
+    <string name="npc_rahim_greet_night">The stall is always open for a hardworking villager. Let me know what you wish to buy or sell.</string>
+    <string name="npc_rahim_greet_rain">Kept the rice and sacks tucked high under the tarpaulin today! The rain will make your vegetables thrive.</string>
+    <string name="npc_rahim_story_1">My grandfather first brought red bricks down the canal by wooden dingi. The road out front was still a winding footpath through jute fields.</string>
+    <string name="npc_rahim_story_2">Town traders pay the best coin for tomatoes, fresh rui fish, and rich milk from our village because everything grows beside clean pond water.</string>
+    <string name="npc_rahim_story_3">Whenever someone finishes upgrading their tin-shed house, half the bazar gathers to admire the new veranda roof shining in the morning light.</string>
+    <string name="npc_rahim_tip_1">Check the History tab in the Bazar anytime to review your buys, sales, upgrades, and mission rewards.</string>
+    <string name="npc_rahim_tip_2">Stock up on bamboo, brick, and tin sheets whenever you have spare Taka so upgrading your shelters is effortless.</string>
+
+    <!-- Malek Bhai (Farmer) -->
+    <string name="npc_malek_greet_morning">Early dew makes the soil soft and kind to the hoe! Hope your plots give you a golden yield today.</string>
+    <string name="npc_malek_greet_noon">Whew, my shoulders feel the noon heat! Remember to keep your soil dark and moist so the sprouts keep growing.</string>
+    <string name="npc_malek_greet_afternoon">The golden slant of afternoon light over young rice shoots is the finest sight in all of Bengal.</string>
+    <string name="npc_malek_greet_evening">Just finishing one last round past the bunds before dusk settles. Quiet fields promise a fine tomorrow.</string>
+    <string name="npc_malek_greet_night">The frogs in the flooded paddy are lively tonight. Let the land rest beneath the moon.</string>
+    <string name="npc_malek_greet_rain">Bless this monsoon rain! Every prepared and planted plot gets watered naturally—put your watering can down and smile.</string>
+    <string name="npc_malek_story_1">My father taught me to press a pinch of soil between my fingers at dawn. If it holds together softly, the rice will thank you.</string>
+    <string name="npc_malek_story_2">Last year we stacked two tall hay mounds behind the west fence before the first Kalboishakhi storm—not a single bale got soaked.</string>
+    <string name="npc_malek_story_3">Potatoes mature briskly for quick Taka, rice anchors the season, and staked tomatoes bring a joyful splash of red to the yard.</string>
+    <string name="npc_malek_tip_1">Crops never rot here if they dry out—they simply pause growing until you water them or rain arrives.</string>
+    <string name="npc_malek_tip_2">Fertilizer speeds up crop growth and adds a bonus harvest, while the Steel Hoe and Large Watering Can save energy every day.</string>
+
+    <!-- Shamsul Kaku (Elder) -->
+    <string name="npc_shamsul_greet_morning">Peace be upon you, young friend! A gentle morning walk between the mosque and the school keeps the heart bright.</string>
+    <string name="npc_shamsul_greet_noon">Take your time, child. Our village has never hurried; steady care turns a humble yard into a prosperous bari.</string>
+    <string name="npc_shamsul_greet_afternoon">Listen to the coconut fronds swaying along the canal. It is good to see young hands tending these fields again.</string>
+    <string name="npc_shamsul_greet_evening">As the lanterns blink awake from the bridge to the bazar, the whole village looks like a row of warm fireflies.</string>
+    <string name="npc_shamsul_greet_night">May your home stay peaceful tonight. Look after the cattle and poultry, and they will look after you.</string>
+    <string name="npc_shamsul_greet_rain">The smell of rain on red brick and dry earth brings back sixty years of memories in a single breath.</string>
+    <string name="npc_shamsul_story_1">We built that bamboo bridge together one crisp autumn week. Every family brought two poles and shared khichuri on the bank afterward.</string>
+    <string name="npc_shamsul_story_2">In the old days every pond had a slender wooden dingi tied near the water lilies for checking nets at first light.</string>
+    <string name="npc_shamsul_story_3">When the primary school bell rings across the paddy, it reminds all of us why we keep this little village clean, green, and welcoming.</string>
+    <string name="npc_shamsul_tip_1">Open the Missions icon at the top right whenever a goal finishes to claim your Taka rewards right away.</string>
+    <string name="npc_shamsul_tip_2">Try switching between First Person and Third Person views when crossing the bamboo bridge at dusk—the glowing lanterns look lovely.</string>
+
+    <!-- Amina Khala (Neighbor) -->
+    <string name="npc_amina_greet_morning">Good morning, dear! The courtyard is swept, the tube well is running cool, and the pond water looks like green glass.</string>
+    <string name="npc_amina_greet_noon">Just came by the ghat to wash the clay pots. Do not forget to check if the chickens and ducks want grain!</string>
+    <string name="npc_amina_greet_afternoon">Such a pleasant afternoon! The little dingi near the far bank has been bobbing softly since noon.</string>
+    <string name="npc_amina_greet_evening">Evening lamps are glowing in every veranda now. Come sit by the pond if you ever want a quiet pause.</string>
+    <string name="npc_amina_greet_night">What a calm, starry night! Be sure to close your day with a good rest inside once your chores are done.</string>
+    <string name="npc_amina_greet_rain">The ducks are happiest when the rain falls! Even the pond fish jump higher when raindrops ripple the surface.</string>
+    <string name="npc_amina_story_1">I keep terracotta kalshis stacked beside the kitchen door because clay keeps tube-well water cool even in the hottest Boishakh afternoon.</string>
+    <string name="npc_amina_story_2">When our neighbor first bought two deshi hens, the whole lane cheered at the very first basket of fresh eggs.</string>
+    <string name="npc_amina_story_3">Weaving a gentle routine—water the beds, feed the coop, toss grain in the pond—makes every single day feel peaceful and rewarding.</string>
+    <string name="npc_amina_tip_1">If you forget to feed your poultry, cows, or pond fish, their growth simply pauses—they will never fall sick or perish.</string>
+    <string name="npc_amina_tip_2">When fish are fully grown, they swim close to the pond surface so you can catch them with a single tap at the ghat.</string>
+
+    <!-- Context-aware live progress tips -->
+    <string name="npc_tip_ctx_claim_mission">You have a completed village mission waiting! Tap the trophy icon at the top right to collect your Taka reward.</string>
+    <string name="npc_tip_ctx_low_energy">Your energy is running low. Grab a hot cup of tea from Karim Chacha, or rest at your home door until morning.</string>
+    <string name="npc_tip_ctx_harvest_ready">Ripe crops are gleaming in your farmland! Walk up to a ready plot and harvest them before planting the next round.</string>
+    <string name="npc_tip_ctx_fish_ready">Your pond fish have grown big and are rising near the surface! Head to the pond ghat to catch them in one tap.</string>
+    <string name="npc_tip_ctx_produce_ready">Fresh eggs or milk are ready in your shelters! Collect them quickly and sell them at the Rural Bazar for steady income.</string>
+    <string name="npc_tip_ctx_water_plots">Some planted plots are dry right now. Water them so they keep growing—or wait for a welcome monsoon shower.</string>
+    <string name="npc_tip_ctx_feed_animals">A few of your animals or pond fish are ready for feed. Keeping them fed keeps eggs, milk, and fish growth moving smoothly.</string>
+    <string name="npc_tip_ctx_plant_plots">Most of your 8 farmland beds are still open. Till, plant, and water a few more rows to grow your homestead income faster.</string>
+    <string name="npc_tip_ctx_stock_pond">Your village pond has plenty of room for fish. Visit the pond ghat to release fingerlings and raise a fresh batch.</string>
+    <string name="npc_tip_ctx_build_coop">Ready for chickens and ducks? Gather bamboo and tin from the Rural Bazar and visit the poultry site to build your coop.</string>
+    <string name="npc_tip_ctx_build_cowshed">Your coop is already up! Next, gather bamboo, bricks, and tin sheets to build the cow shed for fresh daily milk.</string>
+    <string name="npc_tip_ctx_upgrade_house">With both shelters running well, inspect your main home door to upgrade your family house all the way to a sturdy brick home.</string>
 </resources>

@@ -76,6 +76,7 @@ fun VillageSurfaceView(
                     is EngineCommand.SyncBuildings -> villageEngine.updateBuildings(cmd.buildings)
                     is EngineCommand.SyncAnimals -> villageEngine.updateAnimals(cmd.animals)
                     EngineCommand.PlayInteractAnim -> villageEngine.playInteractAnimation()
+                    is EngineCommand.SetActiveTalkNpc -> villageEngine.setActiveTalkNpc(cmd.npcId)
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

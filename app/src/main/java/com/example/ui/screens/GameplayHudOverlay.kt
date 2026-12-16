@@ -59,6 +59,7 @@ import com.example.domain.CropGrowthEngine
 import com.example.domain.DayPeriod
 import com.example.domain.FarmingBalance
 import com.example.domain.InteractableType
+import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PlotQuickAction
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.formatGameClock
@@ -84,6 +85,7 @@ fun GameplayHudOverlay(
     onOpenPlotDetails: (Int) -> Unit,
     onOpenPondDetails: () -> Unit,
     onOpenShelterDetails: (String) -> Unit,
+    onTalkToNpc: (String) -> Unit = {},
     onPause: () -> Unit,
     onSwitchCamera: () -> Unit,
     onCycleCameraDistance: () -> Unit,
@@ -445,6 +447,10 @@ fun GameplayHudOverlay(
                         else -> R.string.building_cow_shed
                     },
                 )
+                nearby.type == InteractableType.VILLAGER_NPC -> stringResource(
+                    R.string.interact_talk_npc,
+                    stringResource(NpcDialogueCatalog.nameRes(nearby.npcId.orEmpty())),
+                )
                 else -> {
                     val targetName = stringResource(interactableTitleRes(nearby.type))
                     stringResource(R.string.interact_button_inspect, targetName)
@@ -476,6 +482,12 @@ fun GameplayHudOverlay(
                     secondaryInteractLabel = stringResource(R.string.interact_details_chip)
                     secondaryInteractAction = { onOpenShelterDetails(BuildingIds.COW_SHED) }
                     secondaryTestTag = "interact_shelter_details_button"
+                }
+                hud.nearbyNpcId != null && nearby?.type != InteractableType.VILLAGER_NPC -> {
+                    val talkId = hud.nearbyNpcId
+                    secondaryInteractLabel = stringResource(R.string.interact_talk_chip)
+                    secondaryInteractAction = { onTalkToNpc(talkId) }
+                    secondaryTestTag = "interact_talk_npc_chip"
                 }
             }
 
@@ -509,4 +521,5 @@ fun interactableTitleRes(type: InteractableType): Int = when (type) {
     InteractableType.MARKET_STALL -> R.string.interact_market_title
     InteractableType.MOSQUE -> R.string.interact_mosque_title
     InteractableType.SCHOOL -> R.string.interact_school_title
+    InteractableType.VILLAGER_NPC -> R.string.interact_talk_chip
 }

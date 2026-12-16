@@ -28,6 +28,7 @@ import com.example.data.db.AppLanguage
 import com.example.data.db.WeatherType
 import com.example.domain.BuildingIds
 import com.example.domain.ItemIds
+import com.example.domain.NpcIds
 import com.example.domain.OverlayScreen
 import com.example.engine.render.VillageSurfaceView
 import com.example.ui.i18n.ProvideAppLocale
@@ -87,6 +88,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onOpenPlotDetails = viewModel::openPlotSheet,
                         onOpenPondDetails = viewModel::openPondGhat,
                         onOpenShelterDetails = viewModel::openAnimalShelter,
+                        onTalkToNpc = viewModel::openNpcDialogue,
                         onPause = viewModel::openPause,
                         onSwitchCamera = viewModel::toggleCameraMode,
                         onCycleCameraDistance = viewModel::cycleThirdPersonDistance,
@@ -126,6 +128,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 mainHouse = state.buildingById(BuildingIds.MAIN_HOUSE),
                                 ownedQuantity = state::ownedQuantity,
                                 onUpgradeMainHouse = { viewModel.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE) },
+                                onTalkToTeaKeeper = { viewModel.openNpcDialogue(NpcIds.KARIM_TEA) },
                                 onRestUntilMorning = viewModel::restAtHomeUntilMorning,
                                 onBuyTea = viewModel::buyTeaAtStall,
                                 onClose = viewModel::resumeGame,
@@ -168,6 +171,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         language = state.language,
                         onBuy = viewModel::buyMarketItem,
                         onSell = viewModel::sellInventoryItem,
+                        onTalkToShopkeeper = { viewModel.openNpcDialogue(NpcIds.RAHIM_BAZAR) },
                         onClose = viewModel::resumeGame,
                     )
                     OverlayScreen.POND_GHAT -> PondGhatOverlay(
@@ -210,6 +214,25 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onClaimMission = viewModel::claimMission,
                         onClose = viewModel::resumeGame,
                     )
+                    OverlayScreen.NPC_DIALOGUE -> {
+                        val activeNpcId = state.activeNpcId
+                        if (activeNpcId != null) {
+                            NpcDialogueOverlay(
+                                npcId = activeNpcId,
+                                topic = state.npcDialogueTopic,
+                                lineIndex = state.npcDialogueIndex,
+                                context = buildNpcDialogueContext(state),
+                                moneyTaka = state.moneyTaka,
+                                energyCondition = state.energyCondition,
+                                language = state.language,
+                                onSelectTopic = viewModel::selectNpcDialogueTopic,
+                                onNextLine = viewModel::nextNpcDialogueLine,
+                                onBuyTea = viewModel::buyTeaAtStall,
+                                onOpenMarket = viewModel::openMarketFromDialogue,
+                                onClose = viewModel::resumeGame,
+                            )
+                        }
+                    }
                 }
 
                 if (state.showNewGameConfirm) {

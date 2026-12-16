@@ -6,7 +6,8 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.View
 
 /**
- * Scales Filament rendering cost cleanly across entry-level, mid-range, and flagship Android GPUs.
+ * Scales Filament rendering cost cleanly across entry-level, mid-range, and flagship Android GPUs,
+ * synchronized with [VillageLodPolicy] shadow, bloom, and distance budgets.
  */
 object GraphicsProfileApplier {
     fun apply(
@@ -18,6 +19,8 @@ object GraphicsProfileApplier {
         val dynRes = View.DynamicResolutionOptions()
         val ao = View.AmbientOcclusionOptions()
         val msaa = View.MultiSampleAntiAliasingOptions()
+        val bloom = View.BloomOptions()
+        val lod = VillageLodPolicy.profileFor(quality)
         val lm = engine.lightManager
         val sunInst = lm.getInstance(sunEntity)
 
@@ -42,9 +45,7 @@ object GraphicsProfileApplier {
                 ao.enabled = false
                 view.setShadowingEnabled(true)
                 view.dithering = View.Dithering.TEMPORAL
-                if (sunInst != 0) {
-                    lm.setShadowCaster(sunInst, true)
-                }
+                if (sunInst != 0) lm.setShadowCaster(sunInst, true)
             }
             GraphicsQuality.HIGH -> {
                 dynRes.enabled = false
@@ -57,25 +58,32 @@ object GraphicsProfileApplier {
                 ao.intensity = 1.0f
                 view.setShadowingEnabled(true)
                 view.dithering = View.Dithering.TEMPORAL
-                if (sunInst != 0) {
-                    lm.setShadowCaster(sunInst, true)
-                }
+                if (sunInst != 0) lm.setShadowCaster(sunInst, true)
             }
         }
+
+        bloom.enabled = lod.enableNightBloom
+        bloom.strength = if (lod.enableNightBloom) 0.08f else 0f
+        bloom.threshold = true
+        bloom.highlight = 1000f
 
         view.dynamicResolutionOptions = dynRes
         view.multiSampleAntiAliasingOptions = msaa
         view.ambientOcclusionOptions = ao
+        view.bloomOptions = bloom
     }
 
-    fun initialShadowOptions(): LightManager.ShadowOptions = LightManager.ShadowOptions().apply {
-        mapSize = 1024
-        shadowCascades = 2
-        shadowFar = 48f
-        shadowNearHint = 1f
-        shadowFarHint = 56f
-        stable = true
-        constantBias = 0.002f
-        normalBias = 0.02f
-    }
+    fun initialShadowOptions(): LightManager.ShadowOptions = shadowOptionsFor(GraphicsQuality.MEDIUM)
+
+    fun shadowOptionsFor(quality: GraphicsQuality): LightManager.ShadowOptions =
+        LightManager.ShadowOptions().apply {
+            mapSize = if (quality == GraphicsQuality.HIGH) 1536 else 1024
+            shadowCascades = 2
+            shadowFar = if (quality == GraphicsQuality.HIGH) 56f else 44f
+            shadowNearHint = 1f
+            shadowFarHint = if (quality == GraphicsQuality.HIGH) 64f else 52f
+            stable = true
+            constantBias = 0.002f
+            normalBias = 0.02f
+        }
 }

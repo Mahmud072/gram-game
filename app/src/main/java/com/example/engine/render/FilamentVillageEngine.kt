@@ -15,8 +15,11 @@ import com.example.data.db.CameraMode
 import com.example.data.db.CropPlotEntity
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.WeatherType
+import com.example.domain.BuildingIds
+import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
 import com.example.domain.LoadedSaveSnapshot
+import com.example.domain.NpcCatalog
 import com.example.domain.SaveStatePayload
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.VillageConstants
@@ -24,6 +27,7 @@ import com.example.engine.atmosphere.AtmosphereController
 import com.example.engine.atmosphere.AtmosphereLighting
 import com.example.engine.camera.CameraController
 import com.example.engine.character.CharacterController
+import com.example.engine.character.NpcSimulationController
 import com.example.engine.input.TouchInputState
 import com.example.engine.world.AabbCollider
 import com.example.engine.world.GroundSurface
@@ -82,6 +86,7 @@ class FilamentVillageEngine(
     private var assetLoader: VillageAssetLoader? = null
 
     private var sunEntity: Int = 0
+    private var sunHighShadows: Boolean = false
     private var indirectLight: IndirectLight? = null
     private var skybox: Skybox? = null
     private var characterAnimator: CharacterAnimator? = null
@@ -94,17 +99,33 @@ class FilamentVillageEngine(
     private var pendingBuildings: List<BuildingEntity>? = null
     private var animalAndFishRenderer: AnimalAndFishRenderer? = null
     private var pendingAnimals: List<AnimalEntity>? = null
+    private var lodManager: SceneLodManager? = null
+    private var npcRenderer: NpcRenderer? = null
+    private var dressingRenderer: VillageDressingRenderer? = null
     private var activeColliders: List<AabbCollider> = VillageLayout.staticColliders
 
     private val wettableMaterials = mutableListOf<MaterialInstance>()
     private var lastAppliedWetness = -1f
 
     private val characterController = CharacterController()
+    private val npcController = NpcSimulationController()
     private val cameraController = CameraController()
     private val ambientAnimalScheduler = AmbientAnimalScheduler()
     private val onAmbientAnimalCue: (AudioCue, Float) -> Unit = { cue, gain ->
         audioManager.triggerCue(cue, volumeScale = gain, allowPitchJitter = true)
     }
+    private val npcInteractZones: Map<String, InteractableZone> = NpcCatalog.allNpcs
+        .filter { !it.isStationary }
+        .associate { npc ->
+            npc.id to InteractableZone(
+                id = "talk_${npc.id}",
+                type = InteractableType.VILLAGER_NPC,
+                x = npc.homeX,
+                z = npc.homeZ,
+                radius = npc.talkRadius,
+                npcId = npc.id,
+            )
+        }
 
     // World simulation state
     private var currentDay: Int = 1
@@ -119,6 +140,9 @@ class FilamentVillageEngine(
     private var isResumed: Boolean = false
     private var isDestroyed: Boolean = false
     private var graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM
+    private var activeTalkNpcId: String? = null
+    private var lastViewportAspect: Double = 0.0
+    private var frameTick: Int = 0
 
     private var lastFrameNanos: Long = 0L
     private var hudEmitAccumulator: Float = 0f
@@ -126,6 +150,7 @@ class FilamentVillageEngine(
     private var fpsTimer: Float = 0f
     private var lastFps: Int = 0
     private var currentInteractable: InteractableZone? = null
+    private var currentNearbyNpcId: String? = null
 
     private val lookScratch = FloatArray(2)
     private val matScratch = FloatArray(16)
@@ -180,8 +205,8 @@ class FilamentVillageEngine(
                 override fun onResized(width: Int, height: Int) {
                     if (width <= 0 || height <= 0) return
                     vw.viewport = Viewport(0, 0, width, height)
-                    val aspect = width.toDouble() / height.toDouble()
-                    cam.setProjection(58.0, aspect, 0.15, 190.0, Camera.Fov.VERTICAL)
+                    lastViewportAspect = width.toDouble() / height.toDouble()
+                    updateCameraProjection()
                 }
             }
             uiHelper.attachTo(surfaceView)
@@ -215,10 +240,17 @@ class FilamentVillageEngine(
     fun setMenuMode() {
         isGameplayActive = false
         isPaused = false
+        activeTalkNpcId = null
+        currentInteractable = null
+        currentNearbyNpcId = null
         input.clearTransient()
         cameraController.setMenuOrbit(true)
         farmPlotRenderer?.setHighlightedPlot(null)
         emitHudSnapshot()
+    }
+
+    fun setActiveTalkNpc(npcId: String?) {
+        activeTalkNpcId = npcId
     }
 
     fun updateCropPlots(plots: List<CropPlotEntity>) {
@@ -230,6 +262,8 @@ class FilamentVillageEngine(
         pendingBuildings = buildings
         activeColliders = VillageLayout.activeCollidersFor(buildings)
         buildingRenderer?.syncBuildings(buildings)
+        val mainHouseLevel = buildings.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }?.upgradeLevel ?: 1
+        dressingRenderer?.setMainHouseLevel(mainHouseLevel)
         if (characterController.resolveAgainstColliders(activeColliders) && isGameplayActive) {
             emitHudSnapshot()
         }
@@ -286,6 +320,19 @@ class FilamentVillageEngine(
         applyGraphicsQuality(snapshot.settings.graphicsQuality)
         input.sensitivity = snapshot.settings.controlSensitivity
         worldDirty = false
+        activeTalkNpcId = null
+        npcController.resetToHome()
+        val lod = VillageLodPolicy.profileFor(graphicsQuality)
+        npcRenderer?.syncFromController(
+            controller = npcController,
+            cameraX = characterController.posX,
+            cameraZ = characterController.posZ,
+            frameTick = frameTick,
+            lodProfile = lod,
+            forceAll = true,
+        )
+        lodManager?.update(0f, characterController.posX, characterController.posZ, graphicsQuality, force = true)
+        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
 
         if (enterGameplay) {
             isGameplayActive = true
@@ -299,10 +346,28 @@ class FilamentVillageEngine(
     fun applyGraphicsQuality(quality: GraphicsQuality) {
         graphicsQuality = quality
         val eng = engine ?: return
+        val scn = scene ?: return
         val vw = view ?: return
+        val lod = VillageLodPolicy.profileFor(quality)
+        val wantHighShadows = quality == GraphicsQuality.HIGH
+        if (quality != GraphicsQuality.LOW && wantHighShadows != sunHighShadows) {
+            buildSunLight(eng, scn, quality)
+        }
         if (sunEntity != 0) {
             GraphicsProfileApplier.apply(quality, eng, vw, sunEntity)
         }
+        updateCameraProjection()
+        dressingRenderer?.applyLodProfile(lod)
+        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused, forceLighting = true)
+        lodManager?.update(0f, characterController.posX, characterController.posZ, quality, force = true)
+        applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather), force = true)
+    }
+
+    private fun updateCameraProjection() {
+        val cam = camera ?: return
+        if (lastViewportAspect <= 0.0) return
+        val farClip = VillageLodPolicy.profileFor(graphicsQuality).cameraFarClip.toDouble()
+        cam.setProjection(58.0, lastViewportAspect, 0.15, farClip, Camera.Fov.VERTICAL)
     }
 
     fun setCameraMode(mode: CameraMode, animate: Boolean = true) {
@@ -323,6 +388,7 @@ class FilamentVillageEngine(
         weatherDurationLeft = 210f
         worldDirty = true
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather), force = true)
+        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused, forceLighting = true)
         emitHudSnapshot()
         return weather
     }
@@ -336,6 +402,7 @@ class FilamentVillageEngine(
         weatherDurationLeft = 240f
         worldDirty = true
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather), force = true)
+        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused, forceLighting = true)
         emitHudSnapshot()
     }
 
@@ -452,9 +519,32 @@ class FilamentVillageEngine(
             }
         }
 
-        if (!isPaused) {
-            animalAndFishRenderer?.stepAnimation(dt)
+        frameTick += 1
+        val lodProfile = VillageLodPolicy.profileFor(graphicsQuality)
+        npcController.step(
+            dt = dt,
+            playerX = characterController.posX,
+            playerZ = characterController.posZ,
+            activeTalkNpcId = activeTalkNpcId,
+            isPaused = isPaused,
+            isRaining = weather == WeatherType.RAINY,
+            colliders = activeColliders,
+        )
+        if (!isPaused || activeTalkNpcId != null) {
+            npcRenderer?.syncFromController(
+                controller = npcController,
+                cameraX = pose.eyeX,
+                cameraZ = pose.eyeZ,
+                frameTick = frameTick,
+                lodProfile = lodProfile,
+                forceAll = activeTalkNpcId != null,
+            )
         }
+        if (!isPaused) {
+            animalAndFishRenderer?.stepAnimation(dt, pose.eyeX, pose.eyeZ, frameTick, lodProfile)
+        }
+        dressingRenderer?.step(dt, timeOfDayMinutes, weather, isPaused)
+        lodManager?.update(dt, pose.eyeX, pose.eyeZ, graphicsQuality)
 
         val lighting = AtmosphereController.evaluate(timeOfDayMinutes, weather)
         applyAtmosphere(lighting, force = false)
@@ -472,7 +562,18 @@ class FilamentVillageEngine(
         }
 
         if (canSimulate) {
-            currentInteractable = characterController.findNearestInteractable()
+            val zone = characterController.findNearestInteractable()
+            val walkNpcId = npcController.findNearestWalkingNpcId(
+                characterController.posX,
+                characterController.posZ,
+                characterController.yawDegrees,
+            )
+            currentNearbyNpcId = walkNpcId ?: NpcCatalog.byLinkedInteractableId(zone?.id)?.id
+            currentInteractable = when {
+                zone != null -> zone
+                walkNpcId != null -> npcInteractZones[walkNpcId]
+                else -> null
+            }
             farmPlotRenderer?.setHighlightedPlot(currentInteractable?.plotId)
             if (input.consumeInteract()) {
                 val target = currentInteractable
@@ -486,6 +587,7 @@ class FilamentVillageEngine(
             input.consumeInteract()
             if (!isGameplayActive) {
                 currentInteractable = null
+                currentNearbyNpcId = null
                 farmPlotRenderer?.setHighlightedPlot(null)
             }
         }
@@ -516,16 +618,27 @@ class FilamentVillageEngine(
         }
     }
 
-    private fun setupLighting(eng: Engine, scn: Scene) {
+    private fun buildSunLight(eng: Engine, scn: Scene, quality: GraphicsQuality) {
+        if (sunEntity != 0) {
+            runCatching { scn.removeEntity(sunEntity) }
+            runCatching { eng.destroyEntity(sunEntity) }
+            runCatching { EntityManager.get().destroy(sunEntity) }
+            sunEntity = 0
+        }
+        sunHighShadows = quality == GraphicsQuality.HIGH
         sunEntity = EntityManager.get().create()
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
             .color(1.0f, 0.94f, 0.84f)
             .intensity(96_000f)
             .direction(-0.45f, -0.78f, -0.35f)
-            .castShadows(true)
-            .shadowOptions(GraphicsProfileApplier.initialShadowOptions())
+            .castShadows(quality != GraphicsQuality.LOW)
+            .shadowOptions(GraphicsProfileApplier.shadowOptionsFor(quality))
             .build(eng, sunEntity)
         scn.addEntity(sunEntity)
+    }
+
+    private fun setupLighting(eng: Engine, scn: Scene) {
+        buildSunLight(eng, scn, graphicsQuality)
 
         // 3-band spherical harmonics ambient irradiance (warm sky top, lush neutral-olive ground bounce)
         val sh = floatArrayOf(
@@ -573,8 +686,9 @@ class FilamentVillageEngine(
         // Update skybox clear color when noticeably changed
         if (force || isGameplayActive) {
             skybox?.setColor(lighting.skyR, lighting.skyG, lighting.skyB, 1.0f)
+            val fogScale = VillageLodPolicy.profileFor(graphicsQuality).fogDistanceScale
             fogScratch.enabled = true
-            fogScratch.distance = lighting.fogDistance
+            fogScratch.distance = lighting.fogDistance * fogScale
             fogScratch.density = lighting.fogDensity
             fogScratch.maximumOpacity = 0.88f
             fogScratch.height = 0.0f
@@ -630,6 +744,8 @@ class FilamentVillageEngine(
     private fun loadVillageScene(eng: Engine, scn: Scene) {
         val loader = VillageAssetLoader(eng, appContext.assets)
         assetLoader = loader
+        val lod = SceneLodManager(eng, scn)
+        lodManager = lod
         val tm = eng.transformManager
         val rm = eng.renderableManager
 
@@ -674,7 +790,14 @@ class FilamentVillageEngine(
             return asset
         }
 
-        fun placeInstanced(path: String, placements: List<ModelPlacement>, cast: Boolean = true, receive: Boolean = true) {
+        fun placeInstanced(
+            path: String,
+            placements: List<ModelPlacement>,
+            cast: Boolean = true,
+            receive: Boolean = true,
+            lodTier: LodTier? = null,
+            shadowLod: Boolean = false,
+        ) {
             if (placements.isEmpty()) return
             val (asset, instances) = loader.loadInstanced(path, placements.size, scn) ?: return
             placements.forEachIndexed { idx, p ->
@@ -689,6 +812,8 @@ class FilamentVillageEngine(
                         rm.setReceiveShadows(ri, receive)
                     }
                 }
+                if (lodTier != null) lod.registerCullable(p.x, p.z, inst.entities, lodTier)
+                if (shadowLod && cast) lod.registerShadowCaster(p.x, p.z, inst.entities)
             }
             configureAssetShadows(asset, cast, receive, instances)
         }
@@ -723,16 +848,28 @@ class FilamentVillageEngine(
             pendingAnimals?.let { afr.syncAnimals(it) }
         }
         placeInstanced("models/environment/paddy_field.glb", VillageLayout.paddyFieldPlacements, cast = false, receive = true)
-        placeInstanced("models/environment/bamboo_fence.glb", VillageLayout.fencePlacements, cast = true, receive = true)
-        placeInstanced("models/environment/signpost.glb", VillageLayout.signpostPlacements, cast = true, receive = true)
+        placeInstanced("models/environment/bamboo_fence.glb", VillageLayout.fencePlacements, cast = true, receive = true, lodTier = LodTier.MEDIUM_PROP, shadowLod = true)
+        placeInstanced("models/environment/signpost.glb", VillageLayout.signpostPlacements, cast = true, receive = true, lodTier = LodTier.FINE_PROP)
 
-        // Native Bangladeshi instanced trees & vegetation
-        placeInstanced("models/trees/coconut_tree.glb", VillageLayout.coconutTrees)
-        placeInstanced("models/trees/betel_nut_tree.glb", VillageLayout.betelNutTrees)
-        placeInstanced("models/trees/banana_tree.glb", VillageLayout.bananaTrees)
-        placeInstanced("models/trees/shade_tree.glb", VillageLayout.shadeTrees)
-        placeInstanced("models/trees/bamboo_grove.glb", VillageLayout.bambooGroves)
-        placeInstanced("models/vegetation/bush.glb", VillageLayout.bushes, cast = false, receive = true)
+        // Native Bangladeshi instanced trees & vegetation (silhouettes always stay visible; distant shadows scale with LOD)
+        placeInstanced("models/trees/coconut_tree.glb", VillageLayout.coconutTrees, shadowLod = true)
+        placeInstanced("models/trees/betel_nut_tree.glb", VillageLayout.betelNutTrees, shadowLod = true)
+        placeInstanced("models/trees/banana_tree.glb", VillageLayout.bananaTrees, shadowLod = true)
+        placeInstanced("models/trees/shade_tree.glb", VillageLayout.shadeTrees, shadowLod = true)
+        placeInstanced("models/trees/bamboo_grove.glb", VillageLayout.bambooGroves, shadowLod = true)
+        placeInstanced("models/vegetation/bush.glb", VillageLayout.bushes, cast = false, receive = true, lodTier = LodTier.BUSH)
+
+        // Rural dressing props, bobbing dingi boats, hanging lantern posts, and dusk-to-dawn window glow
+        val initialLodProfile = VillageLodPolicy.profileFor(graphicsQuality)
+        val initialMainHouseLevel = pendingBuildings
+            ?.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }
+            ?.upgradeLevel
+            ?: 1
+        dressingRenderer = VillageDressingRenderer(eng, scn, loader, lod).also { dr ->
+            dr.applyLodProfile(initialLodProfile)
+            dr.setMainHouseLevel(initialMainHouseLevel)
+            dr.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
+        }
 
         // Lightweight rain streak overlay (hidden until WeatherType.RAINY)
         rainAsset = loader.loadSingle("models/environment/rain_sheet.glb", scn)?.also {
@@ -760,6 +897,20 @@ class FilamentVillageEngine(
                 )
             }
         }
+
+        // 5 distinct villager NPCs (2 stationary shopkeepers + 3 strolling neighbors)
+        npcController.resetToHome()
+        npcRenderer = NpcRenderer(eng, scn, loader).also { nr ->
+            nr.syncFromController(
+                controller = npcController,
+                cameraX = VillageConstants.SPAWN_X,
+                cameraZ = VillageConstants.SPAWN_Z,
+                frameTick = 0,
+                lodProfile = initialLodProfile,
+                forceAll = true,
+            )
+        }
+        lod.update(0f, VillageConstants.SPAWN_X, VillageConstants.SPAWN_Z, graphicsQuality, force = true)
 
         loader.releaseStagingMemory()
     }
@@ -791,6 +942,7 @@ class FilamentVillageEngine(
                 weatherDurationLeftMinutes = weatherDurationLeft,
                 totalElapsedGameMinutes = totalElapsedGameMinutes,
                 nearbyInteractable = currentInteractable,
+                nearbyNpcId = currentNearbyNpcId,
                 isRunning = input.isRunToggled,
                 isGrounded = characterController.isGrounded,
                 activeCameraMode = cameraController.mode,
@@ -810,11 +962,16 @@ class FilamentVillageEngine(
         runCatching { uiHelper.detach() }
         wettableMaterials.clear()
         if (scn != null) {
+            runCatching { dressingRenderer?.destroy() }
+            runCatching { lodManager?.clear() }
             assetLoader?.destroy(scn)
             if (sunEntity != 0) runCatching { scn.removeEntity(sunEntity) }
             runCatching { scn.indirectLight = null }
             runCatching { scn.skybox = null }
         }
+        dressingRenderer = null
+        npcRenderer = null
+        lodManager = null
         assetLoader = null
         farmPlotRenderer = null
         buildingRenderer = null

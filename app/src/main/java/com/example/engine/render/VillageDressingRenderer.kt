@@ -1,0 +1,360 @@
+package com.example.engine.render
+
+import com.example.data.db.WeatherType
+import com.example.engine.atmosphere.NightLightingPlanner
+import com.example.engine.world.BoatPlacement
+import com.example.engine.world.ModelPlacement
+import com.example.engine.world.VillageDressingLayout
+import com.example.engine.world.VillageTerrainMath
+import com.example.engine.world.WindowGlowPlacement
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.LightManager
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Scene
+import com.google.android.filament.gltfio.FilamentInstance
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Renders Milestone 4 rural dressing props, 2 gently bobbing wooden dingi boats, 8 bamboo
+ * hanging hariken lantern posts, flush dusk-to-dawn glowing window accents (including Main House
+ * L1/L2/L3 alignment), and up to 5 quality-tiered warm Filament point lights.
+ */
+class VillageDressingRenderer(
+    private val engine: Engine,
+    private val scene: Scene,
+    loader: VillageAssetLoader,
+    lodManager: SceneLodManager,
+) {
+    private val matScratch = FloatArray(16)
+    private val xzScratch = FloatArray(2)
+
+    private val boatPlacements: List<BoatPlacement> = VillageDressingLayout.dingiBoats
+    private val boatInstances: List<FilamentInstance>
+
+    private val lanternGlassMaterials = ArrayList<MaterialInstance>(8)
+    private val windowGlowInstances: List<FilamentInstance>
+    private val windowGlowMaterials = ArrayList<MaterialInstance>(16)
+    private var windowsVisible = false
+    private var lastMainHouseLevel = 1
+
+    // Up to 5 priority-sorted warm amber point lights (LOW=0, MEDIUM=3, HIGH=5)
+    private val pointLightEntities: IntArray
+    private val pointLightInScene: BooleanArray
+    private var maxAllowedPointLights: Int = 3
+
+    private var elapsedSec: Float = 0f
+    private var lastAppliedGlow: Float = -1f
+    private var flickerTimer: Float = 0f
+
+    init {
+        val tm = engine.transformManager
+        val rm = engine.renderableManager
+
+        fun configureShadows(entities: IntArray, cast: Boolean, receive: Boolean) {
+            for (e in entities) {
+                val ri = rm.getInstance(e)
+                if (ri != 0) {
+                    rm.setCastShadows(ri, cast)
+                    rm.setReceiveShadows(ri, receive)
+                }
+            }
+        }
+
+        fun placePropGroup(
+            path: String,
+            placements: List<ModelPlacement>,
+            tier: LodTier,
+            castShadows: Boolean,
+        ): List<FilamentInstance> {
+            if (placements.isEmpty()) return emptyList()
+            val loaded = loader.loadInstanced(path, placements.size, scene, addToScene = true)
+                ?: return emptyList()
+            val instances = loaded.second
+            for (i in placements.indices) {
+                val p = placements[i]
+                val inst = instances.getOrNull(i) ?: continue
+                val py = VillageTerrainMath.terrainHeight(p.x, p.z) + p.yOffset
+                val ti = tm.getInstance(inst.root)
+                if (ti != 0) {
+                    tm.setTransform(ti, Matrix4Util.trsYaw(p.x, py, p.z, p.yawDegrees, p.scale, matScratch))
+                }
+                configureShadows(inst.entities, cast = castShadows, receive = true)
+                lodManager.registerCullable(p.x, p.z, inst.entities, tier)
+            }
+            return instances
+        }
+
+        // Static rural dressing props registered with distance LOD tiers
+        placePropGroup("models/environment/haystack.glb", VillageDressingLayout.haystacks, LodTier.MEDIUM_PROP, castShadows = true)
+        placePropGroup("models/environment/tube_well.glb", VillageDressingLayout.tubeWells, LodTier.MEDIUM_PROP, castShadows = true)
+        placePropGroup("models/environment/wooden_bench.glb", VillageDressingLayout.woodenBenches, LodTier.FINE_PROP, castShadows = true)
+        placePropGroup("models/environment/clay_pots.glb", VillageDressingLayout.clayPots, LodTier.FINE_PROP, castShadows = false)
+        placePropGroup("models/environment/market_baskets.glb", VillageDressingLayout.marketBaskets, LodTier.FINE_PROP, castShadows = false)
+
+        // 2 wooden dingi boats (always visible as recognizable pond/canal landmarks)
+        boatInstances = loader.loadInstanced("models/environment/dingi_boat.glb", boatPlacements.size, scene, addToScene = true)
+            ?.second
+            ?: emptyList()
+        for (i in boatInstances.indices) {
+            configureShadows(boatInstances[i].entities, cast = true, receive = true)
+        }
+        updateBoats(0f, isRaining = false)
+
+        // 8 bamboo hanging hariken lantern posts
+        val lanterns = VillageDressingLayout.lanternPosts
+        val lanternLoaded = loader.loadInstanced("models/environment/lantern_post.glb", lanterns.size, scene, addToScene = true)
+        val lanternInstances = lanternLoaded?.second ?: emptyList()
+        for (i in lanterns.indices) {
+            val lp = lanterns[i]
+            val inst = lanternInstances.getOrNull(i) ?: continue
+            val py = VillageTerrainMath.terrainHeight(lp.x, lp.z)
+            val ti = tm.getInstance(inst.root)
+            if (ti != 0) {
+                tm.setTransform(ti, Matrix4Util.trsYaw(lp.x, py, lp.z, lp.yawDegrees, 1f, matScratch))
+            }
+            configureShadows(inst.entities, cast = false, receive = true)
+            for (mi in inst.materialInstances) {
+                if (mi.name.orEmpty().contains("lantern_glass", ignoreCase = true)) {
+                    lanternGlassMaterials.add(mi)
+                }
+            }
+            lodManager.registerCullable(lp.x, lp.z, inst.entities, LodTier.MEDIUM_PROP)
+        }
+
+        // Priority-sorted real Filament POINT lights placed at the hanging lantern globe (0, 2.22, 0.54)
+        val prioritized = lanterns.sortedBy { it.pointLightPriority }.take(MAX_POINT_LIGHTS)
+        pointLightEntities = IntArray(prioritized.size)
+        pointLightInScene = BooleanArray(prioritized.size)
+        val em = EntityManager.get()
+        for (i in prioritized.indices) {
+            val lp = prioritized[i]
+            VillageDressingLayout.writeLocalToWorld(lp.x, lp.z, lp.yawDegrees, 0f, 0.54f, xzScratch)
+            val ly = VillageTerrainMath.terrainHeight(lp.x, lp.z) + 2.22f
+            val entity = em.create()
+            LightManager.Builder(LightManager.Type.POINT)
+                .color(
+                    NightLightingPlanner.WARM_COLOR_R,
+                    NightLightingPlanner.WARM_COLOR_G,
+                    NightLightingPlanner.WARM_COLOR_B,
+                )
+                .intensity(0f)
+                .position(xzScratch[0], ly, xzScratch[1])
+                .falloff(NightLightingPlanner.LANTERN_FALLOFF_METERS)
+                .castShadows(false)
+                .build(engine, entity)
+            pointLightEntities[i] = entity
+            pointLightInScene[i] = false
+        }
+
+        // 11 fixed + 2 Main House flush emissive window glow panes (start hidden in daylight)
+        val fixedCount = VillageDressingLayout.fixedWindowGlows.size
+        val totalWindows = fixedCount + 2
+        val winLoaded = loader.loadInstanced("models/environment/window_glow.glb", totalWindows, scene, addToScene = false)
+        windowGlowInstances = winLoaded?.second ?: emptyList()
+        for (i in 0 until fixedCount) {
+            val inst = windowGlowInstances.getOrNull(i) ?: continue
+            placeWindow(inst, VillageDressingLayout.fixedWindowGlows[i])
+            configureShadows(inst.entities, cast = false, receive = false)
+            collectWindowMaterials(inst)
+        }
+        for (i in fixedCount until windowGlowInstances.size) {
+            val inst = windowGlowInstances[i]
+            configureShadows(inst.entities, cast = false, receive = false)
+            collectWindowMaterials(inst)
+        }
+        applyMainHouseWindowTransforms(lastMainHouseLevel)
+    }
+
+    fun applyLodProfile(profile: LodProfile) {
+        maxAllowedPointLights = profile.maxNightPointLights.coerceIn(0, pointLightEntities.size)
+        for (i in maxAllowedPointLights until pointLightEntities.size) {
+            if (pointLightInScene[i]) {
+                runCatching { scene.removeEntity(pointLightEntities[i]) }
+                pointLightInScene[i] = false
+            }
+        }
+        lastAppliedGlow = -1f
+    }
+
+    fun setMainHouseLevel(level: Int) {
+        val clamped = level.coerceIn(1, 3)
+        if (clamped == lastMainHouseLevel) return
+        lastMainHouseLevel = clamped
+        applyMainHouseWindowTransforms(clamped)
+    }
+
+    fun step(
+        dt: Float,
+        timeOfDayMinutes: Float,
+        weather: WeatherType,
+        isPaused: Boolean,
+        forceLighting: Boolean = false,
+    ) {
+        val clampedDt = dt.coerceIn(0f, 0.05f)
+        val isRaining = weather == WeatherType.RAINY
+        if (!isPaused) {
+            elapsedSec += clampedDt
+            updateBoats(elapsedSec, isRaining)
+        }
+
+        val baseGlow = NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather)
+        flickerTimer += clampedDt
+        val glowChanged = abs(baseGlow - lastAppliedGlow) > 0.01f
+        val shouldFlicker = baseGlow > NightLightingPlanner.VISIBILITY_EPSILON && !isPaused && flickerTimer >= 0.08f
+        if (!forceLighting && !glowChanged && !shouldFlicker) return
+        if (shouldFlicker) flickerTimer = 0f
+        lastAppliedGlow = baseGlow
+
+        val active = baseGlow > NightLightingPlanner.VISIBILITY_EPSILON
+        if (active != windowsVisible) {
+            windowsVisible = active
+            for (i in windowGlowInstances.indices) {
+                val entities = windowGlowInstances[i].entities
+                if (active) scene.addEntities(entities) else scene.removeEntities(entities)
+            }
+        }
+
+        val emissiveScale = if (active) {
+            NightLightingPlanner.applyCandleFlicker(baseGlow, elapsedSec, 0f) * 2.1f
+        } else {
+            0f
+        }
+        val er = NightLightingPlanner.WARM_COLOR_R * emissiveScale
+        val eg = NightLightingPlanner.WARM_COLOR_G * emissiveScale
+        val eb = NightLightingPlanner.WARM_COLOR_B * emissiveScale
+
+        // Lantern frosted glass shifts from cool daytime parchment to warm glowing amber
+        val lr = 0.78f + (1.0f - 0.78f) * baseGlow
+        val lg = 0.74f + (0.82f - 0.74f) * baseGlow
+        val lb = 0.64f * (1f - 0.55f * baseGlow)
+        for (i in 0 until lanternGlassMaterials.size) {
+            val mi = lanternGlassMaterials[i]
+            runCatching {
+                mi.setParameter("emissiveFactor", er, eg, eb)
+                mi.setParameter("baseColorFactor", lr, lg, lb, 1.0f)
+            }
+        }
+
+        if (active) {
+            val alpha = (baseGlow * 0.88f).coerceIn(0.05f, 0.90f)
+            for (i in 0 until windowGlowMaterials.size) {
+                val mi = windowGlowMaterials[i]
+                runCatching {
+                    mi.setParameter("emissiveFactor", er * 0.85f, eg * 0.85f, eb * 0.85f)
+                    mi.setParameter("baseColorFactor", 1.0f, 0.78f, 0.34f, alpha)
+                }
+            }
+        }
+
+        val lm = engine.lightManager
+        for (i in pointLightEntities.indices) {
+            val entity = pointLightEntities[i]
+            val shouldEnable = active && i < maxAllowedPointLights
+            if (shouldEnable != pointLightInScene[i]) {
+                pointLightInScene[i] = shouldEnable
+                if (shouldEnable) scene.addEntity(entity) else runCatching { scene.removeEntity(entity) }
+            }
+            if (shouldEnable) {
+                val inst = lm.getInstance(entity)
+                if (inst != 0) {
+                    val flickered = NightLightingPlanner.applyCandleFlicker(baseGlow, elapsedSec, i * 1.7f)
+                    lm.setIntensity(inst, NightLightingPlanner.computePointLightIntensityLumens(flickered))
+                }
+            }
+        }
+    }
+
+    fun destroy() {
+        val em = EntityManager.get()
+        for (i in pointLightEntities.indices) {
+            val entity = pointLightEntities[i]
+            if (entity != 0) {
+                if (pointLightInScene[i]) {
+                    runCatching { scene.removeEntity(entity) }
+                    pointLightInScene[i] = false
+                }
+                runCatching { engine.destroyEntity(entity) }
+                runCatching { em.destroy(entity) }
+                pointLightEntities[i] = 0
+            }
+        }
+        lanternGlassMaterials.clear()
+        windowGlowMaterials.clear()
+    }
+
+    private fun updateBoats(timeSec: Float, isRaining: Boolean) {
+        val tm = engine.transformManager
+        val amp = if (isRaining) 1.45f else 1.0f
+        val count = minOf(boatInstances.size, boatPlacements.size)
+        for (i in 0 until count) {
+            val bp = boatPlacements[i]
+            val inst = boatInstances[i]
+            val ti = tm.getInstance(inst.root)
+            if (ti == 0) continue
+            val t = timeSec + bp.phaseOffset
+            val bobY = sin(t * 1.45f) * 0.028f * amp
+            val pitchRad = cos(t * 1.15f) * 0.022f * amp
+            val rollRad = sin(t * 1.65f + 0.8f) * 0.036f * amp
+            val yawRad = (bp.yawDegrees + sin(t * 0.42f) * 1.6f) * DEG_TO_RAD
+            tm.setTransform(
+                ti,
+                Matrix4Util.trsRotX(
+                    tx = bp.x,
+                    ty = bp.waterY + 0.02f + bobY,
+                    tz = bp.z,
+                    rotXRad = pitchRad,
+                    rotYRad = yawRad,
+                    rotZRad = rollRad,
+                    out = matScratch,
+                    scale = bp.scale,
+                ),
+            )
+        }
+    }
+
+    private fun applyMainHouseWindowTransforms(level: Int) {
+        val fixedCount = VillageDressingLayout.fixedWindowGlows.size
+        val mainWindows = VillageDressingLayout.mainHouseWindowGlows(level)
+        for (i in mainWindows.indices) {
+            val inst = windowGlowInstances.getOrNull(fixedCount + i) ?: continue
+            placeWindow(inst, mainWindows[i])
+        }
+    }
+
+    private fun placeWindow(inst: FilamentInstance, wp: WindowGlowPlacement) {
+        VillageDressingLayout.writeLocalToWorld(
+            wp.buildingX,
+            wp.buildingZ,
+            wp.buildingYawDegrees,
+            wp.localX,
+            wp.localZ,
+            xzScratch,
+        )
+        val wy = VillageTerrainMath.terrainHeight(wp.buildingX, wp.buildingZ) + wp.localY
+        val yaw = wp.buildingYawDegrees + wp.facingOffsetYaw
+        val ti = engine.transformManager.getInstance(inst.root)
+        if (ti != 0) {
+            engine.transformManager.setTransform(
+                ti,
+                Matrix4Util.trsYaw(xzScratch[0], wy, xzScratch[1], yaw, wp.scale, matScratch),
+            )
+        }
+    }
+
+    private fun collectWindowMaterials(inst: FilamentInstance) {
+        for (mi in inst.materialInstances) {
+            if (mi.name.orEmpty().contains("window_glow", ignoreCase = true)) {
+                windowGlowMaterials.add(mi)
+            }
+        }
+    }
+
+    companion object {
+        private const val MAX_POINT_LIGHTS = 5
+        private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+    }
+}

@@ -223,7 +223,7 @@ object VillageLayout {
         // Bridge handrails (keeps player safely on the bamboo deck)
         AabbCollider.centered(-1.12f, -16.5f, 0.24f, 7.6f, 1.5f, blocksCamera = false),
         AabbCollider.centered(1.12f, -16.5f, 0.24f, 7.6f, 1.5f, blocksCamera = false),
-    )
+    ) + VillageDressingLayout.propColliders
 
     val chickenShelterCollider: AabbCollider =
         AabbCollider.centered(CHICKEN_SITE_X, CHICKEN_SITE_Z, 3.9f, 2.7f, 2.5f)
