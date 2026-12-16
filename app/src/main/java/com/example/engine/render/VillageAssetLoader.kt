@@ -2,6 +2,7 @@ package com.example.engine.render
 
 import android.content.res.AssetManager
 import android.util.Log
+import com.example.domain.GlbFileValidator
 import com.example.domain.NpcCatalog
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -11,6 +12,8 @@ import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
+import java.io.File
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 
 /**
@@ -67,6 +70,47 @@ class VillageAssetLoader(
         }
         loadedAssets.add(asset)
         return asset
+    }
+
+    /**
+     * Loads a self-contained binary `.glb` from an app-private file (capped at
+     * [GlbFileValidator.MAX_FILE_BYTES]). Returns `null` and destroys any partial native asset if
+     * parsing or resource upload fails so callers can safely fall back to the bundled starter.
+     */
+    fun loadSingleFromFile(file: File, scene: Scene, addToScene: Boolean = true): FilamentAsset? {
+        val glbBuffer = readFileDirectBuffer(file) ?: return null
+        val asset = runCatching { assetLoader.createAsset(glbBuffer) }.getOrNull()
+        if (asset == null) {
+            Log.e(TAG, "Failed to parse custom GLB file: ${file.name}")
+            return null
+        }
+        val uploaded = runCatching {
+            if (asset.resourceUris.isNotEmpty()) {
+                Log.w(TAG, "Custom GLB '${file.name}' references external URIs (${asset.resourceUris.joinToString()}); self-contained GLB is recommended.")
+            }
+            resourceLoader.loadResources(asset)
+            asset.releaseSourceData()
+        }
+        if (uploaded.isFailure) {
+            Log.e(TAG, "Failed to upload custom GLB resources: ${file.name}", uploaded.exceptionOrNull())
+            runCatching { assetLoader.destroyAsset(asset) }
+            return null
+        }
+        if (addToScene) {
+            scene.addEntities(asset.entities)
+        }
+        loadedAssets.add(asset)
+        return asset
+    }
+
+    /**
+     * Removes a single dynamically loaded asset from [scene] and destroys its native gltfio handle
+     * so custom character replacements can hot-reload without leaking GPU memory.
+     */
+    fun unloadAsset(asset: FilamentAsset, scene: Scene) {
+        runCatching { scene.removeEntities(asset.entities) }
+        loadedAssets.remove(asset)
+        runCatching { assetLoader.destroyAsset(asset) }
     }
 
     fun loadInstanced(
@@ -166,10 +210,10 @@ class VillageAssetLoader(
         private const val STREAM_CHUNK_BYTES = 16 * 1024
 
         /**
-         * Canonical deduplicated list of the 62 .glb models loaded during staged village startup.
+         * Canonical deduplicated list of the 70 .glb models loaded during staged village startup.
          */
         val STAGE_PREFETCH_GLB_PATHS: List<String> by lazy {
-            buildList(64) {
+            buildList(72) {
                 // Core terrain, water & landmarks (5)
                 add("models/environment/village_terrain.glb")
                 add("models/environment/village_roads.glb")
@@ -226,6 +270,15 @@ class VillageAssetLoader(
                 add("models/environment/dingi_boat.glb")
                 add("models/environment/lantern_post.glb")
                 add("models/environment/window_glow.glb")
+                // Sky celestials, fireflies, water ripples & FX particles (8)
+                add("models/environment/sky_sun.glb")
+                add("models/environment/sky_moon.glb")
+                add("models/environment/sky_stars.glb")
+                add("models/environment/sky_cloud.glb")
+                add("models/environment/firefly.glb")
+                add("models/environment/water_ripple.glb")
+                add("models/environment/fx_smoke_puff.glb")
+                add("models/environment/fx_particle_orb.glb")
                 // Weather & playable character (2)
                 add("models/environment/rain_sheet.glb")
                 add("models/characters/player_villager.glb")
@@ -311,6 +364,28 @@ class VillageAssetLoader(
                     flip()
                 }
             }
+        }.getOrNull()
+
+        fun readFileDirectBuffer(file: File): ByteBuffer? = runCatching {
+            if (!file.isFile) return@runCatching null
+            val lenLong = file.length()
+            if (lenLong !in GlbFileValidator.MIN_FILE_BYTES..GlbFileValidator.MAX_FILE_BYTES) {
+                return@runCatching null
+            }
+            val len = lenLong.toInt()
+            val buf = ByteBuffer.allocateDirect(len)
+            val scratch = ByteArray(STREAM_CHUNK_BYTES)
+            FileInputStream(file).use { input ->
+                var remaining = len
+                while (remaining > 0) {
+                    val read = input.read(scratch, 0, minOf(scratch.size, remaining))
+                    if (read <= 0) break
+                    buf.put(scratch, 0, read)
+                    remaining -= read
+                }
+            }
+            buf.flip()
+            if (buf.remaining() == len) buf else null
         }.getOrNull()
     }
 }

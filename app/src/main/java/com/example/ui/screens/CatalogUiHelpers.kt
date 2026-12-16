@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Roofing
 import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material.icons.filled.Spa
@@ -26,9 +27,15 @@ import com.example.R
 import com.example.data.db.AnimalType
 import com.example.data.db.CropType
 import com.example.data.db.ItemCategory
+import com.example.domain.BangladeshSeason
 import com.example.domain.BuildingIds
+import com.example.domain.CharacterSlotCatalog
+import com.example.domain.FriendshipTier
+import com.example.domain.GlbErrorReason
 import com.example.domain.ItemIds
 import com.example.domain.MissionIds
+import com.example.domain.NpcDialogueCatalog
+import com.example.domain.PhotoFilter
 import com.example.domain.UiToast
 import com.example.domain.formatNumberLocalized
 
@@ -53,6 +60,11 @@ fun itemNameRes(itemId: String): Int = when (itemId) {
     ItemIds.EGG_DUCK -> R.string.item_egg_duck
     ItemIds.MILK_FRESH -> R.string.item_milk_fresh
     ItemIds.FISH_POND -> R.string.item_fish_pond
+    ItemIds.FOOD_KHICHURI -> R.string.item_food_khichuri
+    ItemIds.FOOD_EGG_CURRY_RICE -> R.string.item_food_egg_curry_rice
+    ItemIds.FOOD_MACHH_BHAT -> R.string.item_food_machh_bhat
+    ItemIds.FOOD_PAYESH -> R.string.item_food_payesh
+    ItemIds.FOOD_BHORTA_PLATTER -> R.string.item_food_bhorta_platter
     ItemIds.MAT_BAMBOO -> R.string.item_mat_bamboo
     ItemIds.MAT_BRICK -> R.string.item_mat_brick
     ItemIds.MAT_TIN -> R.string.item_mat_tin
@@ -74,6 +86,11 @@ fun itemNameRes(itemId: String): Int = when (itemId) {
     MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_title
     MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_title
     MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_title
+    MissionIds.COOK_FIRST_MEAL -> R.string.mission_cook_first_meal_title
+    MissionIds.SHARE_A_GIFT -> R.string.mission_share_a_gift_title
+    MissionIds.WARM_NEIGHBOR -> R.string.mission_warm_neighbor_title
+    MissionIds.ROD_ANGLER -> R.string.mission_rod_angler_title
+    MissionIds.HAAT_DAY_TRADER -> R.string.mission_haat_day_trader_title
     else -> R.string.item_unknown
 }
 
@@ -95,6 +112,11 @@ fun itemHintRes(itemId: String): Int? = when (itemId) {
     ItemIds.EGG_CHICKEN, ItemIds.EGG_DUCK -> R.string.hint_produce_egg
     ItemIds.MILK_FRESH -> R.string.hint_produce_milk
     ItemIds.FISH_POND -> R.string.hint_produce_fish
+    ItemIds.FOOD_KHICHURI,
+    ItemIds.FOOD_EGG_CURRY_RICE,
+    ItemIds.FOOD_MACHH_BHAT,
+    ItemIds.FOOD_PAYESH,
+    ItemIds.FOOD_BHORTA_PLATTER -> R.string.hint_food_meal
     ItemIds.MAT_BAMBOO, ItemIds.MAT_BRICK, ItemIds.MAT_TIN -> R.string.hint_building_material
     else -> null
 }
@@ -124,6 +146,7 @@ fun itemIcon(itemId: String, category: ItemCategory): ImageVector = when (itemId
         ItemCategory.FISH -> Icons.Default.SetMeal
         ItemCategory.EGG -> Icons.Default.Egg
         ItemCategory.MILK -> Icons.Default.LocalDrink
+        ItemCategory.FOOD -> Icons.Default.Restaurant
         ItemCategory.COLLECTIBLE -> Icons.Default.Inventory2
     }
 }
@@ -183,6 +206,11 @@ fun missionTitleRes(missionId: String): Int = when (missionId) {
     MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_title
     MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_title
     MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_title
+    MissionIds.COOK_FIRST_MEAL -> R.string.mission_cook_first_meal_title
+    MissionIds.SHARE_A_GIFT -> R.string.mission_share_a_gift_title
+    MissionIds.WARM_NEIGHBOR -> R.string.mission_warm_neighbor_title
+    MissionIds.ROD_ANGLER -> R.string.mission_rod_angler_title
+    MissionIds.HAAT_DAY_TRADER -> R.string.mission_haat_day_trader_title
     else -> R.string.item_unknown
 }
 
@@ -198,6 +226,11 @@ fun missionDescRes(missionId: String): Int = when (missionId) {
     MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_desc
     MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_desc
     MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_desc
+    MissionIds.COOK_FIRST_MEAL -> R.string.mission_cook_first_meal_desc
+    MissionIds.SHARE_A_GIFT -> R.string.mission_share_a_gift_desc
+    MissionIds.WARM_NEIGHBOR -> R.string.mission_warm_neighbor_desc
+    MissionIds.ROD_ANGLER -> R.string.mission_rod_angler_desc
+    MissionIds.HAAT_DAY_TRADER -> R.string.mission_haat_day_trader_desc
     else -> R.string.item_unknown
 }
 
@@ -225,7 +258,34 @@ fun categoryLabelRes(category: ItemCategory): Int = when (category) {
     ItemCategory.FISH -> R.string.cat_fish
     ItemCategory.EGG -> R.string.cat_egg
     ItemCategory.MILK -> R.string.cat_milk
+    ItemCategory.FOOD -> R.string.cat_food
     ItemCategory.COLLECTIBLE -> R.string.cat_collectible
+}
+
+@StringRes
+fun seasonNameRes(season: BangladeshSeason): Int = when (season) {
+    BangladeshSeason.GRISHMO -> R.string.season_grishmo
+    BangladeshSeason.BORSHA -> R.string.season_borsha
+    BangladeshSeason.SHOROT -> R.string.season_shorot
+    BangladeshSeason.HEMONTO -> R.string.season_hemonto
+    BangladeshSeason.SHEET -> R.string.season_sheet
+    BangladeshSeason.BOSHONTO -> R.string.season_boshonto
+}
+
+@StringRes
+fun friendshipTierRes(tier: FriendshipTier): Int = when (tier) {
+    FriendshipTier.ACQUAINTANCE -> R.string.friendship_acquaintance
+    FriendshipTier.NEIGHBOR -> R.string.friendship_neighbor
+    FriendshipTier.FRIEND -> R.string.friendship_friend
+    FriendshipTier.CLOSE_FRIEND -> R.string.friendship_close_friend
+    FriendshipTier.DEAR_COMPANION -> R.string.friendship_dear_companion
+}
+
+@StringRes
+fun photoFilterRes(filter: PhotoFilter): Int = when (filter) {
+    PhotoFilter.NATURAL -> R.string.photo_filter_natural
+    PhotoFilter.GOLDEN -> R.string.photo_filter_golden
+    PhotoFilter.MONSOON -> R.string.photo_filter_monsoon
 }
 
 @Composable
@@ -329,6 +389,52 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
     is UiToast.LivestockReady -> stringResource(
         R.string.toast_livestock_ready,
         formatNumberLocalized(toast.count, isBengali),
+    )
+    is UiToast.CookedMeal -> stringResource(
+        R.string.toast_cooked_meal,
+        stringResource(itemNameRes(toast.itemId)),
+    )
+    is UiToast.AteMeal -> stringResource(
+        R.string.toast_ate_meal,
+        stringResource(itemNameRes(toast.itemId)),
+        formatNumberLocalized(toast.energyRestored, isBengali),
+    )
+    is UiToast.GiftGiven -> stringResource(
+        if (toast.isFavorite) R.string.toast_gift_given_favorite else R.string.toast_gift_given,
+        stringResource(NpcDialogueCatalog.nameRes(toast.npcId)),
+        formatNumberLocalized(toast.pointsGained, isBengali),
+    )
+    UiToast.AlreadyGiftedToday -> stringResource(R.string.toast_already_gifted_today)
+    is UiToast.RodFishCaught -> stringResource(
+        if (toast.isBonus) R.string.toast_rod_fish_bonus else R.string.toast_rod_fish_caught,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    UiToast.FishEscaped -> stringResource(R.string.toast_fish_escaped)
+    UiToast.PhotoSaved -> stringResource(R.string.toast_photo_saved)
+    UiToast.PhotoSaveFailed -> stringResource(R.string.toast_photo_save_failed)
+    UiToast.PhotoSaveCancelled -> stringResource(R.string.toast_photo_save_cancelled)
+    UiToast.BoardedBoat -> stringResource(R.string.toast_boarded_boat)
+    UiToast.SteppedAshore -> stringResource(R.string.toast_stepped_ashore)
+    is UiToast.CustomCharacterLoaded -> stringResource(
+        R.string.toast_custom_char_loaded,
+        stringResource(CharacterSlotCatalog.byId(toast.slotId)?.labelRes ?: R.string.slot_player_name),
+    )
+    is UiToast.CustomCharacterReset -> stringResource(
+        R.string.toast_custom_char_reset,
+        stringResource(CharacterSlotCatalog.byId(toast.slotId)?.labelRes ?: R.string.slot_player_name),
+    )
+    is UiToast.CustomCharacterError -> stringResource(
+        when (toast.reason) {
+            GlbErrorReason.EMPTY_OR_UNREADABLE -> R.string.glb_err_empty
+            GlbErrorReason.TOO_LARGE -> R.string.glb_err_too_large
+            GlbErrorReason.INVALID_HEADER -> R.string.glb_err_invalid_header
+            GlbErrorReason.UNSUPPORTED_VERSION -> R.string.glb_err_unsupported_version
+            GlbErrorReason.TRUNCATED_OR_CORRUPT -> R.string.glb_err_corrupt
+        },
+    )
+    is UiToast.CustomCharacterRenderFallback -> stringResource(
+        R.string.toast_custom_char_fallback,
+        stringResource(CharacterSlotCatalog.byId(toast.slotId)?.labelRes ?: R.string.slot_player_name),
     )
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
 }

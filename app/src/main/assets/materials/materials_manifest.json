@@ -1,31 +1,196 @@
 {
-  "schemaVersion": 1,
-  "note": "Reference PBR material calibration for Amar Gram starter GLB assets. All surfaces are calibrated to avoid plastic sheen under Filament UbershaderProvider.",
+  "schemaVersion": 2,
+  "note": "Milestone 6 PBR material calibration for Amar Gram. Combines seamless photo-realistic generated albedos (mud plaster, woven bamboo bera, weathered wood, fertile soil, tropical grass) with 512x512/256x256 OpenGL tangent-space Sobel normal maps and AgX + sky-IBL roughness calibration.",
   "materials": [
-    { "id": "grass_ground", "albedo": "textures/tex_grass_albedo.jpg", "normal": "textures/tex_grass_normal.png", "metallic": 0.0, "roughness": 0.92, "source": "generated_photo_pbr" },
-    { "id": "grass_dry", "albedo": "textures/tex_grass_dry_albedo.jpg", "metallic": 0.0, "roughness": 0.92, "source": "generated_photo_pbr" },
-    { "id": "mud_path", "albedo": "textures/tex_mud_albedo.jpg", "normal": "textures/tex_mud_normal.png", "metallic": 0.0, "roughness": 0.92, "source": "generated_photo_pbr" },
-    { "id": "wet_soil", "albedo": "textures/tex_wet_soil_albedo.jpg", "metallic": 0.0, "roughness": 0.28, "source": "derived_photo_pbr" },
-    { "id": "dry_soil", "albedo": "textures/tex_dry_soil_albedo.jpg", "metallic": 0.0, "roughness": 0.94, "source": "derived_photo_pbr" },
-    { "id": "mud_plaster", "albedo": "textures/tex_mud_plaster_albedo.jpg", "metallic": 0.0, "roughness": 0.92, "source": "derived_photo_pbr" },
-    { "id": "brick", "albedo": "textures/tex_brick_albedo.jpg", "normal": "textures/tex_brick_normal.png", "metallic": 0.0, "roughness": 0.89, "source": "generated_photo_pbr" },
-    { "id": "concrete", "albedo": "textures/tex_concrete_albedo.jpg", "metallic": 0.0, "roughness": 0.86, "source": "derived_photo_pbr" },
-    { "id": "sand", "albedo": "textures/tex_sand_albedo.jpg", "metallic": 0.0, "roughness": 0.93, "source": "derived_photo_pbr" },
-    { "id": "stone", "albedo": "textures/tex_stone_albedo.jpg", "metallic": 0.0, "roughness": 0.88, "source": "derived_photo_pbr" },
-    { "id": "corrugated_tin", "albedo": "textures/tex_tin_albedo.jpg", "normal": "textures/tex_tin_normal.png", "metallic": 0.56, "roughness": 0.48, "source": "generated_photo_pbr" },
-    { "id": "bamboo", "albedo": "textures/tex_bamboo_albedo.png", "metallic": 0.0, "roughness": 0.78, "source": "procedural_starter" },
-    { "id": "wood", "albedo": "textures/tex_wood_albedo.png", "metallic": 0.0, "roughness": 0.84, "source": "procedural_starter" },
-    { "id": "bark", "albedo": "textures/tex_bark_albedo.png", "metallic": 0.0, "roughness": 0.90, "source": "procedural_starter" },
-    { "id": "foliage", "albedo": "textures/tex_foliage_albedo.png", "metallic": 0.0, "roughness": 0.86, "source": "procedural_starter" },
-    { "id": "banana_leaf", "albedo": "textures/tex_banana_leaf_albedo.png", "metallic": 0.0, "roughness": 0.72, "source": "procedural_starter" },
-    { "id": "rice_plant", "albedo": "textures/tex_rice_albedo.png", "metallic": 0.0, "roughness": 0.78, "source": "procedural_starter" },
-    { "id": "pond_water", "albedo": "textures/tex_water_albedo.png", "normal": "textures/tex_water_normal.png", "metallic": 0.04, "roughness": 0.10, "source": "procedural_starter" },
-    { "id": "furrow_soil", "albedo": "textures/tex_furrow_soil_albedo.png", "normal": "textures/tex_furrow_soil_normal.png", "metallic": 0.0, "roughness": 0.92, "source": "procedural_starter" },
-    { "id": "rice_golden", "albedo": "textures/tex_rice_golden_albedo.png", "metallic": 0.0, "roughness": 0.84, "source": "procedural_starter" },
-    { "id": "tomato_fruit", "albedo": "textures/tex_tomato_fruit_albedo.png", "metallic": 0.0, "roughness": 0.58, "source": "procedural_starter" },
-    { "id": "plot_highlight_gold", "albedo": null, "metallic": 0.05, "roughness": 0.45, "alphaMode": "BLEND", "source": "procedural_starter" },
-    { "id": "feather_warm", "albedo": "textures/tex_feather_warm_albedo.png", "metallic": 0.0, "roughness": 0.86, "source": "procedural_starter" },
-    { "id": "cow_hide", "albedo": "textures/tex_cow_hide_albedo.png", "metallic": 0.0, "roughness": 0.86, "source": "procedural_starter" },
-    { "id": "fish_scale", "albedo": "textures/tex_fish_scale_albedo.png", "metallic": 0.12, "roughness": 0.38, "source": "procedural_starter" }
+    {
+      "id": "grass_ground",
+      "albedo": "textures/tex_grass_albedo.jpg",
+      "normal": "textures/tex_grass_normal.png",
+      "metallic": 0.0,
+      "roughness": 0.92,
+      "source": "generated_photo_pbr_m6"
+    },
+    {
+      "id": "grass_dry",
+      "albedo": "textures/tex_grass_dry_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.92,
+      "source": "derived_photo_pbr_m6"
+    },
+    {
+      "id": "mud_path",
+      "albedo": "textures/tex_mud_albedo.jpg",
+      "normal": "textures/tex_mud_normal.png",
+      "metallic": 0.0,
+      "roughness": 0.92,
+      "source": "generated_photo_pbr"
+    },
+    {
+      "id": "wet_soil",
+      "albedo": "textures/tex_wet_soil_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.28,
+      "source": "derived_photo_pbr_m6"
+    },
+    {
+      "id": "dry_soil",
+      "albedo": "textures/tex_dry_soil_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.94,
+      "source": "derived_photo_pbr_m6",
+      "normal": "textures/tex_dry_soil_normal.png"
+    },
+    {
+      "id": "mud_plaster",
+      "albedo": "textures/tex_mud_plaster_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.92,
+      "source": "generated_photo_pbr_m6",
+      "normal": "textures/tex_mud_plaster_normal.png"
+    },
+    {
+      "id": "brick",
+      "albedo": "textures/tex_brick_albedo.jpg",
+      "normal": "textures/tex_brick_normal.png",
+      "metallic": 0.0,
+      "roughness": 0.89,
+      "source": "generated_photo_pbr"
+    },
+    {
+      "id": "concrete",
+      "albedo": "textures/tex_concrete_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.86,
+      "source": "derived_photo_pbr",
+      "normal": "textures/tex_concrete_normal.png"
+    },
+    {
+      "id": "sand",
+      "albedo": "textures/tex_sand_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.93,
+      "source": "derived_photo_pbr",
+      "normal": "textures/tex_sand_normal.png"
+    },
+    {
+      "id": "stone",
+      "albedo": "textures/tex_stone_albedo.jpg",
+      "metallic": 0.0,
+      "roughness": 0.88,
+      "source": "derived_photo_pbr",
+      "normal": "textures/tex_stone_normal.png"
+    },
+    {
+      "id": "corrugated_tin",
+      "albedo": "textures/tex_tin_albedo.jpg",
+      "normal": "textures/tex_tin_normal.png",
+      "metallic": 0.56,
+      "roughness": 0.48,
+      "source": "generated_photo_pbr"
+    },
+    {
+      "id": "bamboo",
+      "albedo": "textures/tex_bamboo_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.78,
+      "source": "generated_photo_pbr_m6",
+      "normal": "textures/tex_bamboo_normal.png"
+    },
+    {
+      "id": "wood",
+      "albedo": "textures/tex_wood_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.84,
+      "source": "generated_photo_pbr_m6",
+      "normal": "textures/tex_wood_normal.png"
+    },
+    {
+      "id": "bark",
+      "albedo": "textures/tex_bark_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "source": "procedural_starter",
+      "normal": "textures/tex_bark_normal.png"
+    },
+    {
+      "id": "foliage",
+      "albedo": "textures/tex_foliage_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.86,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "banana_leaf",
+      "albedo": "textures/tex_banana_leaf_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.72,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "rice_plant",
+      "albedo": "textures/tex_rice_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.78,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "pond_water",
+      "albedo": "textures/tex_water_albedo.png",
+      "normal": "textures/tex_water_normal.png",
+      "metallic": 0.04,
+      "roughness": 0.1,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "furrow_soil",
+      "albedo": "textures/tex_furrow_soil_albedo.png",
+      "normal": "textures/tex_furrow_soil_normal.png",
+      "metallic": 0.0,
+      "roughness": 0.92,
+      "source": "generated_photo_pbr_m6"
+    },
+    {
+      "id": "rice_golden",
+      "albedo": "textures/tex_rice_golden_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.84,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "tomato_fruit",
+      "albedo": "textures/tex_tomato_fruit_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.58,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "plot_highlight_gold",
+      "albedo": null,
+      "metallic": 0.05,
+      "roughness": 0.45,
+      "alphaMode": "BLEND",
+      "source": "procedural_starter"
+    },
+    {
+      "id": "feather_warm",
+      "albedo": "textures/tex_feather_warm_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.86,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "cow_hide",
+      "albedo": "textures/tex_cow_hide_albedo.png",
+      "metallic": 0.0,
+      "roughness": 0.86,
+      "source": "procedural_starter"
+    },
+    {
+      "id": "fish_scale",
+      "albedo": "textures/tex_fish_scale_albedo.png",
+      "metallic": 0.12,
+      "roughness": 0.38,
+      "source": "procedural_starter"
+    }
   ]
 }

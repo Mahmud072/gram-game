@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.filled.Sailing
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Button
@@ -59,6 +61,9 @@ fun ActionButtonsCluster(
     onSecondaryInteract: (() -> Unit)? = null,
     secondaryTestTag: String = "interact_plot_details_button",
     secondaryContentDescription: String? = null,
+    isBoating: Boolean = false,
+    onCastRod: (() -> Unit)? = null,
+    onStepAshore: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier,
@@ -167,26 +172,93 @@ fun ActionButtonsCluster(
             )
         }
 
-        // Bottom row: Run toggle + Jump
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoundHudActionButton(
-                icon = Icons.AutoMirrored.Filled.DirectionsRun,
-                label = stringResource(R.string.cd_run_toggle),
-                isActive = isRunning,
-                onClick = onToggleRun,
-                size = 58.dp,
-                testTag = "run_button",
-            )
-            RoundHudActionButton(
-                icon = Icons.Default.ArrowUpward,
-                label = stringResource(R.string.cd_jump),
-                onClick = onJump,
-                size = 66.dp,
-                testTag = "jump_button",
-            )
+        // Bottom row: Boat actions when riding the dingi, otherwise Run toggle + Jump
+        if (isBoating) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onStepAshore != null) {
+                    Surface(
+                        onClick = onStepAshore,
+                        modifier = Modifier
+                            .height(50.dp)
+                            .testTag("step_ashore_button"),
+                        shape = RoundedCornerShape(25.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Sailing,
+                                contentDescription = stringResource(R.string.boat_action_step_ashore),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.boat_action_step_ashore),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                if (onCastRod != null) {
+                    Button(
+                        onClick = onCastRod,
+                        modifier = Modifier
+                            .height(50.dp)
+                            .testTag("cast_rod_button"),
+                        shape = RoundedCornerShape(25.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary,
+                        ),
+                        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.45f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Phishing,
+                            contentDescription = stringResource(R.string.boat_action_cast_rod),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.boat_action_cast_rod),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundHudActionButton(
+                    icon = Icons.AutoMirrored.Filled.DirectionsRun,
+                    label = stringResource(R.string.cd_run_toggle),
+                    isActive = isRunning,
+                    onClick = onToggleRun,
+                    size = 58.dp,
+                    testTag = "run_button",
+                )
+                RoundHudActionButton(
+                    icon = Icons.Default.ArrowUpward,
+                    label = stringResource(R.string.cd_jump),
+                    onClick = onJump,
+                    size = 66.dp,
+                    testTag = "jump_button",
+                )
+            }
         }
     }
 }

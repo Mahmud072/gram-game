@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -47,6 +49,8 @@ import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.InventoryEntity
 import com.example.data.db.ItemCategory
+import com.example.domain.CookingCatalog
+import com.example.domain.FarmingBalance
 import com.example.domain.GameCatalog
 import com.example.domain.formatNumberLocalized
 
@@ -58,6 +62,7 @@ private enum class InventoryFilter(val categories: Set<ItemCategory>?) {
     TOOL(setOf(ItemCategory.TOOL)),
     FEED(setOf(ItemCategory.ANIMAL_FEED)),
     MATERIAL(setOf(ItemCategory.BUILDING_MATERIAL)),
+    FOOD(setOf(ItemCategory.FOOD)),
     PRODUCE(setOf(ItemCategory.FISH, ItemCategory.EGG, ItemCategory.MILK, ItemCategory.COLLECTIBLE)),
 }
 
@@ -68,6 +73,8 @@ fun InventoryOverlay(
     language: AppLanguage,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    energyCondition: Int = FarmingBalance.ENERGY_MAX,
+    onEatFood: (String) -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -180,13 +187,14 @@ fun InventoryOverlay(
                             InventoryFilter.TOOL -> R.string.cat_tool
                             InventoryFilter.FEED -> R.string.cat_animal_feed
                             InventoryFilter.MATERIAL -> R.string.cat_building_material
+                            InventoryFilter.FOOD -> R.string.cat_food
                             InventoryFilter.PRODUCE -> R.string.cat_produce
                         }
                         FilterChip(
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter },
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("inventory_filter_${filter.name.lowercase()}"),
                             label = {
                                 Text(
@@ -238,7 +246,12 @@ fun InventoryOverlay(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(filteredItems, key = { it.itemId }) { item ->
-                            InventoryItemCard(item = item, isBengali = isBengali)
+                            InventoryItemCard(
+                                item = item,
+                                isBengali = isBengali,
+                                energyCondition = energyCondition,
+                                onEatFood = onEatFood,
+                            )
                         }
                     }
                 }
@@ -275,7 +288,12 @@ fun InventoryOverlay(
 }
 
 @Composable
-private fun InventoryItemCard(item: InventoryEntity, isBengali: Boolean) {
+private fun InventoryItemCard(
+    item: InventoryEntity,
+    isBengali: Boolean,
+    energyCondition: Int,
+    onEatFood: (String) -> Unit,
+) {
     val def = GameCatalog.findItem(item.itemId)
     val hintRes = itemHintRes(item.itemId)
     Surface(
@@ -361,6 +379,34 @@ private fun InventoryItemCard(item: InventoryEntity, isBengali: Boolean) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (item.category == ItemCategory.FOOD && item.quantity > 0) {
+                    val restore = CookingCatalog.energyRestoreFor(item.itemId)
+                    if (restore > 0) {
+                        Button(
+                            onClick = { onEatFood(item.itemId) },
+                            enabled = energyCondition < FarmingBalance.ENERGY_MAX,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("inventory_eat_${item.itemId}"),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.inventory_action_eat,
+                                    formatNumberLocalized(restore, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 4 · Living Village</string>
+    <string name="menu_milestone_badge">Milestone 6 · Realism &amp; Characters</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.4.0-m4 (Milestone 4 · Release Polish)</string>
+    <string name="about_version">Version 0.6.0-m6 (Milestone 6 · Realism &amp; Characters)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">All 63 starter binary .glb meshes (buildings, trees, player, 5 villager NPCs, 4-stage crops, shelters, poultry, cows, pond fish, rural props, dingi boats, lantern posts, and glowing windows) use realistic and procedural PBR textures — not final sculpted studio models. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. Replace any .glb or .ogg file using docs/ASSET_REQUIREMENTS.md. Farming, inventory, Rural Bazar, pond fish, poultry &amp; cattle care, instant building upgrades, 10 village missions, dynamic offline audio, villager conversations, warm dusk-to-dawn lighting, and quality-tiered LOD are all active.</string>
+    <string name="about_assets_note">All 71 starter binary .glb meshes (including 6 rebuilt semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -408,9 +408,9 @@
     <string name="mission_upgrade_house_title">Homestead Upgrade</string>
     <string name="mission_upgrade_house_desc">Upgrade your village house to Level 2 or higher.</string>
     <!-- Milestone 4: Graphics profile details -->
-    <string name="settings_graphics_low_note">Low: dynamic resolution, shadows off, tighter prop distance, emissive night glow (no point lights), and alternate-frame distant animation. Best for smooth performance on entry-level phones.</string>
-    <string name="settings_graphics_medium_note">Medium: balanced resolution with FXAA, 1024px crisp foreground shadows, medium prop distance, and 3 warm night lantern lights. Recommended for most phones.</string>
-    <string name="settings_graphics_high_note">High: native resolution with 2x MSAA &amp; ambient occlusion, 1536px extended shadows, full prop distance, 5 warm night lantern lights, and subtle night bloom.</string>
+    <string name="settings_graphics_low_note">Low: dynamic resolution, shadows off, dynamic sky ambient light, tighter prop distance, emissive night glow (no point lights), and alternate-frame distant animation. Best for smooth performance on entry-level phones.</string>
+    <string name="settings_graphics_medium_note">Medium: balanced resolution with FXAA, AgX filmic color grading, sky reflections, 1024px PCF soft shadows, medium prop distance, and 3 warm night lantern lights. Recommended for most phones.</string>
+    <string name="settings_graphics_high_note">High: native resolution with 2x MSAA, refined ambient occlusion, AgX color grading, sky reflections, subtle vignette, 1536px 3-cascade shadows, full prop distance, 5 warm night lantern lights, and subtle night bloom.</string>
 
     <!-- Milestone 4: NPC interaction & dialogue UI -->
     <string name="interact_talk_npc">Talk: %1$s</string>
@@ -531,4 +531,161 @@
     <string name="renderer_error_hint">Please close other heavy apps or restart your device and try again.</string>
     <string name="startup_error_title">Could not open local save data</string>
     <string name="startup_error_save_safe">Your existing saved progress has not been deleted or reset. Please tap Try Again to reload safely.</string>
+
+    <!-- Milestone 5: Cooked Meals & Category -->
+    <string name="item_food_khichuri">Warm Khichuri</string>
+    <string name="item_food_egg_curry_rice">Egg Curry &amp; Rice</string>
+    <string name="item_food_machh_bhat">Machh Bhat</string>
+    <string name="item_food_payesh">Sweet Payesh</string>
+    <string name="item_food_bhorta_platter">Bhorta Platter</string>
+    <string name="hint_food_meal">Home-cooked village meal. Eat to restore energy, gift to a neighbor, or sell at the bazar.</string>
+    <string name="cat_food">Meals</string>
+
+    <!-- Milestone 5: New Missions -->
+    <string name="mission_cook_first_meal_title">Hearth &amp; Kitchen</string>
+    <string name="mission_cook_first_meal_desc">Cook 2 traditional Bengali meals at your outdoor clay kitchen.</string>
+    <string name="mission_share_a_gift_title">Thoughtful Neighbor</string>
+    <string name="mission_share_a_gift_desc">Share 2 gifts with any villagers while chatting with them.</string>
+    <string name="mission_warm_neighbor_title">Warm Friendship</string>
+    <string name="mission_warm_neighbor_desc">Reach 2 friendship hearts with any villager by talking and gifting.</string>
+    <string name="mission_rod_angler_title">Pond Angler</string>
+    <string name="mission_rod_angler_desc">Catch 3 fish using the bamboo rod mini-game from the ghat or boat.</string>
+    <string name="mission_haat_day_trader_title">Haat Day Trader</string>
+    <string name="mission_haat_day_trader_desc">Sell any item at the Rural Bazar on a weekly Haat Day (every 7th day).</string>
+
+    <!-- Milestone 5: Bangla Seasons & HUD -->
+    <string name="season_grishmo">Grishmo</string>
+    <string name="season_borsha">Borsha</string>
+    <string name="season_shorot">Shorot</string>
+    <string name="season_hemonto">Hemonto</string>
+    <string name="season_sheet">Sheet</string>
+    <string name="season_boshonto">Boshonto</string>
+    <string name="hud_haat_badge">Haat Day</string>
+    <string name="cd_photo_mode">Open Photo Mode</string>
+
+    <!-- Milestone 5: NPC Friendship & Gifting -->
+    <string name="friendship_acquaintance">Acquaintance</string>
+    <string name="friendship_neighbor">Neighbor</string>
+    <string name="friendship_friend">Friend</string>
+    <string name="friendship_close_friend">Close Friend</string>
+    <string name="friendship_dear_companion">Dear Companion</string>
+    <string name="npc_tab_gift">Gift</string>
+    <string name="npc_hearts_points_format">%1$s · %2$s/%3$s</string>
+    <string name="npc_gift_already_today">You already shared a gift today. Come back tomorrow!</string>
+    <string name="npc_gift_empty">No giftable crops, meals, eggs, milk, or fish in your bag right now.</string>
+    <string name="npc_gift_prompt">Choose one item from your bag to share (once per day):</string>
+    <string name="npc_gift_favorite_tag">Favorite</string>
+    <string name="npc_gift_reaction_favorite">How wonderful! That is one of my favorites! (+%1$s ♥)</string>
+    <string name="npc_gift_reaction_normal">Thank you kindly for this thoughtful gift! (+%1$s ♥)</string>
+    <string name="cd_friendship_heart">Friendship heart</string>
+
+    <!-- Milestone 5: Outdoor Kitchen & Eating -->
+    <string name="interact_kitchen_title">Outdoor Clay Kitchen</string>
+    <string name="interact_kitchen_desc">Your backyard ranna-ghor. Cook farm harvests into hearty meals to restore energy, gift to neighbors, or sell at the bazar.</string>
+    <string name="interact_open_kitchen">Cook</string>
+    <string name="kitchen_subtitle">Cook fresh village dishes from your harvest &amp; homestead produce</string>
+    <string name="kitchen_energy_pill">%1$s/%2$s</string>
+    <string name="kitchen_restore_badge">+%1$s</string>
+    <string name="kitchen_ingredient_ratio">%1$s %2$s/%3$s</string>
+    <string name="kitchen_action_cook">Cook (-%1$s⚡)</string>
+    <string name="kitchen_action_need_items">Need Items</string>
+    <string name="kitchen_action_eat">Eat (+%1$s)</string>
+    <string name="kitchen_owned_badge">Bag: %1$s</string>
+    <string name="inventory_action_eat">Eat +%1$s</string>
+
+    <!-- Milestone 5: Weekly Haat Market -->
+    <string name="haat_banner_active_title">Weekly Haat Day is Open!</string>
+    <string name="haat_banner_active_desc">15%% off seeds &amp; animal feed · +30%% sell bonus on %1$s, %2$s.</string>
+    <string name="haat_banner_countdown">Next weekly Haat Day in %1$s day(s).</string>
+    <string name="haat_badge_discount" formatted="false">-15%</string>
+    <string name="haat_badge_bonus" formatted="false">+30%</string>
+
+    <!-- Milestone 5: Dingi Boat & Rod Fishing -->
+    <string name="pond_action_ride_boat">Ride Dingi Boat</string>
+    <string name="pond_action_cast_rod">Cast Rod (%1$s⚡)</string>
+    <string name="boat_action_cast_rod">Cast Rod</string>
+    <string name="boat_action_step_ashore">Step Ashore</string>
+    <string name="fishing_title">Bamboo Rod Fishing</string>
+    <string name="fishing_hint">Hold the reel button to keep the fish inside the green zone.</string>
+    <string name="fishing_timer_format">%1$ss</string>
+    <string name="fishing_progress_format">%1$s%%</string>
+    <string name="fishing_hold_to_reel">HOLD TO REEL</string>
+    <string name="fishing_reeling_active">REELING…</string>
+    <string name="fishing_on_hook">On the hook!</string>
+    <string name="fishing_keep_steady">Keep steady…</string>
+
+    <!-- Milestone 5: Photo Mode -->
+    <string name="pause_photo_mode">Photo Mode</string>
+    <string name="photo_filter_natural">Natural</string>
+    <string name="photo_filter_golden">Golden Hour</string>
+    <string name="photo_filter_monsoon">Monsoon Cool</string>
+    <string name="photo_watermark_text">আমার গ্রাম · Amar Gram</string>
+    <string name="photo_drag_hint">Drag to orbit · Pinch or +/- to zoom</string>
+    <string name="photo_saving">Saving photo…</string>
+    <string name="cd_photo_grid">Toggle rule-of-thirds grid</string>
+    <string name="cd_photo_freeze">Freeze or resume scene motion</string>
+    <string name="cd_photo_watermark">Toggle corner watermark</string>
+    <string name="cd_photo_zoom_in">Zoom camera in</string>
+    <string name="cd_photo_zoom_out">Zoom camera out</string>
+    <string name="cd_photo_shutter">Take photo</string>
+    <string name="cd_photo_close">Exit Photo Mode</string>
+
+    <!-- Milestone 5: Haptics Setting -->
+    <string name="settings_haptics">Haptic Vibration</string>
+    <string name="settings_haptics_desc">Subtle touch feedback when farming, cooking, gifting, catching fish, or claiming rewards.</string>
+
+    <!-- Milestone 5: Morning Summary -->
+    <string name="morning_title">Good Morning</string>
+    <string name="morning_day_season">Day %1$s · %2$s</string>
+    <string name="morning_haat_notice">Today is Haat Day! Special discounts &amp; bonuses at the Bazar.</string>
+    <string name="morning_energy_restored">Full energy restored (06:30 AM)</string>
+    <string name="morning_ready_crops">%1$s crop(s) ready</string>
+    <string name="morning_ready_eggs">%1$s egg(s) ready</string>
+    <string name="morning_ready_milk">%1$s milk ready</string>
+    <string name="morning_ready_fish">%1$s pond fish ready</string>
+    <string name="morning_quiet_farm">Your fields and homestead are peaceful. A fresh day awaits.</string>
+    <string name="morning_action_begin">Begin Day</string>
+
+    <!-- Milestone 5: Floating Popups -->
+    <string name="popup_plus_taka">+৳%1$s</string>
+    <string name="popup_plus_energy">+%1$s⚡</string>
+    <string name="popup_plus_item">+%1$s %2$s</string>
+    <string name="popup_plus_hearts">+%1$s ♥</string>
+
+    <!-- Milestone 5: Toasts -->
+    <string name="toast_cooked_meal">Cooked %1$s!</string>
+    <string name="toast_ate_meal">Ate %1$s (+%2$s energy).</string>
+    <string name="toast_gift_given">Gifted %1$s (+%2$s ♥).</string>
+    <string name="toast_gift_given_favorite">%1$s loved your gift! (+%2$s ♥)</string>
+    <string name="toast_already_gifted_today">You already gave this villager a gift today.</string>
+    <string name="toast_rod_fish_caught">Caught %1$s pond fish!</string>
+    <string name="toast_rod_fish_bonus">Great catch! Caught %1$s pond fish!</string>
+    <string name="toast_fish_escaped">The fish slipped off the hook.</string>
+    <string name="toast_photo_saved">Photo saved to Pictures/AmarGram.</string>
+    <string name="toast_photo_save_failed">Could not save the photo.</string>
+    <string name="toast_photo_save_cancelled">Photo save cancelled.</string>
+    <string name="toast_boarded_boat">Boarded the dingi boat. Steer gently with the left stick.</string>
+    <string name="toast_stepped_ashore">Stepped safely back onto the pond ghat.</string>
+
+    <!-- Milestone 6: Custom Character Models -->
+    <string name="slot_player_name">Player (Hero)</string>
+    <string name="settings_custom_chars_title">Custom Character Models (.glb)</string>
+    <string name="settings_custom_chars_desc" formatted="false">Pick your own original binary glTF 2.0 (.glb) model from your phone (up to 25 MB, embedded textures). Models auto-scale to ground and can be rotated 90° or scaled 85%–115%. Built-in villagers remain procedural starter models.</string>
+    <string name="settings_custom_chars_badge_default">Default</string>
+    <string name="settings_custom_chars_badge_custom">Custom</string>
+    <string name="settings_custom_chars_choose">Choose .glb</string>
+    <string name="settings_custom_chars_replace">Replace</string>
+    <string name="settings_custom_chars_storage_note">Imported models stay strictly offline in private app storage with no extra storage permissions (removed if the app is uninstalled). See docs/REALISTIC_CHARACTER_GUIDE.md for phone-only tools and permanent bundling.</string>
+    <string name="cd_custom_char_rotate">Rotate %1$s 90 degrees</string>
+    <string name="cd_custom_char_shorter">Decrease height of %1$s</string>
+    <string name="cd_custom_char_taller">Increase height of %1$s</string>
+    <string name="cd_custom_char_reset">Reset %1$s to default model</string>
+    <string name="toast_custom_char_loaded">Loaded custom model for %1$s.</string>
+    <string name="toast_custom_char_reset">Restored default model for %1$s.</string>
+    <string name="toast_custom_char_fallback">Could not render custom model for %1$s; restored default.</string>
+    <string name="glb_err_empty">The selected file is empty or could not be read.</string>
+    <string name="glb_err_too_large">File is larger than the 25 MB limit.</string>
+    <string name="glb_err_invalid_header">Not a valid binary .glb 3D model file.</string>
+    <string name="glb_err_unsupported_version">Only glTF 2.0 binary (.glb) files are supported.</string>
+    <string name="glb_err_corrupt">The .glb file appears incomplete or damaged.</string>
 </resources>

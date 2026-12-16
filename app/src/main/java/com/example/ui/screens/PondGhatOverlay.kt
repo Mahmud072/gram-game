@@ -20,7 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Sailing
 import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
@@ -45,6 +47,7 @@ import com.example.R
 import com.example.data.db.AnimalEntity
 import com.example.data.db.AnimalType
 import com.example.data.db.AppLanguage
+import com.example.domain.FishingMiniGameEngine
 import com.example.domain.HomesteadCatalog
 import com.example.domain.ItemIds
 import com.example.domain.LivestockBalance
@@ -66,6 +69,8 @@ fun PondGhatOverlay(
     onCatchFish: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onRideBoat: () -> Unit = {},
+    onCastRod: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -146,6 +151,56 @@ fun PondGhatOverlay(
                         ),
                         accent = true,
                     )
+                }
+
+                // Quick actions: Ride Dingi Boat & Rod Fishing Mini-Game
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onRideBoat,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("ride_boat_button"),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(Icons.Default.Sailing, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.pond_action_ride_boat),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Button(
+                        onClick = onCastRod,
+                        enabled = energyCondition >= FishingMiniGameEngine.ENERGY_COST,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pond_cast_rod_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                        ),
+                    ) {
+                        Icon(Icons.Default.Phishing, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.pond_action_cast_rod,
+                                formatNumberLocalized(FishingMiniGameEngine.ENERGY_COST, isBengali),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 if (fishBatch == null) {

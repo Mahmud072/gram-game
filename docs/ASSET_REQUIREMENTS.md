@@ -1,22 +1,22 @@
 # Amar Gram (আমার গ্রাম) — Asset Requirements & Inventory
 
-All 63 3D models currently shipped under `app/src/main/assets/models/` (27 from Milestone 1 + 14 from Milestone 2 + 9 from Milestone 3 + 13 added in Milestone 4) are **real, spec-compliant binary glTF 2.0 (`.glb`) starter/placeholder assets** wrapped in photorealistic and procedural PBR textures. They are **not** final studio-sculpted photorealistic scans.
+All **71** 3D models currently shipped under `app/src/main/assets/models/` (including the 6 rebuilt Milestone 6 semi-realistic procedural rural villagers and Milestone 5 sky/weather/FX models) are **real, spec-compliant binary glTF 2.0 (`.glb`) starter assets** paired with seamless PBR albedo and tangent-space normal textures. They are **not** final hand-sculpted studio character scans. For a step-by-step Android-phone-only guide on importing external realistic human `.glb` characters (without copying any third-party game), see `docs/REALISTIC_CHARACTER_GUIDE.md`.
 
 ## Drop-In Replacement Contract (Zero Code Changes)
-- **Format:** Binary glTF 2.0 (`.glb`), right-handed **Y-up**, **1 unit = 1 meter**.
+- **Format:** Binary glTF 2.0 (`.glb`), right-handed **Y-up**, **1 unit = 1 meter** (custom `.glb` imports selected in **Settings → Custom Character Models** are also auto-scaled, centered, and grounded from their bounding box, with live 90° rotate and 85%–115% height controls).
 - **Pivot:** Bottom-center at `y = 0.0` (ground contact), facing `-Z` or `+Z` matching the notes below.
-- **Textures:** Either embed PBR textures inside the `.glb` (recommended for Blender exports) or reference files in `app/src/main/assets/textures/`. Calibrate matte natural surfaces to high roughness (`0.78–0.95`) to avoid plastic sheen.
+- **Textures:** Either embed PBR textures inside the `.glb` (recommended for phone exports and self-contained custom imports) or reference files in `app/src/main/assets/textures/`. Calibrate matte natural surfaces to high roughness (`0.78–0.95`) to avoid plastic sheen.
 
 ## 1. 3D Models (`app/src/main/assets/models/`)
 
 | Asset Path | Status | Target Triangle Budget | Approx. Scale (m) | Notes / Orientation |
 | :--- | :--- | :---: | :---: | :--- |
-| `characters/player_villager.glb` | Starter Placeholder | 8,000–18,000 | H `1.72` | Faces `+Z`. Embedded clips (`Idle`, `Walk`, `Run`) auto-play; else starter nodes (`pelvis`, `torso`, `head`, `arm_left`, `arm_right`, `leg_left`, `leg_right`) animate procedurally. |
-| `characters/npc_tea_keeper.glb` | Starter Placeholder (M4, 474 tris) | 6,000–14,000 | H `~1.70` | Karim Chacha (Tea Stall keeper, stationary). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
-| `characters/npc_shopkeeper.glb` | Starter Placeholder (M4, 492 tris) | 6,000–14,000 | H `~1.71` | Rahim Mia (Rural Bazar keeper, stationary). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
-| `characters/npc_farmer.glb` | Starter Placeholder (M4, 552 tris) | 6,000–14,000 | H `~1.72` | Malek Bhai (walking farmer). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
-| `characters/npc_villager_elder.glb` | Starter Placeholder (M4, 474 tris) | 6,000–14,000 | H `~1.67` | Shamsul Kaku (walking elder). Faces `+Z`; uses `CharacterAnimator` bind nodes. |
-| `characters/npc_villager_woman.glb` | Starter Placeholder (M4, 556 tris) | 6,000–14,000 | H `~1.61` | Amina Khala (walking neighbor in saree). Faces `+Z`; uses `CharacterAnimator` bind nodes with reduced stride swing. |
+| `characters/player_villager.glb` | Rebuilt Procedural Starter (M6, 5,580 tris, 328 KB) | 8,000–18,000 | H `1.74` | Modern-rural hero (*panjabi*, *gamcha*, tapered trousers). Faces `+Z`. Embedded clips (`Idle`/`Walk`/`Run`/`Interact`) auto-play with smooth cross-fades; else 12-node hierarchy (`pelvis`, `torso`, `neck`, `head`, `arm_left/right`, `forearm_left/right`, `leg_left/right`, `shin_left/right`) or Mixamo/Humanoid fallback animates procedurally. |
+| `characters/npc_tea_keeper.glb` | Rebuilt Procedural Starter (M6, 5,348 tris, 327 KB) | 6,000–14,000 | H `1.71` | Karim Chacha (Tea Stall keeper, stationary; teal shirt, green-check *lungi*, *gamcha*, mustache). Embedded 256×256 face & fabric/normal PNGs. |
+| `characters/npc_shopkeeper.glb` | Rebuilt Procedural Starter (M6, 5,136 tris, 342 KB) | 6,000–14,000 | H `1.75` (incl. *tupi*) | Rahim Mia (Rural Bazar keeper, stationary; off-white *panjabi*, white *tupi*, navy-check *lungi*). Embedded 256×256 face & fabric/normal PNGs. |
+| `characters/npc_farmer.glb` | Rebuilt Procedural Starter (M6, 5,556 tris, 329 KB) | 6,000–14,000 | H `1.87` (incl. *mathal* tip; crown `1.72`) | Malek Bhai (walking farmer; olive shirt, red *gamcha*, brown-check *lungi*, conical *mathal* hat). Embedded 256×256 face & fabric/normal PNGs. |
+| `characters/npc_villager_elder.glb` | Rebuilt Procedural Starter (M6, 5,136 tris, 330 KB) | 6,000–14,000 | H `1.68` | Shamsul Kaku (walking elder; cream *panjabi*, olive-check *lungi*, silver-grey hair/beard). Embedded 256×256 face & fabric/normal PNGs. |
+| `characters/npc_villager_woman.glb` | Rebuilt Procedural Starter (M6, 4,744 tris, 264 KB) | 6,000–14,000 | H `1.60` | Amina Khala (walking neighbor; pleated terracotta *tant saree* with gold *paar*, diagonal *achol*, *khopa* bun, crimson *tip*). Reduced stride swing keeps feet inside saree. |
 | `buildings/tin_house.glb` | Starter Placeholder | 4,000–12,000 | `8.4 × 5.8 × 4.8` | Hero homestead Level 1; front veranda faces `-Z`. |
 | `buildings/tin_house_l2.glb` | Starter Placeholder (M3, 726 tris) | 4,000–14,000 | `8.4 × 5.8` footprint | Hero homestead Level 2 (improved tin-brick); door/veranda faces `-Z`. |
 | `buildings/chicken_shelter_l1.glb` | Starter Placeholder (M3, 210 tris) | 1,000–3,500 | `~3.9 × 2.7 × 2.5` | Bamboo & corrugated-tin poultry coop (cap 4); front faces `-Z` (`yaw = 0°`). |
@@ -66,11 +66,11 @@ All 63 3D models currently shipped under `app/src/main/assets/models/` (27 from 
 | `animals/cow.glb` | Starter Placeholder (Instanced ×4, M3, 472 tris) | 1,800–4,500 | L `~1.95`, H `~1.22` | Starter Bangladeshi *deshi* cow; faces `+Z`. Zero-alloc wandering pool in `AnimalAndFishRenderer`. |
 | `animals/pond_fish.glb` | Starter Placeholder (Instanced ×6, M3, 69 tris) | 150–600 | Real-world (scaled `0.62–1.18×`) | Starter *rui*-style pond fish; faces `+Z`. Swims inside pond and rises near surface when ready to catch. |
 
-## 2. PBR Textures (`app/src/main/assets/textures/`)
-See `app/src/main/assets/materials/materials_manifest.json` for calibrated metallic/roughness values.
-- **Photorealistic Generated (512×512 seamless + 256×256 Sobel normal):** `tex_grass_albedo.jpg`, `tex_grass_dry_albedo.jpg`, `tex_mud_albedo.jpg`, `tex_brick_albedo.jpg`, `tex_tin_albedo.jpg` (+ `*_normal.png`).
-- **Derived Photographic Variants:** `tex_wet_soil_albedo.jpg`, `tex_dry_soil_albedo.jpg`, `tex_mud_plaster_albedo.jpg`, `tex_concrete_albedo.jpg`, `tex_sand_albedo.jpg`, `tex_stone_albedo.jpg`.
-- **Procedural Starter (PNG):** `tex_bamboo_albedo.png`, `tex_wood_albedo.png`, `tex_bark_albedo.png`, `tex_foliage_albedo.png`, `tex_banana_leaf_albedo.png`, `tex_rice_albedo.png`, `tex_rice_golden_albedo.png` (256×256, M2), `tex_tomato_fruit_albedo.png` (128×128, M2), `tex_feather_warm_albedo.png` (M3), `tex_cow_hide_albedo.png` (M3), `tex_fish_scale_albedo.png` (M3), `tex_straw_albedo.png` (128×128, M4), `tex_terracotta_albedo.png` (128×128, M4), `tex_water_albedo.png` (+ normal), `tex_furrow_soil_albedo.png` (+ normal).
+## 2. PBR Textures (`app/src/main/assets/textures/`) — 40 Files (~9.4 MB, Manifest Schema v2)
+See `app/src/main/assets/materials/materials_manifest.json` (`schemaVersion: 2`) for calibrated metallic/roughness and normal-map references. In Milestone 6, **39** non-character `.glb` files were updated to bind matching tangent-space `normalTexture`s wherever `NORMAL` and `TEXCOORD_0` attributes exist.
+- **Photorealistic Seamless Albedo (512×512) & 512×512 Sobel Normal Maps:** `tex_mud_plaster_albedo.jpg`, `tex_bamboo_albedo.png`, `tex_wood_albedo.png`, `tex_furrow_soil_albedo.png`, `tex_grass_albedo.jpg`, `tex_brick_albedo.jpg`, `tex_tin_albedo.jpg`, `tex_mud_albedo.jpg` (+ `*_normal.png`).
+- **Derived Photographic Variants & 256×256 Normal Maps:** `tex_wet_soil_albedo.jpg`, `tex_dry_soil_albedo.jpg`, `tex_grass_dry_albedo.jpg`, `tex_concrete_albedo.jpg`, `tex_sand_albedo.jpg`, `tex_stone_albedo.jpg`, `tex_bark_albedo.png` (256×256 normals for `dry_soil`, `concrete`, `stone`, `sand`, `bark`).
+- **Procedural & Specialized Starter (PNG):** `tex_foliage_albedo.png`, `tex_banana_leaf_albedo.png`, `tex_rice_albedo.png`, `tex_rice_golden_albedo.png` (256×256, M2), `tex_tomato_fruit_albedo.png` (128×128, M2), `tex_feather_warm_albedo.png` (M3), `tex_cow_hide_albedo.png` (M3), `tex_fish_scale_albedo.png` (M3), `tex_straw_albedo.png` (128×128, M4), `tex_terracotta_albedo.png` (128×128, M4), `tex_water_albedo.png` (+ normal).
 
 ## 3. Audio Assets (`app/src/main/assets/audio/`) — 17 / 17 Starter Clips (516.6 KB total)
 All **17** `.ogg` cues are bundled as **original, royalty-free synthesized/procedural starter Ogg Vorbis files** (44.1 kHz, generated via `python3 tools/generate_audio_assets.py` + `ffmpeg`/`libvorbis`, packaged uncompressed via `noCompress`). They are **not** studio or field recordings. Replace any file using the exact same filename to drop in licensed/CC0 recordings with zero code changes.

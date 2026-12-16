@@ -24,7 +24,9 @@ import com.example.domain.GrowthSyncResult
 import com.example.domain.ItemIds
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.MissionIds
+import com.example.data.db.NpcRelationshipEntity
 import com.example.domain.SaveStatePayload
+import com.example.domain.SeasonCalendar
 import com.example.domain.VillageConstants
 import com.example.engine.world.VillageLayout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,9 +48,11 @@ class GameRepository(
     private val transactionDao = database.transactionDao()
     private val missionDao = database.missionDao()
     private val settingsDao = database.gameSettingsDao()
+    private val npcRelationshipDao = database.npcRelationshipDao()
 
     val farming = FarmingRepository(database, ioDispatcher)
     val homestead = HomesteadRepository(database, ioDispatcher)
+    val villageLife = VillageLifeRepository(database, ioDispatcher)
 
     val settingsFlow: Flow<GameSettingsEntity> =
         settingsDao.observeSettings().map { it ?: GameSettingsEntity() }
@@ -64,6 +68,7 @@ class GameRepository(
     val buildingsFlow: Flow<List<BuildingEntity>> = buildingDao.observeBuildings()
     val missionsFlow: Flow<List<MissionEntity>> = missionDao.observeMissions()
     val recentTransactionsFlow: Flow<List<TransactionEntity>> = transactionDao.observeRecent()
+    val npcRelationshipsFlow: Flow<Map<String, NpcRelationshipEntity>> = villageLife.observeRelationshipsMap()
 
     /**
      * Ensures singleton settings exist on first launch without creating a fake active save.
@@ -109,6 +114,7 @@ class GameRepository(
                 buildingDao.clearAll()
                 transactionDao.clearAll()
                 missionDao.clearAll()
+                npcRelationshipDao.clearAll()
 
                 val player = PlayerEntity(
                     playerId = PlayerEntity.SINGLETON_ID,
@@ -222,6 +228,7 @@ class GameRepository(
             farming.evaluateAndPersistAllLocked(
                 nowGameMinute = world.totalElapsedGameMinutes,
                 isRaining = world.weather == WeatherType.RAINY,
+                currentDay = world.currentDay,
             )
             homestead.evaluateAndPersistAllLocked(world.totalElapsedGameMinutes)
             MissionTracker.backfillAndReconcileLocked(database)
@@ -310,6 +317,7 @@ class GameRepository(
             val cropSync = farming.evaluateAndPersistAllLocked(
                 nowGameMinute = newTotalMinutes,
                 isRaining = payload.weather == WeatherType.RAINY,
+                currentDay = payload.currentDay.coerceAtLeast(1),
             )
             val livestockSync = homestead.evaluateAndPersistAllLocked(newTotalMinutes)
             cropSync.copy(livestockNewlyReadyCount = livestockSync.newlyReadyCount)
@@ -395,7 +403,12 @@ class GameRepository(
             if (existing.unitSellPrice <= 0L) {
                 return@withTransaction EconomyResult.NotSellable
             }
-            val totalEarned = runCatching { Math.multiplyExact(existing.unitSellPrice, quantity.toLong()) }
+            val effectiveUnitPrice = SeasonCalendar.effectiveSellPrice(
+                itemId = existing.itemId,
+                baseSellPrice = existing.unitSellPrice,
+                day = world.currentDay,
+            )
+            val totalEarned = runCatching { Math.multiplyExact(effectiveUnitPrice, quantity.toLong()) }
                 .getOrElse { return@withTransaction EconomyResult.InvalidInput }
             val remaining = existing.quantity - quantity
             if (remaining == 0) {
@@ -416,9 +429,12 @@ class GameRepository(
                     createdEpochMs = nowEpochMs,
                 )
             )
-            val completed = listOfNotNull(
-                MissionTracker.incrementMissionLocked(missionDao, MissionIds.BAZAR_TRADER, 1)
-            )
+            val completed = buildList {
+                MissionTracker.incrementMissionLocked(missionDao, MissionIds.BAZAR_TRADER, 1)?.let { add(it) }
+                if (SeasonCalendar.isHaatDay(world.currentDay)) {
+                    MissionTracker.incrementMissionLocked(missionDao, MissionIds.HAAT_DAY_TRADER, 1)?.let { add(it) }
+                }
+            }
             EconomyResult.Success(
                 newBalance = newBalance,
                 totalAmount = totalEarned,

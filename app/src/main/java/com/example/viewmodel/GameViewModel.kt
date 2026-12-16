@@ -1,12 +1,17 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.example.R
 import com.example.audio.AudioCue
 import com.example.audio.AudioDuckMode
 import com.example.audio.VillageAudioManager
@@ -21,33 +26,56 @@ import com.example.data.db.CropPlotEntity
 import com.example.data.db.CropType
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.WeatherType
+import com.example.data.repository.CookingResult
+import com.example.data.repository.CustomCharacterRepository
+import com.example.data.repository.EatFoodResult
 import com.example.data.repository.GameRepository
+import com.example.data.repository.NpcGiftResult
+import com.example.data.repository.NpcTalkResult
+import com.example.data.repository.RodFishCatchResult
+import com.example.data.repository.RodFishStartResult
 import com.example.domain.AnimalZones
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
 import com.example.domain.CropGrowthEngine
+import com.example.domain.CustomImportResult
 import com.example.domain.DialogueTopic
 import com.example.domain.EconomyResult
 import com.example.domain.FarmActionResult
 import com.example.domain.FarmingBalance
+import com.example.domain.FishingMiniGameEngine
+import com.example.domain.FloatingPopup
+import com.example.domain.FxBurstType
 import com.example.domain.GameCatalog
 import com.example.domain.GameUiState
+import com.example.domain.GiftFeedbackState
 import com.example.domain.GrowthSyncResult
+import com.example.domain.HapticKind
+import com.example.domain.HapticSignal
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
+import com.example.domain.ItemIds
 import com.example.domain.LivestockActionResult
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.MissionClaimResult
+import com.example.domain.MorningSummaryState
 import com.example.domain.NpcCatalog
 import com.example.domain.OverlayScreen
+import com.example.domain.PhotoFilter
+import com.example.domain.PhotoModeState
 import com.example.domain.PlotQuickAction
 import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
+import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.UiToast
 import com.example.domain.VillageConstants
+import com.example.domain.formatNumberLocalized
 import com.example.engine.input.TouchInputState
+import com.example.engine.render.PhotoCaptureHelper
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,10 +84,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bridge commands emitted by [GameViewModel] to the active [com.example.engine.render.FilamentVillageEngine].
@@ -78,6 +108,16 @@ sealed interface EngineCommand {
     data class SyncAnimals(val animals: List<AnimalEntity>) : EngineCommand
     data object PlayInteractAnim : EngineCommand
     data class SetActiveTalkNpc(val npcId: String?) : EngineCommand
+    data class SpawnFxBurst(val type: FxBurstType, val x: Float? = null, val y: Float? = null, val z: Float? = null) : EngineCommand
+    data class SetBoating(val boating: Boolean) : EngineCommand
+    data class SetPhotoMode(val active: Boolean, val frozen: Boolean) : EngineCommand
+    data class AdjustPhotoZoom(val deltaMeters: Float) : EngineCommand
+    data class ReloadCharacterSlot(val slotId: String) : EngineCommand
+    data class UpdateCharacterAlignment(
+        val slotId: String,
+        val yawOffsetDeg: Int,
+        val heightMultiplier: Float,
+    ) : EngineCommand
 }
 
 class GameViewModel(
@@ -87,6 +127,7 @@ class GameViewModel(
 
     val inputState = TouchInputState()
     val audioManager = VillageAudioManager(application.applicationContext)
+    private val customCharacterRepo = CustomCharacterRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -96,10 +137,14 @@ class GameViewModel(
     private var capturePayloadProvider: (() -> SaveStatePayload?)? = null
     private var hasDirtyProvider: (() -> Boolean)? = null
     private var markSavedCallback: (() -> Unit)? = null
+    private var capturePhotoProvider: ((PhotoFilter, Boolean, String, (Bitmap?) -> Unit) -> Unit)? = null
     private var lastObservedWeather: WeatherType = WeatherType.SUNNY
     private var lastLoadedSnapshot: LoadedSaveSnapshot? = null
     private var initJob: Job? = null
     private var dbObserversJob: Job? = null
+    private var popupSeq: Long = 0L
+    private var hapticSeq: Long = 0L
+    private val fishingResolved = AtomicBoolean(true)
 
     init {
         loadInitialState()
@@ -108,7 +153,7 @@ class GameViewModel(
         viewModelScope.launch {
             _uiState.map { it.overlay }.distinctUntilChanged().collectLatest { overlay ->
                 val duck = when (overlay) {
-                    OverlayScreen.MAIN_MENU, OverlayScreen.PLAYING -> AudioDuckMode.NORMAL
+                    OverlayScreen.MAIN_MENU, OverlayScreen.PLAYING, OverlayScreen.PHOTO_MODE -> AudioDuckMode.NORMAL
                     OverlayScreen.SETTINGS -> AudioDuckMode.SETTINGS_PREVIEW
                     OverlayScreen.PAUSED, OverlayScreen.ABOUT -> AudioDuckMode.PAUSED
                     OverlayScreen.INTERACT,
@@ -118,7 +163,9 @@ class GameViewModel(
                     OverlayScreen.POND_GHAT,
                     OverlayScreen.ANIMAL_SHELTER,
                     OverlayScreen.MISSIONS,
-                    OverlayScreen.NPC_DIALOGUE -> AudioDuckMode.OVERLAY
+                    OverlayScreen.NPC_DIALOGUE,
+                    OverlayScreen.KITCHEN,
+                    OverlayScreen.FISHING_MINIGAME -> AudioDuckMode.OVERLAY
                 }
                 audioManager.setDuckMode(duck)
             }
@@ -155,6 +202,9 @@ class GameViewModel(
                 inputState.sensitivity = initialSettings.controlSensitivity
                 audioManager.updateVolumes(initialSettings.musicVolume, initialSettings.sfxVolume)
                 val existingSave = repository.loadActiveSave()
+                val customOverrides = withContext(Dispatchers.IO) {
+                    customCharacterRepo.loadOverrides()
+                }
                 lastLoadedSnapshot = existingSave
                 _uiState.update {
                     it.copy(
@@ -164,6 +214,7 @@ class GameViewModel(
                         hasActiveSave = existingSave != null,
                         moneyTaka = existingSave?.player?.moneyTaka ?: VillageConstants.STARTING_MONEY_TAKA,
                         energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
+                        customCharacters = customOverrides,
                     )
                 }
                 if (existingSave != null) {
@@ -261,6 +312,13 @@ class GameViewModel(
                         _uiState.update { it.copy(recentTransactions = txs) }
                     }
             }
+            launch {
+                repository.npcRelationshipsFlow
+                    .catch { reportDatabaseStartupError("npcRelationshipsFlow", it) }
+                    .collectLatest { rels ->
+                        _uiState.update { it.copy(npcRelationships = rels) }
+                    }
+            }
         }
     }
 
@@ -288,11 +346,13 @@ class GameViewModel(
         capturePayload: () -> SaveStatePayload?,
         hasDirty: () -> Boolean,
         markSaved: () -> Unit,
+        capturePhoto: ((PhotoFilter, Boolean, String, (Bitmap?) -> Unit) -> Unit)? = null,
     ) {
         commandHandler = onCommand
         capturePayloadProvider = capturePayload
         hasDirtyProvider = hasDirty
         markSavedCallback = markSaved
+        capturePhotoProvider = capturePhoto
         var replayedSnapshot = false
         if (pendingCommands.isNotEmpty()) {
             val copy = pendingCommands.toList()
@@ -319,6 +379,10 @@ class GameViewModel(
             when (snapshot.overlay) {
                 OverlayScreen.MAIN_MENU -> onCommand(EngineCommand.EnterMenuOrbit)
                 OverlayScreen.PLAYING -> onCommand(EngineCommand.SetPaused(false))
+                OverlayScreen.PHOTO_MODE -> {
+                    onCommand(EngineCommand.SetPaused(false))
+                    onCommand(EngineCommand.SetPhotoMode(true, snapshot.photoMode.isFrozen))
+                }
                 else -> onCommand(EngineCommand.SetPaused(true))
             }
             if (snapshot.overlay == OverlayScreen.NPC_DIALOGUE) {
@@ -339,6 +403,7 @@ class GameViewModel(
         capturePayloadProvider = null
         hasDirtyProvider = null
         markSavedCallback = null
+        capturePhotoProvider = null
     }
 
     fun onRendererLoadProgress(progress: Float, stage: SceneLoadStage) {
@@ -402,6 +467,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
         when (zone.type) {
             InteractableType.MARKET_STALL -> openMarket()
+            InteractableType.KITCHEN -> openKitchen()
             InteractableType.VILLAGER_NPC -> zone.npcId?.let { openNpcDialogue(it, playClick = false) }
             InteractableType.CROP_PLOT -> {
                 val plotId = zone.plotId ?: return
@@ -516,6 +582,13 @@ class GameViewModel(
         _uiState.update { it.copy(overlay = OverlayScreen.MISSIONS) }
     }
 
+    fun openKitchen() {
+        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetPaused(true))
+        _uiState.update { it.copy(overlay = OverlayScreen.KITCHEN, activeInteractable = null) }
+    }
+
     fun openNpcDialogue(npcId: String, playClick: Boolean = true) {
         val current = _uiState.value.overlay
         if (current != OverlayScreen.PLAYING &&
@@ -533,7 +606,20 @@ class GameViewModel(
                 activeNpcId = npcId,
                 npcDialogueTopic = DialogueTopic.GREETING,
                 npcDialogueIndex = 0,
+                lastGiftFeedback = null,
             )
+        }
+        val day = currentSimDay()
+        viewModelScope.launch {
+            val res = repository.villageLife.recordNpcTalk(npcId, day)
+            if (res is NpcTalkResult.Success && res.pointsGained > 0) {
+                emitPopup(
+                    labelRes = R.string.popup_plus_hearts,
+                    arg1 = formatNumberLocalized(res.pointsGained, isBengali()),
+                    isGold = false,
+                )
+                celebrateCompletedMissions(res.completedMissionIds)
+            }
         }
     }
 
@@ -576,7 +662,9 @@ class GameViewModel(
             when (val res = repository.farming.tillPlot(plotId, nowMin, raining)) {
                 is FarmActionResult.Success -> {
                     dispatchEngine(EngineCommand.PlayInteractAnim)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.DIRT))
                     audioManager.triggerCue(AudioCue.SFX_FARM_DIG)
+                    emitHaptic(HapticKind.LIGHT)
                     emitToast(UiToast.PlotTilled)
                 }
                 is FarmActionResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
@@ -607,7 +695,9 @@ class GameViewModel(
             when (val res = repository.farming.waterPlot(plotId, nowMin)) {
                 is FarmActionResult.Success -> {
                     dispatchEngine(EngineCommand.PlayInteractAnim)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPLASH))
                     audioManager.triggerCue(AudioCue.SFX_FARM_WATER)
+                    emitHaptic(HapticKind.LIGHT)
                     emitToast(UiToast.PlotWatered)
                 }
                 is FarmActionResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
@@ -638,9 +728,17 @@ class GameViewModel(
             when (val res = repository.farming.harvestPlot(plotId, nowMin, raining)) {
                 is FarmActionResult.Success -> {
                     dispatchEngine(EngineCommand.PlayInteractAnim)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitHaptic(HapticKind.REWARD)
                     val crop = res.harvestedCrop
                     if (crop != null && res.harvestedQuantity > 0) {
+                        emitPopup(
+                            labelRes = R.string.popup_plus_item,
+                            arg1 = formatNumberLocalized(res.harvestedQuantity, isBengali()),
+                            arg2 = GameCatalog.cropFor(crop).cropItemId,
+                            isGold = true,
+                        )
                         emitToast(UiToast.PlotHarvested(crop, res.harvestedQuantity))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
@@ -669,6 +767,7 @@ class GameViewModel(
     fun buyMarketItem(itemId: String, quantity: Int) {
         val def = GameCatalog.findItem(itemId) ?: return
         val buyPrice = def.buyPrice ?: return
+        val effectiveBuyPrice = SeasonCalendar.effectiveBuyPrice(def.category, buyPrice, currentSimDay())
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         viewModelScope.launch {
             when (
@@ -677,7 +776,7 @@ class GameViewModel(
                     itemNameKey = def.nameKey,
                     category = def.category,
                     quantity = quantity,
-                    unitBuyPrice = buyPrice,
+                    unitBuyPrice = effectiveBuyPrice,
                     unitSellPrice = def.sellPrice,
                     maxOwned = def.maxOwned,
                 )
@@ -695,6 +794,12 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.sellItem(itemId = itemId, quantity = quantity)) {
                 is EconomyResult.Success -> {
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.totalAmount, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.CONFIRM)
                     emitToast(UiToast.Sold(itemId, quantity, res.totalAmount))
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
@@ -879,12 +984,308 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.homestead.claimMission(missionId)) {
                 is MissionClaimResult.Success -> {
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.rewardTaka, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.REWARD)
                     emitToast(UiToast.MissionClaimed(res.rewardTaka))
                 }
                 else -> emitToast(UiToast.InvalidAction)
             }
         }
+    }
+
+    fun cookRecipe(recipeId: String) {
+        viewModelScope.launch {
+            when (val res = repository.villageLife.cookRecipe(recipeId)) {
+                is CookingResult.Success -> {
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SMOKE))
+                    emitPopup(
+                        labelRes = R.string.popup_plus_item,
+                        arg1 = formatNumberLocalized(1, isBengali()),
+                        arg2 = res.outputItemId,
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.CONFIRM)
+                    emitToast(UiToast.CookedMeal(res.outputItemId))
+                    celebrateCompletedMissions(res.completedMissionIds)
+                }
+                is CookingResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
+                is CookingResult.MissingIngredient -> emitToast(UiToast.MissingItem(res.itemId))
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun eatFood(itemId: String) {
+        viewModelScope.launch {
+            when (val res = repository.villageLife.eatFood(itemId)) {
+                is EatFoodResult.Success -> {
+                    audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitPopup(
+                        labelRes = R.string.popup_plus_energy,
+                        arg1 = formatNumberLocalized(res.energyRestored, isBengali()),
+                        isGold = false,
+                    )
+                    emitHaptic(HapticKind.LIGHT)
+                    emitToast(UiToast.AteMeal(res.itemId, res.energyRestored))
+                }
+                EatFoodResult.EnergyFull -> emitToast(UiToast.EnergyFull)
+                EatFoodResult.NotOwned -> emitToast(UiToast.MissingItem(itemId))
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun giveNpcGift(npcId: String, itemId: String) {
+        val day = currentSimDay()
+        viewModelScope.launch {
+            when (val res = repository.villageLife.giveNpcGift(npcId, itemId, day)) {
+                is NpcGiftResult.Success -> {
+                    audioManager.triggerCue(if (res.isFavorite) AudioCue.SFX_FARM_HARVEST else AudioCue.SFX_UI_CLICK)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.HEART))
+                    _uiState.update {
+                        it.copy(
+                            lastGiftFeedback = GiftFeedbackState(
+                                npcId = res.npcId,
+                                itemId = res.itemId,
+                                isFavorite = res.isFavorite,
+                                pointsGained = res.pointsGained,
+                            )
+                        )
+                    }
+                    emitPopup(
+                        labelRes = R.string.popup_plus_hearts,
+                        arg1 = formatNumberLocalized(res.pointsGained, isBengali()),
+                        isGold = res.isFavorite,
+                    )
+                    emitHaptic(if (res.isFavorite) HapticKind.REWARD else HapticKind.CONFIRM)
+                    emitToast(UiToast.GiftGiven(res.npcId, res.pointsGained, res.isFavorite))
+                    celebrateCompletedMissions(res.completedMissionIds)
+                }
+                NpcGiftResult.AlreadyGiftedToday -> emitToast(UiToast.AlreadyGiftedToday)
+                NpcGiftResult.NotOwned -> emitToast(UiToast.MissingItem(itemId))
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun boardPondBoat() {
+        val ov = _uiState.value.overlay
+        if (ov != OverlayScreen.PLAYING && ov != OverlayScreen.POND_GHAT) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetBoating(true))
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PLAYING,
+                activeInteractable = null,
+                morningSummary = null,
+                hud = it.hud.copy(isBoating = true, isRunning = false),
+            )
+        }
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.BoardedBoat)
+    }
+
+    fun disembarkPondBoat() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetBoating(false))
+        _uiState.update { it.copy(hud = it.hud.copy(isBoating = false)) }
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.SteppedAshore)
+    }
+
+    fun startRodFishing() {
+        val ov = _uiState.value.overlay
+        if (ov != OverlayScreen.POND_GHAT && ov != OverlayScreen.PLAYING) return
+        viewModelScope.launch {
+            when (val res = repository.villageLife.consumeRodFishingEnergy()) {
+                is RodFishStartResult.Success -> {
+                    fishingResolved.set(false)
+                    audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPLASH))
+                    dispatchEngine(EngineCommand.SetPaused(true))
+                    emitHaptic(HapticKind.LIGHT)
+                    _uiState.update {
+                        it.copy(
+                            overlay = OverlayScreen.FISHING_MINIGAME,
+                            fishingState = FishingMiniGameEngine.initial(),
+                            activeInteractable = null,
+                        )
+                    }
+                }
+                is RodFishStartResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
+                RodFishStartResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun finishRodFishing(caught: Boolean, isPerfect: Boolean) {
+        if (!fishingResolved.compareAndSet(false, true)) return
+        if (_uiState.value.overlay != OverlayScreen.FISHING_MINIGAME) return
+        if (!caught) {
+            cancelRodFishingInternal()
+            return
+        }
+        val day = currentSimDay()
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update { it.copy(overlay = OverlayScreen.PLAYING, fishingState = null) }
+        viewModelScope.launch {
+            when (val res = repository.villageLife.awardRodFish(isPerfect, day)) {
+                is RodFishCatchResult.Success -> {
+                    audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH)
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitPopup(
+                        labelRes = R.string.popup_plus_item,
+                        arg1 = formatNumberLocalized(res.quantity, isBengali()),
+                        arg2 = ItemIds.FISH_POND,
+                        isGold = res.isBonus,
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.RodFishCaught(res.quantity, res.isBonus))
+                    celebrateCompletedMissions(res.completedMissionIds)
+                }
+                RodFishCatchResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun cancelRodFishing() {
+        fishingResolved.set(true)
+        if (_uiState.value.overlay != OverlayScreen.FISHING_MINIGAME) return
+        cancelRodFishingInternal()
+    }
+
+    private fun cancelRodFishingInternal() {
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update { it.copy(overlay = OverlayScreen.PLAYING, fishingState = null) }
+        emitToast(UiToast.FishEscaped)
+    }
+
+    fun openPhotoMode() {
+        val ov = _uiState.value.overlay
+        if (ov != OverlayScreen.PLAYING && ov != OverlayScreen.PAUSED) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        val fresh = PhotoModeState()
+        dispatchEngine(EngineCommand.SetPaused(false))
+        dispatchEngine(EngineCommand.SetPhotoMode(active = true, frozen = fresh.isFrozen))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PHOTO_MODE,
+                photoMode = fresh,
+                morningSummary = null,
+            )
+        }
+    }
+
+    fun closePhotoMode() {
+        if (_uiState.value.overlay != OverlayScreen.PHOTO_MODE) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.SetPhotoMode(active = false, frozen = false))
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PLAYING,
+                photoMode = PhotoModeState(),
+            )
+        }
+    }
+
+    fun selectPhotoFilter(filter: PhotoFilter) {
+        _uiState.update { it.copy(photoMode = it.photoMode.copy(filter = filter)) }
+    }
+
+    fun togglePhotoGrid() {
+        _uiState.update { it.copy(photoMode = it.photoMode.copy(showGrid = !it.photoMode.showGrid)) }
+    }
+
+    fun togglePhotoWatermark() {
+        _uiState.update { it.copy(photoMode = it.photoMode.copy(showWatermark = !it.photoMode.showWatermark)) }
+    }
+
+    fun togglePhotoFreeze() {
+        var nextFrozen = false
+        _uiState.update {
+            nextFrozen = !it.photoMode.isFrozen
+            it.copy(photoMode = it.photoMode.copy(isFrozen = nextFrozen))
+        }
+        dispatchEngine(EngineCommand.SetPhotoMode(active = true, frozen = nextFrozen))
+    }
+
+    fun adjustPhotoZoom(deltaMeters: Float) {
+        dispatchEngine(EngineCommand.AdjustPhotoZoom(deltaMeters))
+    }
+
+    fun capturePhoto(watermarkText: String, onNeedsSafSave: (ByteArray, String) -> Unit) {
+        val photoState = _uiState.value.photoMode
+        if (photoState.isSaving) return
+        val provider = capturePhotoProvider
+        if (provider == null) {
+            emitToast(UiToast.PhotoSaveFailed)
+            return
+        }
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        emitHaptic(HapticKind.CONFIRM)
+        _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = true)) }
+        provider(photoState.filter, photoState.showWatermark, watermarkText) { bitmap ->
+            if (bitmap == null) {
+                _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = false)) }
+                emitToast(UiToast.PhotoSaveFailed)
+                return@provider
+            }
+            viewModelScope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    try {
+                        PhotoCaptureHelper.encodePngBytes(bitmap)
+                    } finally {
+                        runCatching { bitmap.recycle() }
+                    }
+                }
+                if (bytes == null) {
+                    _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = false)) }
+                    emitToast(UiToast.PhotoSaveFailed)
+                    return@launch
+                }
+                val fileName = PhotoCaptureHelper.buildFileName()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val saved = withContext(Dispatchers.IO) {
+                        PhotoCaptureHelper.savePngToMediaStore(getApplication(), bytes, fileName)
+                    }
+                    _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = false)) }
+                    emitToast(if (saved) UiToast.PhotoSaved else UiToast.PhotoSaveFailed)
+                } else {
+                    _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = false)) }
+                    onNeedsSafSave(bytes, fileName)
+                }
+            }
+        }
+    }
+
+    fun savePhotoToSafUri(uri: Uri?, pngBytes: ByteArray) {
+        if (uri == null) {
+            emitToast(UiToast.PhotoSaveCancelled)
+            return
+        }
+        _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = true)) }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                PhotoCaptureHelper.writePngToUri(getApplication(), uri, pngBytes)
+            }
+            _uiState.update { it.copy(photoMode = it.photoMode.copy(isSaving = false)) }
+            emitToast(if (saved) UiToast.PhotoSaved else UiToast.PhotoSaveFailed)
+        }
+    }
+
+    fun dismissMorningSummary() {
+        _uiState.update { it.copy(morningSummary = null) }
     }
 
     fun onContinueClicked() {
@@ -905,6 +1306,10 @@ class GameViewModel(
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
                     activeNpcId = null,
+                    lastGiftFeedback = null,
+                    morningSummary = null,
+                    fishingState = null,
+                    photoMode = PhotoModeState(),
                 )
             }
         }
@@ -942,6 +1347,10 @@ class GameViewModel(
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
                     activeNpcId = null,
+                    lastGiftFeedback = null,
+                    morningSummary = null,
+                    fishingState = null,
+                    photoMode = PhotoModeState(),
                 )
             }
             emitToast(UiToast.NewGameStarted)
@@ -957,7 +1366,9 @@ class GameViewModel(
 
     fun resumeGame() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        fishingResolved.set(true)
         dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
+        dispatchEngine(EngineCommand.SetPhotoMode(active = false, frozen = false))
         dispatchEngine(EngineCommand.SetPaused(false))
         _uiState.update {
             it.copy(
@@ -966,6 +1377,10 @@ class GameViewModel(
                 selectedPlotId = null,
                 selectedShelterBuildingId = null,
                 activeNpcId = null,
+                lastGiftFeedback = null,
+                morningSummary = null,
+                fishingState = null,
+                photoMode = PhotoModeState(),
             )
         }
     }
@@ -1005,6 +1420,7 @@ class GameViewModel(
         viewModelScope.launch {
             persistCurrentState(showToast = false)
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
+            fishingResolved.set(true)
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.EnterMenuOrbit)
             _uiState.update {
@@ -1014,6 +1430,10 @@ class GameViewModel(
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
                     activeNpcId = null,
+                    lastGiftFeedback = null,
+                    morningSummary = null,
+                    fishingState = null,
+                    photoMode = PhotoModeState(),
                 )
             }
         }
@@ -1106,28 +1526,155 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK, allowPitchJitter = false)
     }
 
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(hapticsEnabled = enabled) }
+            if (enabled) {
+                hapticSeq += 1L
+                val id = hapticSeq
+                _uiState.update { it.copy(hapticSignal = HapticSignal(id, HapticKind.LIGHT)) }
+            }
+        }
+    }
+
+    fun consumeHaptic() {
+        _uiState.update { it.copy(hapticSignal = null) }
+    }
+
+    fun importCustomCharacter(slotId: String, uri: Uri) {
+        if (_uiState.value.importingCharacterSlotId != null) return
+        _uiState.update { it.copy(importingCharacterSlotId = slotId) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                customCharacterRepo.importFromUri(slotId, uri)
+            }
+            when (result) {
+                is CustomImportResult.Success -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            importingCharacterSlotId = null,
+                            customCharacters = state.customCharacters + (slotId to result.override),
+                        )
+                    }
+                    audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+                    emitHaptic(HapticKind.CONFIRM)
+                    dispatchEngine(EngineCommand.ReloadCharacterSlot(slotId))
+                    emitToast(UiToast.CustomCharacterLoaded(slotId))
+                }
+                is CustomImportResult.Failure -> {
+                    _uiState.update { it.copy(importingCharacterSlotId = null) }
+                    emitToast(UiToast.CustomCharacterError(result.reason))
+                }
+            }
+        }
+    }
+
+    fun rotateCustomCharacter(slotId: String) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                customCharacterRepo.rotateSlotYaw(slotId, deltaDeg = 90)
+            } ?: return@launch
+            _uiState.update { state ->
+                state.copy(customCharacters = state.customCharacters + (slotId to updated))
+            }
+            audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+            emitHaptic(HapticKind.LIGHT)
+            dispatchEngine(
+                EngineCommand.UpdateCharacterAlignment(
+                    slotId = slotId,
+                    yawOffsetDeg = updated.yawOffsetDeg,
+                    heightMultiplier = updated.heightMultiplier,
+                ),
+            )
+        }
+    }
+
+    fun adjustCustomCharacterHeight(slotId: String, delta: Float) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                customCharacterRepo.adjustSlotHeight(slotId, delta)
+            } ?: return@launch
+            _uiState.update { state ->
+                state.copy(customCharacters = state.customCharacters + (slotId to updated))
+            }
+            audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+            emitHaptic(HapticKind.LIGHT)
+            dispatchEngine(
+                EngineCommand.UpdateCharacterAlignment(
+                    slotId = slotId,
+                    yawOffsetDeg = updated.yawOffsetDeg,
+                    heightMultiplier = updated.heightMultiplier,
+                ),
+            )
+        }
+    }
+
+    fun resetCustomCharacter(slotId: String) {
+        viewModelScope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                customCharacterRepo.resetSlot(slotId)
+            }
+            _uiState.update { state ->
+                state.copy(customCharacters = state.customCharacters - slotId)
+            }
+            if (removed) {
+                audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+                emitHaptic(HapticKind.CONFIRM)
+                dispatchEngine(EngineCommand.ReloadCharacterSlot(slotId))
+                emitToast(UiToast.CustomCharacterReset(slotId))
+            }
+        }
+    }
+
+    fun onCustomCharacterLoadFailed(slotId: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                customCharacterRepo.resetSlot(slotId)
+            }
+            _uiState.update { state ->
+                state.copy(customCharacters = state.customCharacters - slotId)
+            }
+            emitToast(UiToast.CustomCharacterRenderFallback(slotId))
+        }
+    }
+
     fun restAtHomeUntilMorning() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.RestUntilMorning)
         val payload = capturePayloadProvider?.invoke()
+        val newDay = (payload?.currentDay ?: (_uiState.value.hud.currentDay + 1)).coerceAtLeast(1)
         viewModelScope.launch {
-            val result = if (payload != null) {
+            if (payload != null) {
                 repository.restAndAdvanceWorld(payload)?.also {
                     markSavedCallback?.invoke()
                 }
-            } else {
-                null
             }
+            val plots = repository.cropPlotsFlow.first()
+            val animals = repository.animalsFlow.first()
+            val readyCrops = plots.count { it.isReadyToHarvest }
+            val readyEggs = animals.count {
+                (it.animalType == AnimalType.CHICKEN || it.animalType == AnimalType.DUCK) && it.productionReady
+            }
+            val readyMilk = animals.count { it.animalType == AnimalType.COW && it.productionReady }
+            val readyFish = animals
+                .filter { it.animalType == AnimalType.POND_FISH_BATCH && it.productionReady }
+                .sumOf { it.quantity.coerceAtLeast(1) }
             resumeGame()
+            _uiState.update {
+                it.copy(
+                    morningSummary = MorningSummaryState(
+                        newDay = newDay,
+                        season = SeasonCalendar.seasonForDay(newDay),
+                        isHaatDay = SeasonCalendar.isHaatDay(newDay),
+                        readyCrops = readyCrops,
+                        readyEggs = readyEggs,
+                        readyMilk = readyMilk,
+                        readyFish = readyFish,
+                    )
+                )
+            }
+            emitHaptic(HapticKind.CONFIRM)
             emitToast(UiToast.RestedMorning)
-            if (result != null && result.newlyReadyCount > 0) {
-                delay(1_400L)
-                emitToast(UiToast.CropsReady(result.newlyReadyCount))
-            }
-            if (result != null && result.livestockNewlyReadyCount > 0) {
-                delay(1_400L)
-                emitToast(UiToast.LivestockReady(result.livestockNewlyReadyCount))
-            }
         }
     }
 
@@ -1159,6 +1706,9 @@ class GameViewModel(
             OverlayScreen.ANIMAL_SHELTER,
             OverlayScreen.MISSIONS,
             OverlayScreen.NPC_DIALOGUE,
+            OverlayScreen.KITCHEN,
+            OverlayScreen.FISHING_MINIGAME,
+            OverlayScreen.PHOTO_MODE,
         )
         if (inWorld) {
             viewModelScope.launch {
@@ -1203,6 +1753,11 @@ class GameViewModel(
             }
         }
     }
+
+    private fun isBengali(): Boolean = _uiState.value.language == AppLanguage.BENGALI
+
+    private fun currentSimDay(): Int =
+        (capturePayloadProvider?.invoke()?.currentDay ?: _uiState.value.hud.currentDay).coerceAtLeast(1)
 
     private fun currentSimClock(): Pair<Double, Boolean> {
         val payload = capturePayloadProvider?.invoke()
@@ -1253,6 +1808,41 @@ class GameViewModel(
             markSavedCallback?.invoke()
             if (showToast) emitToast(UiToast.Saved)
         }
+    }
+
+    private fun emitPopup(
+        @StringRes labelRes: Int,
+        arg1: String = "",
+        arg2: String = "",
+        isPositive: Boolean = true,
+        isGold: Boolean = false,
+    ) {
+        popupSeq += 1L
+        val id = popupSeq
+        val popup = FloatingPopup(
+            id = id,
+            labelRes = labelRes,
+            arg1 = arg1,
+            arg2 = arg2,
+            isPositive = isPositive,
+            isGold = isGold,
+        )
+        _uiState.update { state ->
+            state.copy(floatingPopups = (state.floatingPopups + popup).takeLast(4))
+        }
+        viewModelScope.launch {
+            delay(1_550L)
+            _uiState.update { state ->
+                state.copy(floatingPopups = state.floatingPopups.filterNot { it.id == id })
+            }
+        }
+    }
+
+    private fun emitHaptic(kind: HapticKind) {
+        if (!_uiState.value.settings.hapticsEnabled) return
+        hapticSeq += 1L
+        val id = hapticSeq
+        _uiState.update { it.copy(hapticSignal = HapticSignal(id, kind)) }
     }
 
     private fun emitToast(toast: UiToast) {

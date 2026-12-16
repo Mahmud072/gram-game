@@ -32,6 +32,12 @@ object ItemIds {
     const val MILK_FRESH = "milk_fresh"
     const val FISH_POND = "fish_pond"
 
+    const val FOOD_KHICHURI = "food_khichuri"
+    const val FOOD_EGG_CURRY_RICE = "food_egg_curry_rice"
+    const val FOOD_MACHH_BHAT = "food_machh_bhat"
+    const val FOOD_PAYESH = "food_payesh"
+    const val FOOD_BHORTA_PLATTER = "food_bhorta_platter"
+
     const val MAT_BAMBOO = "mat_bamboo"
     const val MAT_BRICK = "mat_brick"
     const val MAT_TIN = "mat_tin"
@@ -129,6 +135,13 @@ object GameCatalog {
         ItemDefinition(ItemIds.EGG_DUCK, "item_egg_duck", ItemCategory.EGG, buyPrice = null, sellPrice = 45L),
         ItemDefinition(ItemIds.MILK_FRESH, "item_milk_fresh", ItemCategory.MILK, buyPrice = null, sellPrice = 120L),
         ItemDefinition(ItemIds.FISH_POND, "item_fish_pond", ItemCategory.FISH, buyPrice = null, sellPrice = 55L),
+
+        // Cooked Bengali village meals (eat for energy or sell at market)
+        ItemDefinition(ItemIds.FOOD_KHICHURI, "item_food_khichuri", ItemCategory.FOOD, buyPrice = null, sellPrice = 145L),
+        ItemDefinition(ItemIds.FOOD_EGG_CURRY_RICE, "item_food_egg_curry_rice", ItemCategory.FOOD, buyPrice = null, sellPrice = 175L),
+        ItemDefinition(ItemIds.FOOD_MACHH_BHAT, "item_food_machh_bhat", ItemCategory.FOOD, buyPrice = null, sellPrice = 235L),
+        ItemDefinition(ItemIds.FOOD_PAYESH, "item_food_payesh", ItemCategory.FOOD, buyPrice = null, sellPrice = 215L),
+        ItemDefinition(ItemIds.FOOD_BHORTA_PLATTER, "item_food_bhorta_platter", ItemCategory.FOOD, buyPrice = null, sellPrice = 165L),
 
         // Building materials (active in Milestone 3)
         ItemDefinition(ItemIds.MAT_BAMBOO, "item_mat_bamboo", ItemCategory.BUILDING_MATERIAL, buyPrice = 35L, sellPrice = 17L),

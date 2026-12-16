@@ -1,6 +1,7 @@
 package com.example.engine.atmosphere
 
 import com.example.data.db.WeatherType
+import com.example.domain.BangladeshSeason
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -25,6 +26,11 @@ data class AtmosphereLighting(
     val fogDensity: Float,
     val wetnessFactor: Float, // 0 = dry, 1 = soaked
     val isRaining: Boolean,
+    val dayFraction: Float = 0.5f,
+    val starAlpha: Float = 0f,
+    val cloudTintR: Float = 0.96f,
+    val cloudTintG: Float = 0.96f,
+    val cloudTintB: Float = 0.98f,
 )
 
 /**
@@ -54,7 +60,11 @@ object AtmosphereController {
         Keyframe(24.0f, floatArrayOf(0.04f, 0.06f, 0.12f), floatArrayOf(0.05f, 0.07f, 0.13f), floatArrayOf(0.55f, 0.68f, 0.96f), 8_500f, 5_500f),
     )
 
-    fun evaluate(timeOfDayMinutes: Float, weather: WeatherType): AtmosphereLighting {
+    fun evaluate(
+        timeOfDayMinutes: Float,
+        weather: WeatherType,
+        season: BangladeshSeason? = null,
+    ): AtmosphereLighting {
         val m = ((timeOfDayMinutes % 1440f) + 1440f) % 1440f
         val hour = m / 60f
 
@@ -133,6 +143,101 @@ object AtmosphereController {
             }
         }
 
+        // Seasonal atmospheric palette modulation (omitted when season == null for M1-M4 exact parity)
+        val isDaytime = dayFraction in 0.02f..0.98f
+        if (season != null) {
+            when (season) {
+                BangladeshSeason.GRISHMO -> {
+                    if (isDaytime) {
+                        sunR = lerp(sunR, 1.0f, 0.14f)
+                        sunG = lerp(sunG, 0.92f, 0.10f)
+                        fogR = lerp(fogR, 0.90f, 0.10f)
+                    }
+                    fogDist *= 1.06f
+                }
+                BangladeshSeason.BORSHA -> {
+                    skyR = lerp(skyR, 0.34f, 0.16f)
+                    skyG = lerp(skyG, 0.44f, 0.14f)
+                    skyB = lerp(skyB, 0.50f, 0.12f)
+                    fogR = lerp(fogR, 0.42f, 0.16f)
+                    fogG = lerp(fogG, 0.49f, 0.14f)
+                    fogB = lerp(fogB, 0.54f, 0.14f)
+                    fogDist *= 0.88f
+                    fogDensity *= 1.12f
+                }
+                BangladeshSeason.SHOROT -> {
+                    if (isDaytime && weather == WeatherType.SUNNY) {
+                        skyR = lerp(skyR, 0.30f, 0.16f)
+                        skyG = lerp(skyG, 0.64f, 0.12f)
+                        skyB = lerp(skyB, 0.98f, 0.22f)
+                    }
+                    fogDist *= 1.18f
+                    fogDensity *= 0.85f
+                }
+                BangladeshSeason.HEMONTO -> {
+                    if (isDaytime) {
+                        sunR = lerp(sunR, 1.0f, 0.18f)
+                        sunG = lerp(sunG, 0.84f, 0.16f)
+                        sunB = lerp(sunB, 0.62f, 0.16f)
+                        fogR = lerp(fogR, 0.88f, 0.18f)
+                        fogG = lerp(fogG, 0.78f, 0.14f)
+                        fogB = lerp(fogB, 0.62f, 0.14f)
+                    }
+                }
+                BangladeshSeason.SHEET -> {
+                    val morningMist = if (hour in 4.6f..10.8f) {
+                        val peak = 1f - (kotlin.math.abs(hour - 7.0f) / 3.8f).coerceIn(0f, 1f)
+                        peak
+                    } else {
+                        0.18f
+                    }
+                    fogR = lerp(fogR, 0.78f, 0.34f * morningMist)
+                    fogG = lerp(fogG, 0.84f, 0.34f * morningMist)
+                    fogB = lerp(fogB, 0.90f, 0.38f * morningMist)
+                    fogDist *= (1f - 0.38f * morningMist)
+                    fogDensity *= (1f + 0.58f * morningMist)
+                }
+                BangladeshSeason.BOSHONTO -> {
+                    if (isDaytime) {
+                        skyR = lerp(skyR, 0.52f, 0.10f)
+                        skyG = lerp(skyG, 0.76f, 0.10f)
+                        skyB = lerp(skyB, 0.94f, 0.10f)
+                    }
+                    fogDist *= 1.08f
+                }
+            }
+        }
+
+        val baseNight = NightLightingPlanner.computeNightGlowFactor(m, WeatherType.SUNNY)
+        val starWeather = when (weather) {
+            WeatherType.SUNNY -> 1.0f
+            WeatherType.CLOUDY -> 0.42f
+            WeatherType.RAINY -> 0.06f
+        }
+        val starAlpha = (baseNight * starWeather).coerceIn(0f, 1f)
+
+        var cloudR = lerp(0.98f, 0.34f, baseNight * 0.78f)
+        var cloudG = lerp(0.97f, 0.39f, baseNight * 0.75f)
+        var cloudB = lerp(1.00f, 0.54f, baseNight * 0.66f)
+        if (weather == WeatherType.CLOUDY) {
+            cloudR = lerp(cloudR, 0.72f, 0.38f)
+            cloudG = lerp(cloudG, 0.75f, 0.38f)
+            cloudB = lerp(cloudB, 0.80f, 0.35f)
+        } else if (weather == WeatherType.RAINY) {
+            cloudR = lerp(cloudR, 0.44f, 0.64f)
+            cloudG = lerp(cloudG, 0.48f, 0.62f)
+            cloudB = lerp(cloudB, 0.54f, 0.58f)
+        } else if (season == BangladeshSeason.HEMONTO && isDaytime) {
+            cloudR = lerp(cloudR, 1.0f, 0.14f)
+            cloudG = lerp(cloudG, 0.90f, 0.12f)
+            cloudB = lerp(cloudB, 0.76f, 0.12f)
+        }
+        if (hour in 5.2f..7.2f || hour in 16.8f..19.0f) {
+            cloudR = lerp(cloudR, 1.0f, 0.28f)
+            cloudG = lerp(cloudG, 0.78f, 0.24f)
+            cloudB = lerp(cloudB, 0.64f, 0.22f)
+        }
+
         return AtmosphereLighting(
             sunDirX = dirX,
             sunDirY = dirY,
@@ -152,6 +257,11 @@ object AtmosphereController {
             fogDensity = fogDensity,
             wetnessFactor = wetness,
             isRaining = weather == WeatherType.RAINY,
+            dayFraction = dayFraction,
+            starAlpha = starAlpha,
+            cloudTintR = cloudR,
+            cloudTintG = cloudG,
+            cloudTintB = cloudB,
         )
     }
 

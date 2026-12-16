@@ -18,6 +18,11 @@ data class LodProfile(
     val fogDistanceScale: Float,
     val maxNightPointLights: Int,
     val enableNightBloom: Boolean,
+    val maxClouds: Int = 9,
+    val maxFireflies: Int = 10,
+    val windSwayDist: Float = 42f,
+    val maxParticles: Int = 24,
+    val maxRipples: Int = 6,
 )
 
 enum class LodTier {
@@ -41,6 +46,11 @@ object VillageLodPolicy {
         fogDistanceScale = 0.85f,
         maxNightPointLights = 0,
         enableNightBloom = false,
+        maxClouds = 5,
+        maxFireflies = 0,
+        windSwayDist = 24f,
+        maxParticles = 12,
+        maxRipples = 3,
     )
 
     private val medium = LodProfile(
@@ -53,6 +63,11 @@ object VillageLodPolicy {
         fogDistanceScale = 1.0f,
         maxNightPointLights = 3,
         enableNightBloom = false,
+        maxClouds = 9,
+        maxFireflies = 12,
+        windSwayDist = 42f,
+        maxParticles = 24,
+        maxRipples = 6,
     )
 
     private val high = LodProfile(
@@ -65,6 +80,11 @@ object VillageLodPolicy {
         fogDistanceScale = 1.0f,
         maxNightPointLights = 5,
         enableNightBloom = true,
+        maxClouds = 14,
+        maxFireflies = 20,
+        windSwayDist = 64f,
+        maxParticles = 40,
+        maxRipples = 10,
     )
 
     fun profileFor(quality: GraphicsQuality): LodProfile = when (quality) {

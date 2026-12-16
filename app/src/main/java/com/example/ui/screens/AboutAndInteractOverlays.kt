@@ -172,6 +172,7 @@ fun InteractSheetOverlay(
         InteractableType.MOSQUE -> R.string.interact_mosque_desc
         InteractableType.SCHOOL -> R.string.interact_school_desc
         InteractableType.VILLAGER_NPC -> R.string.interact_tea_desc
+        InteractableType.KITCHEN -> R.string.interact_kitchen_desc
     }
     ModalScrimBox(modifier = modifier) {
         Surface(

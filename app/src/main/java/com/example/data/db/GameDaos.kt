@@ -190,3 +190,21 @@ interface GameSettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(settings: GameSettingsEntity)
 }
+
+@Dao
+interface NpcRelationshipDao {
+    @Query("SELECT * FROM npc_relationships ORDER BY npcId ASC")
+    fun observeAll(): Flow<List<NpcRelationshipEntity>>
+
+    @Query("SELECT * FROM npc_relationships ORDER BY npcId ASC")
+    suspend fun getAll(): List<NpcRelationshipEntity>
+
+    @Query("SELECT * FROM npc_relationships WHERE npcId = :npcId LIMIT 1")
+    suspend fun getByNpcId(npcId: String): NpcRelationshipEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(relationship: NpcRelationshipEntity)
+
+    @Query("DELETE FROM npc_relationships")
+    suspend fun clearAll()
+}

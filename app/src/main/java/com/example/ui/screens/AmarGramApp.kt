@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +61,8 @@ import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.WeatherType
 import com.example.domain.BuildingIds
+import com.example.domain.FishingMiniGameEngine
+import com.example.domain.HapticKind
 import com.example.domain.ItemIds
 import com.example.domain.NpcIds
 import com.example.domain.OverlayScreen
@@ -75,11 +79,23 @@ fun AmarGramApp(viewModel: GameViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isBengali = state.language == AppLanguage.BENGALI
 
+    val haptic = LocalHapticFeedback.current
     LaunchedEffect(state.toastCounter) {
         if (state.toast != null) {
             delay(2_200L)
             viewModel.clearToast()
         }
+    }
+    LaunchedEffect(state.hapticSignal?.id) {
+        val signal = state.hapticSignal ?: return@LaunchedEffect
+        if (state.settings.hapticsEnabled) {
+            val feedbackType = when (signal.kind) {
+                HapticKind.REWARD -> HapticFeedbackType.LongPress
+                HapticKind.LIGHT, HapticKind.CONFIRM -> HapticFeedbackType.TextHandleMove
+            }
+            haptic.performHapticFeedback(feedbackType)
+        }
+        viewModel.consumeHaptic()
     }
 
     AmarGramTheme {
@@ -162,6 +178,9 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSwitchCamera = viewModel::toggleCameraMode,
                         onCycleCameraDistance = viewModel::cycleThirdPersonDistance,
                         onToggleRun = viewModel::toggleRun,
+                        onOpenPhotoMode = viewModel::openPhotoMode,
+                        onCastRod = viewModel::startRodFishing,
+                        onStepAshore = viewModel::disembarkPondBoat,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -170,6 +189,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSettings = viewModel::openSettings,
                         onCycleWeather = viewModel::cycleWeatherForPreview,
                         onMainMenu = viewModel::returnToMainMenu,
+                        onOpenPhotoMode = viewModel::openPhotoMode,
                     )
                     OverlayScreen.SETTINGS -> SettingsOverlay(
                         settings = state.settings,
@@ -181,6 +201,13 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onMusicVolumeChange = viewModel::setMusicVolume,
                         onSfxVolumeChange = viewModel::setSfxVolume,
                         onSfxVolumeChangeFinished = viewModel::previewSfxVolume,
+                        onToggleHaptics = viewModel::setHapticsEnabled,
+                        customCharacters = state.customCharacters,
+                        importingCharacterSlotId = state.importingCharacterSlotId,
+                        onImportCustomCharacter = viewModel::importCustomCharacter,
+                        onRotateCustomCharacter = viewModel::rotateCustomCharacter,
+                        onAdjustCustomCharacterHeight = viewModel::adjustCustomCharacterHeight,
+                        onResetCustomCharacter = viewModel::resetCustomCharacter,
                         onClose = viewModel::closeSecondaryOverlay,
                     )
                     OverlayScreen.ABOUT -> AboutOverlay(
@@ -231,6 +258,8 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         inventory = state.inventory,
                         moneyTaka = state.moneyTaka,
                         language = state.language,
+                        energyCondition = state.energyCondition,
+                        onEatFood = viewModel::eatFood,
                         onClose = viewModel::resumeGame,
                     )
                     OverlayScreen.MARKET -> MarketOverlay(
@@ -238,6 +267,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         inventory = state.inventory,
                         transactions = state.recentTransactions,
                         language = state.language,
+                        currentDay = state.hud.currentDay,
                         onBuy = viewModel::buyMarketItem,
                         onSell = viewModel::sellInventoryItem,
                         onTalkToShopkeeper = { viewModel.openNpcDialogue(NpcIds.RAHIM_BAZAR) },
@@ -253,6 +283,8 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onStockFingerlings = viewModel::stockPondFingerlings,
                         onFeedFish = viewModel::feedPondFish,
                         onCatchFish = viewModel::catchPondFish,
+                        onRideBoat = viewModel::boardPondBoat,
+                        onCastRod = viewModel::startRodFishing,
                         onClose = viewModel::resumeGame,
                     )
                     OverlayScreen.ANIMAL_SHELTER -> {
@@ -298,10 +330,50 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 onNextLine = viewModel::nextNpcDialogueLine,
                                 onBuyTea = viewModel::buyTeaAtStall,
                                 onOpenMarket = viewModel::openMarketFromDialogue,
+                                relationship = state.npcRelationships[activeNpcId],
+                                inventory = state.inventory,
+                                currentDay = state.hud.currentDay,
+                                giftFeedback = state.lastGiftFeedback,
+                                onGiveGift = viewModel::giveNpcGift,
                                 onClose = viewModel::resumeGame,
                             )
                         }
                     }
+                    OverlayScreen.KITCHEN -> KitchenOverlay(
+                        energyCondition = state.energyCondition,
+                        ownedQuantity = state::ownedQuantity,
+                        language = state.language,
+                        onCook = viewModel::cookRecipe,
+                        onEat = viewModel::eatFood,
+                        onClose = viewModel::resumeGame,
+                    )
+                    OverlayScreen.FISHING_MINIGAME -> FishingMiniGameOverlay(
+                        initialState = state.fishingState ?: FishingMiniGameEngine.initial(),
+                        language = state.language,
+                        onFinished = viewModel::finishRodFishing,
+                        onCancel = viewModel::cancelRodFishing,
+                    )
+                    OverlayScreen.PHOTO_MODE -> PhotoModeOverlay(
+                        state = state.photoMode,
+                        onLookDelta = viewModel.inputState::addLookDelta,
+                        onZoomDelta = viewModel::adjustPhotoZoom,
+                        onSelectFilter = viewModel::selectPhotoFilter,
+                        onToggleGrid = viewModel::togglePhotoGrid,
+                        onToggleFreeze = viewModel::togglePhotoFreeze,
+                        onToggleWatermark = viewModel::togglePhotoWatermark,
+                        onCapture = viewModel::capturePhoto,
+                        onSaveToSafUri = viewModel::savePhotoToSafUri,
+                        onClose = viewModel::closePhotoMode,
+                    )
+                }
+
+                val morningSummary = state.morningSummary
+                if (morningSummary != null && state.overlay == OverlayScreen.PLAYING) {
+                    MorningSummaryOverlay(
+                        summary = morningSummary,
+                        language = state.language,
+                        onDismiss = viewModel::dismissMorningSummary,
+                    )
                 }
 
                 if (state.showNewGameConfirm) {
@@ -313,6 +385,15 @@ fun AmarGramApp(viewModel: GameViewModel) {
 
                 // Non-intrusive top-center status toast positioned below the top HUD pill during gameplay
                 val toastTopPadding = if (state.overlay == OverlayScreen.PLAYING) 66.dp else 10.dp
+                val popupTopOffsetDp = if (state.toast != null) {
+                    if (state.overlay == OverlayScreen.PLAYING) 108 else 52
+                } else {
+                    if (state.overlay == OverlayScreen.PLAYING) 66 else 10
+                }
+                FloatingPopupsOverlay(
+                    popups = state.floatingPopups,
+                    topOffsetDp = popupTopOffsetDp,
+                )
                 AnimatedVisibility(
                     visible = state.toast != null,
                     enter = fadeIn() + slideInVertically { -it },

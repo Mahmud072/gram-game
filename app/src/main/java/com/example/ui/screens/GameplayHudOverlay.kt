@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Inventory2
@@ -61,6 +62,7 @@ import com.example.domain.FarmingBalance
 import com.example.domain.InteractableType
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PlotQuickAction
+import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.formatGameClock
 import com.example.domain.formatNumberLocalized
@@ -91,6 +93,9 @@ fun GameplayHudOverlay(
     onCycleCameraDistance: () -> Unit,
     onToggleRun: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPhotoMode: () -> Unit = {},
+    onCastRod: () -> Unit = {},
+    onStepAshore: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val clampedEnergy = energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
@@ -229,6 +234,39 @@ fun GameplayHudOverlay(
                             )
                         }
 
+                        val season = SeasonCalendar.seasonForDay(hud.currentDay)
+                        Surface(
+                            modifier = Modifier.testTag("hud_season_chip"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                        ) {
+                            Text(
+                                text = stringResource(seasonNameRes(season)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+
+                        if (SeasonCalendar.isHaatDay(hud.currentDay)) {
+                            Surface(
+                                modifier = Modifier.testTag("hud_haat_badge"),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.tertiary,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hud_haat_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -303,6 +341,24 @@ fun GameplayHudOverlay(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                 maxLines = 1,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onOpenPhotoMode,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("photo_mode_button"),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = stringResource(R.string.cd_photo_mode),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(21.dp),
                             )
                         }
                     }
@@ -430,6 +486,7 @@ fun GameplayHudOverlay(
                     stringResource(res)
                 }
                 nearby.type == InteractableType.MARKET_STALL -> stringResource(R.string.interact_open_market)
+                nearby.type == InteractableType.KITCHEN -> stringResource(R.string.interact_open_kitchen)
                 nearby.type == InteractableType.POND_GHAT -> stringResource(
                     if (pondReady) R.string.interact_quick_catch_fish else R.string.pond_title,
                 )
@@ -498,6 +555,9 @@ fun GameplayHudOverlay(
                 secondaryInteractLabel = secondaryInteractLabel,
                 onSecondaryInteract = secondaryInteractAction,
                 secondaryTestTag = secondaryTestTag,
+                isBoating = hud.isBoating,
+                onCastRod = onCastRod,
+                onStepAshore = onStepAshore,
                 onJump = { inputState.requestJump() },
                 onToggleRun = onToggleRun,
                 onSwitchCamera = onSwitchCamera,
@@ -522,4 +582,5 @@ fun interactableTitleRes(type: InteractableType): Int = when (type) {
     InteractableType.MOSQUE -> R.string.interact_mosque_title
     InteractableType.SCHOOL -> R.string.interact_school_title
     InteractableType.VILLAGER_NPC -> R.string.interact_talk_chip
+    InteractableType.KITCHEN -> R.string.interact_kitchen_title
 }

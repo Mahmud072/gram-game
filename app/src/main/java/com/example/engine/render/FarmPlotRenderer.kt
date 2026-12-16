@@ -2,6 +2,7 @@ package com.example.engine.render
 
 import com.example.data.db.CropPlotEntity
 import com.example.data.db.CropType
+import com.example.engine.atmosphere.WindField
 import com.example.engine.world.VillageLayout
 import com.example.engine.world.VillageTerrainMath
 import com.google.android.filament.Engine
@@ -22,6 +23,7 @@ class FarmPlotRenderer(
     private val plotPositions = VillageLayout.cropPlotPositions
     private val slotCount = plotPositions.size
     private val matScratch = FloatArray(16)
+    private val swayScratch = FloatArray(2)
 
     private val dryBeds: List<FilamentInstance>
     private val tilledBeds: List<FilamentInstance>
@@ -142,6 +144,44 @@ class FarmPlotRenderer(
                     cropPools[desiredCropKey]?.getOrNull(slot)?.let { scene.addEntities(it.entities) }
                 }
                 activeCropKey[slot] = desiredCropKey
+            }
+        }
+    }
+
+    fun stepWind(timeSec: Float, windMultiplier: Float, camX: Float, camZ: Float, lodProfile: LodProfile) {
+        val tm = engine.transformManager
+        val maxDistSq = lodProfile.windSwayDist * lodProfile.windSwayDist
+        for (slot in 0 until slotCount) {
+            val key = activeCropKey[slot] ?: continue
+            val stage = key.second
+            if (stage < 1) continue
+            val inst = cropPools[key]?.getOrNull(slot) ?: continue
+            val (x, z) = plotPositions[slot]
+            val dx = x - camX
+            val dz = z - camZ
+            if (dx * dx + dz * dz > maxDistSq) continue
+            val amp = when (stage) {
+                1 -> 0.024f
+                2 -> 0.036f
+                else -> 0.044f
+            }
+            WindField.writeSway(timeSec, x, z, windMultiplier, amp, swayScratch)
+            val y = VillageTerrainMath.terrainHeight(x, z) + BED_Y_OFFSET
+            val ti = tm.getInstance(inst.root)
+            if (ti != 0) {
+                tm.setTransform(
+                    ti,
+                    Matrix4Util.trsRotX(
+                        tx = x,
+                        ty = y,
+                        tz = z,
+                        rotXRad = swayScratch[0],
+                        rotYRad = 0f,
+                        rotZRad = swayScratch[1],
+                        out = matScratch,
+                        scale = 1f,
+                    ),
+                )
             }
         }
     }

@@ -110,3 +110,90 @@ Because this build environment has **no Android emulator, GPU, speaker/audio har
 - **Starter 3D models (63 `.glb`):** All 63 `.glb` files (50 from M1–M3 + 13 from M4) are procedural starter meshes wrapped in generated/starter PBR textures — **not** final sculpted studio artwork. Every model can be replaced drop-in using the exact same filename and scale conventions (see `docs/ASSET_REQUIREMENTS.md`).
 - **Synthesized starter audio (17 / 17 `.ogg`):** All 17 `.ogg` files are procedurally synthesized, original royalty-free starter sounds — **not** real studio or field recordings. Any clip can be replaced drop-in with a real CC0/licensed Ogg Vorbis recording using the exact same filename (see `app/src/main/assets/audio/README.txt` and `docs/ASSET_REQUIREMENTS.md`).
 - **Local-only save warning:** All game state is stored strictly offline in Android Room (`android:allowBackup="false"`). Uninstalling the app or clearing app storage permanently deletes local progress.
+
+---
+
+## Milestone 5 (0.5.0-m5) Addendum — 2026-12-16
+
+- **Version:** `versionCode = 6`, `versionName = "0.5.0-m5"` (`applicationId = com.aistudio.amargram.bdvrkq`, `namespace = com.example`).
+- **Database Schema:** Room Schema `v4` with explicit, non-destructive `MIGRATION_3_4` (adds `npc_relationships`, `game_settings.hapticsEnabled` defaulting to `1`, and 5 new missions via `INSERT OR IGNORE`). Exported schemas present: `1.json`, `2.json`, `3.json`, `4.json`. Zero `fallbackToDestructiveMigration` usages.
+
+### 1. Automated Verification Results (Executed)
+
+- **Debug Build (`compile_applet`):** **PASSED** after fixing 3 Filament gltfio 1.68.5 `FilamentAsset` material-instance accesses in `CelestialAndSkyRenderer.kt` (`a.instance?.materialInstances` instead of `a.materialInstances`). No main-source files were edited afterward.
+- **JVM / Robolectric Unit Tests (`./gradlew :app:testDebugUnitTest`):** **46 / 46 PASSED** (`0` failed, `0` errors, `0` skipped) across 10 suites:
+  - `AmarGramDatabaseTest`: 4 passed
+  - `AudioSystemTest`: 5 passed
+  - `ExampleRobolectricTest`: 1 passed
+  - `ExampleUnitTest`: 1 passed
+  - `Milestone2FarmingAndMarketTest`: 6 passed
+  - `Milestone3HomesteadTest`: 7 passed
+  - `Milestone4VillageLifeTest`: 6 passed
+  - `Milestone5PolishAndLifeTest`: 6 passed (non-destructive `v2 → v4` migration + `hapticsEnabled` default + 15 missions; 6 Bangla seasons/weather weights/crop boost/Haat pricing; all 5 cooking recipes + energy cap + food sale; NPC friendship daily limits/favorites + 5 new missions; pond boat safe ellipse + fishing mini-game + photo filename; 8 new `.glb` headers + 8 upgraded PNG headers + 70 prefetched GLB paths)
+  - `StartupAndViewModelTest`: 5 passed
+  - `VillageMathAndCameraTest`: 5 passed
+  - *Test-only fixes made during verification:* Updated `Milestone5PolishAndLifeTest.kt` to call `VillageTerrainMath.isBlockedByDeepWater` and `targetRoll0To1`, and adjusted the v2 migration rice fixture's `growthProgressMinutes` from `1000.0` to `1500.0` (matching stage 2 of `2160.0` base minutes).
+- **Static Audits:**
+  - Localization parity: **576** unique keys in `values/strings.xml`, **576** unique keys in `values-bn/strings.xml`, **0** duplicates, **0** mismatches.
+  - Hardcoded Compose `Color(0x...)` outside `Color.kt`: **0**.
+  - `AndroidManifest.xml`: **0** `<uses-permission>` declarations; `android:allowBackup="false"` preserved.
+  - Offline integrity (`SharedPreferences`, `DataStore`, Firebase, Supabase, `GEMINI_API_KEY`): **0** matches in `app/src/main/java`.
+  - Stale `0.4.0` version references in `app/src/main`: **0**.
+  - `metadata.json`: `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` preserved (`1` match).
+  - Bundled 3D & texture assets: **71** `.glb` files (63 prior + 8 new Milestone 5 procedural starter models; **70** in `STAGE_PREFETCH_GLB_PATHS`), **21** `.png` textures in `assets/textures/` (including **8** upgraded 256×256 procedural PBR textures).
+
+### 2. Manual Device / Emulator Verification Checklist (NOT Tested Here)
+
+Because no Android emulator, GPU, ADB, or physical device is available in this environment, the following must be verified directly on hardware or an emulator before release:
+
+1. **Living sky, weather & seasonal visuals:** Sun and moon arcs, upper-hemisphere starfield fade-in, drifting tinted clouds (extra density in Shorot/Borsha), pulsing night fireflies near water/trees, and seasonal sky/fog shifts across all 6 Bangla seasons (Grishmo, Borsha, Shorot, Hemonto, Sheet, Boshonto).
+2. **Wind sway, water & particles:** Smooth wind sway on trees, bushes, bamboo, paddy, and growing crops (`stage >= 1`), pond/canal water breathing & ripple rings, outdoor kitchen chimney smoke, action particle bursts (`DIRT`, `SPLASH`, `SPARKLE`, `HEART`, `SMOKE`), floating HUD popups, and FPS/thermal stability across Low/Medium/High graphics tiers.
+3. **Pond dingi boat & rod fishing mini-game:** Boarding/disembarking `dingiBoats[0]` from the Pond Ghat, joystick steering responsiveness and safe ellipse clamping, wake ripples and paddle splash audio, saving/backgrounding while boating (verifying reload on the safe shore point), and rod fishing mini-game hold-to-reel feel, timeout, and bonus-fish catch timing.
+4. **Outdoor kitchen, friendship & Haat Day UI:** Cooking all 5 Bengali recipes, eating to restore energy (capped at 100), selling cooked dishes, NPC 5-heart friendship progression, daily talk/gift limits, curated favorite bonuses, the `Gift` tab, Haat Day (every 7th day) `-15%` buy discount and `+30%` rotating featured sell bonus, all 15 missions, and the Morning Summary card after resting at home.
+5. **Photo Mode & haptics:** Entering/exiting Photo Mode from Playing and Pause, camera zoom/orbit, freeze toggle, filter tinting, rule-of-thirds grid, watermark toggle, zero-permission `PixelCopy` capture (`MediaStore` `Pictures/AmarGram` on API 29+ and SAF `CreateDocument` on API 24–28), haptic feedback pulses, and the Settings haptics toggle across Bengali and English layouts.
+6. **Upgrade & audio continuity:** In-place upgrade of an existing `v2`/`v3` (`0.4.0-m4`) save to `v4` (`0.5.0-m5`) with all prior items/buildings/missions intact, plus full audio ducking/pause/resume across Kitchen, Fishing Mini-Game, Photo Mode, and app backgrounding.
+
+### 3. Additional Milestone 5 Notes
+
+- **Procedural starter assets:** The 8 new `.glb` props/effects and 8 upgraded 256×256 PNG textures are procedurally generated starter assets rendered through Filament's `UbershaderProvider` — not hand-sculpted studio art or custom compiled shaders.
+- **Previously exported APK unchanged:** `APK_DOWNLOAD/app-debug.apk` was intentionally not overwritten and still holds the earlier `0.4.0-m4` debug APK; regenerate and copy a fresh APK when ready to distribute `0.5.0-m5`.
+
+
+
+---
+
+## Milestone 6 (0.6.0-m6) Addendum — 2026-12-16
+
+### 1. Automated Build, Unit Test & Static Audit Results
+- **Version:** `versionCode = 7`, `versionName = "0.6.0-m6"` (`applicationId = com.aistudio.amargram.bdvrkq`, `namespace = com.example`). Room database remains at **Schema v4** with zero migrations and zero destructive fallback.
+- **Compilation (`compile_applet`):** **PASSED** (fixed 2 setter-only `view.setShadowType(View.ShadowType.PCF)` calls in `GraphicsProfileApplier.kt`).
+- **Local JVM / Robolectric Unit Tests (`./gradlew :app:testDebugUnitTest -ProbolectricRepoUrl=https://maven-central.storage-download.googleapis.com/maven2 -ProbolectricRepoId=mavenCentral --console=plain`):** **PASSED — 52 / 52 tests** (`0` failures, `0` errors, `0` skipped) across 11 suites:
+  - `AmarGramDatabaseTest`: 4/4
+  - `AudioSystemTest`: 5/5
+  - `ExampleRobolectricTest`: 1/1
+  - `ExampleUnitTest`: 1/1
+  - `Milestone2FarmingAndMarketTest`: 6/6
+  - `Milestone3HomesteadTest`: 7/7
+  - `Milestone4VillageLifeTest`: 6/6
+  - `Milestone5PolishAndLifeTest`: 6/6
+  - `Milestone6RealismAndCharactersTest`: 6/6 *(new: `GlbFileValidator` header/size/version/chunk checks, `CharacterRigNormalizer` m/cm/mm & rotated world transform centering, `CharacterClipResolver` Mixamo/generic name resolution, `CharacterSlotConfigCodec` & `CustomCharacterRepository` round-trip/rotate/scale/reset/rejection, `RealisticLightingController` dynamic 3-band SH & equirectangular sky buffer, and all 6 rebuilt character `.glb` headers + 13 normal-map PNG headers + `materials_manifest.json` `schemaVersion == 2` + `STAGE_PREFETCH_GLB_PATHS.size == 70` + `docs/REALISTIC_CHARACTER_GUIDE.md`)*
+  - `StartupAndViewModelTest`: 5/5
+  - `VillageMathAndCameraTest`: 5/5
+- **Asset & Static Audits:**
+  - 3D models: **71 / 71** valid binary `.glb` files (`0` missing external textures; 6 rebuilt M6 rural villagers ranging `264–342 KB` / `4,744–5,580` tris with embedded 256×256 face, 128×128 woven fabric, and 64×64 fabric normal PNGs; 39 non-character `.glb`s patched to bind matching tangent-space `normalTexture`s).
+  - Textures: **40** files under `app/src/main/assets/textures/` (~9.4 MB total; 5 upgraded 512×512 seamless generated albedos for mud plaster, woven bamboo, weathered wood, fertile soil, and grass + derived soil/grass variants + 512×512/256×256 Sobel normal maps + `materials_manifest.json` `schemaVersion = 2`).
+  - Drawable hygiene: **3** files in `app/src/main/res/drawable/` (all 5 temporary raw generated JPGs deleted).
+  - String parity: **596 / 596** unique keys in both `values/strings.xml` and `values-bn/strings.xml` (`0` duplicates, `0` key diffs).
+  - Privacy, offline & policy hygiene: **`0` `<uses-permission>`** tags in `AndroidManifest.xml`, `android:allowBackup="false"`, `0` `Color(0x...)` outside `Color.kt`, `0` `fallbackToDestructiveMigration`, `0` offline/cloud/network/SharedPreferences/DataStore leaks, `0` stale `0.5.0` strings in code/manifests/resources, `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` preserved in `metadata.json`.
+
+### 2. Required Manual Verification on a Real Android Device / Emulator
+Because **no Android emulator, GPU, ADB, or physical device is available in this environment**, the following could **not** be executed here and must be verified on real Android hardware before release:
+1. **Lighting, `AgX` tone mapping & sky IBL reflections:** Verify dynamic 3-band SH transitions (sunrise, noon, dusk, moonlit night, rain), `AgX` color grading & runtime prefiltered sky reflections on **Medium** and **High** (including oxidized tin roof gleam and water highlights), automatic SH-only fallback on entry-level GLES 3.0 GPUs, 3-cascade PCF shadows & refined SSAO/vignette on **High**, and clean switching down to **Low** and back without leaks or visual glitches.
+2. **Upgraded PBR textures & 39 normal-mapped `.glb`s:** Visually inspect mud-plaster walls, bamboo *chatai bera*, weathered wood planks, fertile/wet/dry farmland soil, grass, brick, and tin under grazing sunlight to confirm clean tiling, natural matte roughness, and no inverted normal lighting or dark seams.
+3. **6 rebuilt procedural villager models & 12-joint animation:** Inspect the player and all 5 NPCs up close (proportions, sculpted heads, embedded 256×256 faces, woven *panjabi*/*lungi*/*gamcha*/*saree* textures, *mathal* hat, and *tupi*) plus elbow/knee bending, idle weight shift, interact reach, and Amina Khala's reduced stride inside her saree (confirming built-in models are not double-scaled by AABB).
+4. **Phone-only custom `.glb` import & hot-reload:** In **Settings → Custom Character Models**, pick real `.glb` files (e.g., from MetaPerson Creator, Meshy, Sketchfab, or Prisma3D) via Android's Document Picker (`OpenDocument`), verify auto-scaling/grounding, live 90° rotation, 85%–115% height adjustments, embedded `Idle`/`Walk`/`Run` clip cross-fading (or gentle Mixamo/Humanoid bone fallback), rejection of invalid/`>25 MB` files, graceful fallback to default on a corrupt-but-valid-header `.glb`, persistence across app restart, and **Reset** back to the starter villager without GPU leaks.
+5. **Save continuity, FPS & lifecycle:** Confirm existing `v4` (`0.5.0-m5`) saves load seamlessly on `0.6.0-m6`, verify first-person camera hides custom player models properly, test backgrounding/resuming/destroying cleanly across Settings and gameplay, and measure real FPS/thermals across Low/Medium/High.
+
+### 3. Additional Milestone 6 Notes
+- **Procedural starter characters:** The 6 rebuilt built-in villagers (`player_villager.glb` and the 5 NPCs) are still procedurally generated starter models — not hand-sculpted Free Fire–level studio character art. True studio-grade human characters can be added on an Android phone by following `docs/REALISTIC_CHARACTER_GUIDE.md`.
+- **Previously exported APK unchanged:** `APK_DOWNLOAD/app-debug.apk` (`49,598,141` bytes) was intentionally left unchanged and still holds the earlier `0.4.0-m4` debug APK. Rebuild and copy a fresh `0.6.0-m6` APK when ready to distribute.

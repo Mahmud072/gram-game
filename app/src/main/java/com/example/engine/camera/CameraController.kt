@@ -36,9 +36,21 @@ class CameraController {
     var isMenuOrbit: Boolean = true
         private set
 
+    var isPhotoMode: Boolean = false
+        private set
+
+    var isBoating: Boolean = false
+        private set
+
     var yawDegrees: Float = VillageConstants.SPAWN_YAW_DEGREES
     var pitchDegrees: Float = 14f
     var thirdPersonDistance: Float = VillageConstants.DEFAULT_TPS_DISTANCE
+
+    private var photoFocusX: Float = VillageConstants.SPAWN_X
+    private var photoFocusY: Float = VillageConstants.SPAWN_Y + 1.48f
+    private var photoFocusZ: Float = VillageConstants.SPAWN_Z
+    private var photoDistance: Float = 6.5f
+    private var savedModeBeforePhoto: CameraMode = CameraMode.THIRD_PERSON
 
     private var menuOrbitAngleRad: Float = 0.52f
     private var smoothedFocusX: Float = VillageConstants.SPAWN_X
@@ -100,12 +112,42 @@ class CameraController {
         )
     }
 
+    fun setBoating(boating: Boolean) {
+        isBoating = boating
+    }
+
+    fun setPhotoMode(enabled: Boolean, focusX: Float = smoothedFocusX, focusY: Float = smoothedFocusY, focusZ: Float = smoothedFocusZ) {
+        if (isPhotoMode == enabled) return
+        if (enabled) {
+            savedModeBeforePhoto = mode
+            photoFocusX = focusX
+            photoFocusY = focusY
+            photoFocusZ = focusZ
+            photoDistance = (thirdPersonDistance + 1.8f).coerceIn(2.6f, 16f)
+            pitchDegrees = pitchDegrees.coerceIn(-4f, 62f)
+            isPhotoMode = true
+        } else {
+            isPhotoMode = false
+            mode = savedModeBeforePhoto
+            blendFromPose = lastPose
+            blendElapsed = 0f
+            blendDuration = 0.28f
+        }
+    }
+
+    fun adjustPhotoZoom(deltaMeters: Float) {
+        if (!deltaMeters.isFinite()) return
+        photoDistance = (photoDistance + deltaMeters).coerceIn(2.2f, 18.0f)
+    }
+
     fun applyLookDelta(dx: Float, dy: Float) {
         if (isMenuOrbit) return
         val degPerPixel = 0.20f
         yawDegrees = normalizeYaw(yawDegrees - dx * degPerPixel)
-        pitchDegrees = if (mode == CameraMode.FIRST_PERSON) {
+        pitchDegrees = if (mode == CameraMode.FIRST_PERSON && !isPhotoMode) {
             (pitchDegrees - dy * degPerPixel).coerceIn(-68f, 68f)
+        } else if (isPhotoMode) {
+            (pitchDegrees + dy * degPerPixel).coerceIn(-6f, 68f)
         } else {
             (pitchDegrees + dy * degPerPixel).coerceIn(-10f, 58f)
         }
@@ -120,6 +162,8 @@ class CameraController {
     ): CameraPose {
         val desired = if (isMenuOrbit) {
             computeMenuOrbit(dt)
+        } else if (isPhotoMode) {
+            computePhotoOrbit()
         } else if (mode == CameraMode.FIRST_PERSON) {
             computeFirstPerson(playerX, playerY, playerZ)
         } else {
@@ -223,6 +267,7 @@ class CameraController {
         val backY = sin(pitchRad)
         val backZ = -cos(yawRad) * cp
 
+        val baseDist = if (isBoating) (thirdPersonDistance + 1.6f).coerceAtMost(8.8f) else thirdPersonDistance
         val hitDist = VillageCollision.raycastCamera(
             smoothedFocusX,
             smoothedFocusY,
@@ -230,10 +275,10 @@ class CameraController {
             backX,
             backY,
             backZ,
-            thirdPersonDistance + 0.35f,
+            baseDist + 0.35f,
             colliders = colliders,
         )
-        val desiredDist = (hitDist - 0.35f).coerceIn(1.15f, thirdPersonDistance)
+        val desiredDist = (hitDist - 0.35f).coerceIn(1.15f, baseDist)
         val distAlpha = if (desiredDist < smoothedTpsDist) {
             1f - kotlin.math.exp(-20f * dt.coerceAtMost(0.05f)) // Pull inward promptly when wall hits
         } else {
@@ -253,6 +298,29 @@ class CameraController {
             targetX = smoothedFocusX,
             targetY = smoothedFocusY,
             targetZ = smoothedFocusZ,
+            hideCharacterHead = false,
+            hideFullCharacter = false,
+        )
+    }
+
+    private fun computePhotoOrbit(): CameraPose {
+        val yawRad = yawDegrees * DEG_TO_RAD
+        val pitchRad = pitchDegrees * DEG_TO_RAD
+        val cp = cos(pitchRad)
+        val backX = -sin(yawRad) * cp
+        val backY = sin(pitchRad)
+        val backZ = -cos(yawRad) * cp
+        val eyeX = photoFocusX + backX * photoDistance
+        val eyeZ = photoFocusZ + backZ * photoDistance
+        val minY = max(VillageTerrainMath.getWalkableHeight(eyeX, eyeZ), VillageTerrainMath.POND_WATER_Y) + 0.55f
+        val eyeY = max(photoFocusY + backY * photoDistance, minY)
+        return CameraPose(
+            eyeX = eyeX,
+            eyeY = eyeY,
+            eyeZ = eyeZ,
+            targetX = photoFocusX,
+            targetY = photoFocusY,
+            targetZ = photoFocusZ,
             hideCharacterHead = false,
             hideFullCharacter = false,
         )

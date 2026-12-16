@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.amargram.bdvrkq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "0.4.0-m4"
+    versionCode = 7
+    versionName = "0.6.0-m6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -12,6 +12,7 @@ enum class ItemCategory {
     FISH,
     EGG,
     MILK,
+    FOOD,
     ANIMAL_FEED,
     FERTILIZER,
     TOOL,

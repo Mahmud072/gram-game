@@ -44,6 +44,7 @@ fun VillageSurfaceView(
             onError = viewModel::onRendererError,
             onHudUpdated = viewModel::onHudSnapshot,
             onInteractTriggered = viewModel::onInteractTriggered,
+            onCustomCharacterLoadFailed = viewModel::onCustomCharacterLoadFailed,
         )
     }
 
@@ -64,11 +65,24 @@ fun VillageSurfaceView(
                     is EngineCommand.SyncAnimals -> villageEngine.updateAnimals(cmd.animals)
                     EngineCommand.PlayInteractAnim -> villageEngine.playInteractAnimation()
                     is EngineCommand.SetActiveTalkNpc -> villageEngine.setActiveTalkNpc(cmd.npcId)
+                    is EngineCommand.SpawnFxBurst -> villageEngine.spawnFxBurst(cmd.type, cmd.x, cmd.y, cmd.z)
+                    is EngineCommand.SetBoating -> villageEngine.setBoating(cmd.boating)
+                    is EngineCommand.SetPhotoMode -> villageEngine.setPhotoMode(cmd.active, cmd.frozen)
+                    is EngineCommand.AdjustPhotoZoom -> villageEngine.adjustPhotoZoom(cmd.deltaMeters)
+                    is EngineCommand.ReloadCharacterSlot -> villageEngine.reloadCharacterSlot(cmd.slotId)
+                    is EngineCommand.UpdateCharacterAlignment -> villageEngine.updateCharacterAlignment(
+                        cmd.slotId,
+                        cmd.yawOffsetDeg,
+                        cmd.heightMultiplier,
+                    )
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },
             hasDirty = { villageEngine.hasDirtyState() },
             markSaved = { villageEngine.markSaved() },
+            capturePhoto = { filter, showWatermark, watermarkText, onComplete ->
+                villageEngine.capturePhoto(filter, showWatermark, watermarkText, onComplete)
+            },
         )
 
         val observer = LifecycleEventObserver { _, event ->

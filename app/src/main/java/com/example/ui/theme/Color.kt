@@ -26,3 +26,9 @@ val MutedReed = Color(0xFFB8C0B2)
 val WeatheredBamboo = Color(0xFF5A6353)
 val LateriteCrimson = Color(0xFFCF4A3E)
 val CrimsonInk = Color(0xFFFFF2F0)
+
+// Milestone 5 polish & village-life tokens
+val HeartRose = Color(0xFFE0526D)
+val WaterAqua = Color(0xFF4FB3BF)
+val PhotoGoldenTint = Color(0x28F2B04C)
+val PhotoMonsoonTint = Color(0x2A3D7A9E)

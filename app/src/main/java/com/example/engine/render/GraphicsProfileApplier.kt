@@ -20,6 +20,7 @@ object GraphicsProfileApplier {
         val ao = View.AmbientOcclusionOptions()
         val msaa = View.MultiSampleAntiAliasingOptions()
         val bloom = View.BloomOptions()
+        val vignette = View.VignetteOptions()
         val lod = VillageLodPolicy.profileFor(quality)
         val lm = engine.lightManager
         val sunInst = lm.getInstance(sunEntity)
@@ -34,6 +35,7 @@ object GraphicsProfileApplier {
                 ao.enabled = false
                 view.setShadowingEnabled(false)
                 view.dithering = View.Dithering.NONE
+                vignette.enabled = false
                 if (sunInst != 0) lm.setShadowCaster(sunInst, false)
             }
             GraphicsQuality.MEDIUM -> {
@@ -43,8 +45,10 @@ object GraphicsProfileApplier {
                 view.antiAliasing = View.AntiAliasing.FXAA
                 msaa.enabled = false
                 ao.enabled = false
+                view.setShadowType(View.ShadowType.PCF)
                 view.setShadowingEnabled(true)
                 view.dithering = View.Dithering.TEMPORAL
+                vignette.enabled = false
                 if (sunInst != 0) lm.setShadowCaster(sunInst, true)
             }
             GraphicsQuality.HIGH -> {
@@ -54,10 +58,17 @@ object GraphicsProfileApplier {
                 msaa.sampleCount = 2
                 ao.enabled = true
                 ao.resolution = 0.5f
-                ao.radius = 0.45f
-                ao.intensity = 1.0f
+                ao.radius = 0.38f
+                ao.power = 1.15f
+                ao.intensity = 0.90f
+                view.setShadowType(View.ShadowType.PCF)
                 view.setShadowingEnabled(true)
                 view.dithering = View.Dithering.TEMPORAL
+                vignette.enabled = true
+                vignette.midPoint = 0.72f
+                vignette.roundness = 0.75f
+                vignette.feather = 0.45f
+                vignette.color = floatArrayOf(0.05f, 0.06f, 0.05f, 0.55f)
                 if (sunInst != 0) lm.setShadowCaster(sunInst, true)
             }
         }
@@ -71,6 +82,7 @@ object GraphicsProfileApplier {
         view.multiSampleAntiAliasingOptions = msaa
         view.ambientOcclusionOptions = ao
         view.bloomOptions = bloom
+        view.vignetteOptions = vignette
     }
 
     fun initialShadowOptions(): LightManager.ShadowOptions = shadowOptionsFor(GraphicsQuality.MEDIUM)
@@ -78,12 +90,12 @@ object GraphicsProfileApplier {
     fun shadowOptionsFor(quality: GraphicsQuality): LightManager.ShadowOptions =
         LightManager.ShadowOptions().apply {
             mapSize = if (quality == GraphicsQuality.HIGH) 1536 else 1024
-            shadowCascades = 2
-            shadowFar = if (quality == GraphicsQuality.HIGH) 56f else 44f
+            shadowCascades = if (quality == GraphicsQuality.HIGH) 3 else 2
+            shadowFar = if (quality == GraphicsQuality.HIGH) 60f else 44f
             shadowNearHint = 1f
-            shadowFarHint = if (quality == GraphicsQuality.HIGH) 64f else 52f
+            shadowFarHint = if (quality == GraphicsQuality.HIGH) 68f else 52f
             stable = true
-            constantBias = 0.002f
-            normalBias = 0.02f
+            constantBias = if (quality == GraphicsQuality.HIGH) 0.0015f else 0.002f
+            normalBias = if (quality == GraphicsQuality.HIGH) 0.025f else 0.02f
         }
 }

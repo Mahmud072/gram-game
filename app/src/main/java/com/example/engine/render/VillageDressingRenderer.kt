@@ -50,6 +50,14 @@ class VillageDressingRenderer(
     private var lastAppliedGlow: Float = -1f
     private var flickerTimer: Float = 0f
 
+    private var pondBoatOverrideActive = false
+    private var pondBoatX = 0f
+    private var pondBoatY = 0f
+    private var pondBoatZ = 0f
+    private var pondBoatYawRad = 0f
+    private var pondBoatPitchRad = 0f
+    private var pondBoatRollRad = 0f
+
     init {
         val tm = engine.transformManager
         val rm = engine.renderableManager
@@ -187,6 +195,27 @@ class VillageDressingRenderer(
         applyMainHouseWindowTransforms(clamped)
     }
 
+    fun setPondBoatOverride(
+        active: Boolean,
+        x: Float = 0f,
+        y: Float = 0f,
+        z: Float = 0f,
+        yawRad: Float = 0f,
+        pitchRad: Float = 0f,
+        rollRad: Float = 0f,
+    ) {
+        pondBoatOverrideActive = active
+        if (active) {
+            pondBoatX = x
+            pondBoatY = y
+            pondBoatZ = z
+            pondBoatYawRad = yawRad
+            pondBoatPitchRad = pitchRad
+            pondBoatRollRad = rollRad
+        }
+        updateBoats(elapsedSec, isRaining = false)
+    }
+
     fun step(
         dt: Float,
         timeOfDayMinutes: Float,
@@ -295,6 +324,22 @@ class VillageDressingRenderer(
             val inst = boatInstances[i]
             val ti = tm.getInstance(inst.root)
             if (ti == 0) continue
+            if (i == 0 && pondBoatOverrideActive) {
+                tm.setTransform(
+                    ti,
+                    Matrix4Util.trsRotX(
+                        tx = pondBoatX,
+                        ty = pondBoatY,
+                        tz = pondBoatZ,
+                        rotXRad = pondBoatPitchRad,
+                        rotYRad = pondBoatYawRad,
+                        rotZRad = pondBoatRollRad,
+                        out = matScratch,
+                        scale = bp.scale,
+                    ),
+                )
+                continue
+            }
             val t = timeSec + bp.phaseOffset
             val bobY = sin(t * 1.45f) * 0.028f * amp
             val pitchRad = cos(t * 1.15f) * 0.022f * amp

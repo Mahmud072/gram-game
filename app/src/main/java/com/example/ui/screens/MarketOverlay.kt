@@ -68,6 +68,7 @@ import com.example.data.db.TransactionEntity
 import com.example.data.db.TransactionType
 import com.example.domain.GameCatalog
 import com.example.domain.ItemDefinition
+import com.example.domain.SeasonCalendar
 import com.example.domain.formatGameClock
 import com.example.domain.formatNumberLocalized
 
@@ -92,6 +93,7 @@ fun MarketOverlay(
     onSell: (itemId: String, quantity: Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    currentDay: Int = 1,
     onTalkToShopkeeper: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
@@ -203,6 +205,72 @@ fun MarketOverlay(
                     }
                 }
 
+                // Weekly Haat Day banner or countdown strip
+                val haatInfo = remember(currentDay) { SeasonCalendar.haatInfoForDay(currentDay) }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (haatInfo.isHaatDay) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.90f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (haatInfo.isHaatDay) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("market_haat_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Storefront,
+                            contentDescription = null,
+                            tint = if (haatInfo.isHaatDay) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.tertiary
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        if (haatInfo.isHaatDay && haatInfo.featuredSellItemIds.size >= 2) {
+                            Text(
+                                text = "${stringResource(R.string.haat_banner_active_title)} ${
+                                    stringResource(
+                                        R.string.haat_banner_active_desc,
+                                        stringResource(itemNameRes(haatInfo.featuredSellItemIds[0])),
+                                        stringResource(itemNameRes(haatInfo.featuredSellItemIds[1])),
+                                    )
+                                }",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    R.string.haat_banner_countdown,
+                                    formatNumberLocalized(haatInfo.daysUntilNextHaat, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
                 // Segmented tab row: Buy / Sell / History
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -257,7 +325,7 @@ fun MarketOverlay(
                                 FilterChip(
                                     selected = buyFilter == filter,
                                     onClick = { buyFilter = filter },
-                                    modifier = Modifier.heightIn(min = 40.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     label = { Text(stringResource(res), style = MaterialTheme.typography.labelMedium) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -281,6 +349,7 @@ fun MarketOverlay(
                                     def = def,
                                     owned = ownedMap[def.itemId] ?: 0,
                                     moneyTaka = moneyTaka,
+                                    currentDay = currentDay,
                                     isBengali = isBengali,
                                     onBuy = { qty -> onBuy(def.itemId, qty) },
                                 )
@@ -310,6 +379,7 @@ fun MarketOverlay(
                                 items(sellableItems, key = { it.itemId }) { item ->
                                     MarketSellCard(
                                         item = item,
+                                        currentDay = currentDay,
                                         isBengali = isBengali,
                                         onSell = { qty -> onSell(item.itemId, qty) },
                                     )
@@ -398,10 +468,13 @@ private fun MarketBuyCard(
     def: ItemDefinition,
     owned: Int,
     moneyTaka: Long,
+    currentDay: Int,
     isBengali: Boolean,
     onBuy: (Int) -> Unit,
 ) {
-    val unitPrice = def.buyPrice ?: return
+    val basePrice = def.buyPrice ?: return
+    val isDiscounted = SeasonCalendar.isHaatDiscountedBuy(def.category, currentDay)
+    val unitPrice = SeasonCalendar.effectiveBuyPrice(def.category, basePrice, currentDay)
     val isAlreadyOwned = def.maxOwned != null && owned >= def.maxOwned
     var qty by remember(def.itemId) { mutableIntStateOf(1) }
     val total = unitPrice * qty.toLong()
@@ -478,13 +551,32 @@ private fun MarketBuyCard(
                         )
                     }
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = stringResource(R.string.hud_taka_format, formatNumberLocalized(unitPrice, isBengali)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (isDiscounted) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.haat_badge_discount),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.hud_taka_format, formatNumberLocalized(unitPrice, isBengali)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                     if (owned > 0 && !isAlreadyOwned) {
                         Text(
                             text = stringResource(R.string.owned_count_format, formatNumberLocalized(owned, isBengali)),
@@ -596,6 +688,7 @@ private fun MarketBuyCard(
 @Composable
 private fun MarketSellCard(
     item: InventoryEntity,
+    currentDay: Int,
     isBengali: Boolean,
     onSell: (Int) -> Unit,
 ) {
@@ -603,7 +696,9 @@ private fun MarketSellCard(
     LaunchedEffect(item.quantity) {
         if (qty > item.quantity) qty = item.quantity.coerceAtLeast(1)
     }
-    val total = item.unitSellPrice * qty.toLong()
+    val isFeatured = SeasonCalendar.isHaatFeaturedSell(item.itemId, currentDay)
+    val effectiveUnitPrice = SeasonCalendar.effectiveSellPrice(item.itemId, item.unitSellPrice, currentDay)
+    val total = effectiveUnitPrice * qty.toLong()
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -652,15 +747,31 @@ private fun MarketSellCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = stringResource(
-                        R.string.unit_sell_price_format,
-                        formatNumberLocalized(item.unitSellPrice, isBengali),
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    fontWeight = FontWeight.Bold,
-                )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (isFeatured) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.haat_badge_bonus),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.unit_sell_price_format,
+                            formatNumberLocalized(effectiveUnitPrice, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
             Row(

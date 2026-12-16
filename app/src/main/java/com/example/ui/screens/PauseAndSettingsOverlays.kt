@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -53,6 +56,7 @@ import com.example.data.db.CameraMode
 import com.example.data.db.GameSettingsEntity
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.WeatherType
+import com.example.domain.CustomCharacterOverride
 import com.example.domain.formatNumberLocalized
 import kotlin.math.roundToInt
 
@@ -65,6 +69,7 @@ fun PauseOverlay(
     onCycleWeather: () -> Unit,
     onMainMenu: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPhotoMode: () -> Unit = {},
 ) {
     BackHandler(onBack = onResume)
     ModalScrimBox(modifier = modifier) {
@@ -131,6 +136,18 @@ fun PauseOverlay(
                     Text(stringResource(R.string.pause_cycle_weather, weatherText), style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedButton(
+                    onClick = onOpenPhotoMode,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("pause_photo_mode_button"),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pause_photo_mode), style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
                     onClick = onSettings,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -179,6 +196,13 @@ fun SettingsOverlay(
     onMusicVolumeChange: (Float) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onSfxVolumeChangeFinished: () -> Unit = {},
+    onToggleHaptics: (Boolean) -> Unit = {},
+    customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
+    importingCharacterSlotId: String? = null,
+    onImportCustomCharacter: (slotId: String, uri: Uri) -> Unit = { _, _ -> },
+    onRotateCustomCharacter: (slotId: String) -> Unit = {},
+    onAdjustCustomCharacterHeight: (slotId: String, delta: Float) -> Unit = { _, _ -> },
+    onResetCustomCharacter: (slotId: String) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -334,6 +358,39 @@ fun SettingsOverlay(
                         thumbColor = MaterialTheme.colorScheme.tertiary,
                         activeTrackColor = MaterialTheme.colorScheme.primary,
                     ),
+                )
+
+                // Haptic Vibration toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SettingSectionLabel(stringResource(R.string.settings_haptics))
+                        Text(
+                            text = stringResource(R.string.settings_haptics_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.hapticsEnabled,
+                        onCheckedChange = onToggleHaptics,
+                        modifier = Modifier.testTag("settings_haptics_switch"),
+                    )
+                }
+
+                CustomCharacterSettingsCard(
+                    overrides = customCharacters,
+                    importingSlotId = importingCharacterSlotId,
+                    isBengali = isBengali,
+                    onImportModel = onImportCustomCharacter,
+                    onRotateModel = onRotateCustomCharacter,
+                    onAdjustHeight = onAdjustCustomCharacterHeight,
+                    onResetModel = onResetCustomCharacter,
                 )
 
                 val totalAudio = AudioCue.entries.size

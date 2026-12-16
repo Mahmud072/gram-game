@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৪ · প্রাণবন্ত গ্রাম</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৬ · বাস্তবতা ও ক্যারেক্টার</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">আমার গ্রাম সম্পর্কে</string>
-    <string name="about_version">সংস্করণ ০.৪.০-m4 (মাইলস্টোন ৪ · চূড়ান্ত পলিশ)</string>
+    <string name="about_version">সংস্করণ ০.৬.০-m6 (মাইলস্টোন ৬ · বাস্তবতা ও ক্যারেক্টার)</string>
     <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
     <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
     <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
     <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
-    <string name="about_assets_note">বর্তমান সব ৬৩টি স্টার্টার .glb মডেল (ঘরবাড়ি, গাছপালা, খেলোয়াড়, ৫ জন গ্রামবাসী NPC, ৪-ধাপের ফসল, পশুর ঘর, হাঁস-মুরগি, গরু, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেনের খুঁটি ও আলোকিত জানালা) বাস্তবধর্মী ও প্রসিডিউরাল PBR টেক্সচারযুক্ত — এগুলো চূড়ান্ত স্টুডিও মডেল নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ — এগুলো আসল স্টুডিও বা মাঠের রেকর্ডিং নয়। আপনি docs/ASSET_REQUIREMENTS.md অনুসরণ করে যেকোনো .glb বা .ogg ফাইল পরিবর্তন করতে পারবেন। চাষাবাদ, ইনভেন্টরি, গ্রামীণ বাজার, মাছ চাষ, পশুপালন, তাৎক্ষণিক ঘর নির্মাণ-উন্নয়ন, ১০টি মিশন, স্বয়ংক্রিয় অফলাইন অডিও, গ্রামবাসীদের সাথে কথোপকথন, সন্ধ্যার উষ্ণ আলো এবং মানভিত্তিক দূরত্ব অপটিমাইজেশন (LOD) এখন সবই সক্রিয়।</string>
+    <string name="about_assets_note">বর্তমান সব ৭১টি স্টার্টার .glb মডেল (নতুন করে গঠিত মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
@@ -408,9 +408,9 @@
     <string name="mission_upgrade_house_title">বাড়ি উন্নয়ন</string>
     <string name="mission_upgrade_house_desc">আপনার গ্রামের বাড়ি স্তর ২ বা তার ওপরে উন্নত করুন।</string>
     <!-- Milestone 4: Graphics profile details -->
-    <string name="settings_graphics_low_note">কম: ডাইনামিক রেজোলিউশন, ছায়া বন্ধ, কাছাকাছি প্রপ দূরত্ব, রাতের উজ্জ্বল আভা (পয়েন্ট লাইট ছাড়া) এবং দূরের অ্যানিমেশন এক ফ্রেম পরপর। সাধারণ ফোনে মসৃণ চলার জন্য সেরা।</string>
-    <string name="settings_graphics_medium_note">মাঝারি: FXAA-সহ ভারসাম্যপূর্ণ রেজোলিউশন, ১০২৪ পিক্সেল স্পষ্ট ছায়া, মাঝারি প্রপ দূরত্ব এবং রাতে ৩টি উষ্ণ হারিকেন পয়েন্ট লাইট। বেশিরভাগ ফোনের জন্য উপযোগী।</string>
-    <string name="settings_graphics_high_note">উচ্চ: ২x MSAA ও অ্যাম্বিয়েন্ট অক্লুশনসহ পূর্ণ রেজোলিউশন, ১৫৩৬ পিক্সেল বিস্তৃত ছায়া, সর্বোচ্চ প্রপ দূরত্ব, রাতে ৫টি উষ্ণ হারিকেন পয়েন্ট লাইট এবং মৃদু নাইট ব্লুম।</string>
+    <string name="settings_graphics_low_note">কম: ডাইনামিক রেজোলিউশন, ছায়া বন্ধ, সময়ভিত্তিক আকাশের অ্যাম্বিয়েন্ট আলো, কাছাকাছি প্রপ দূরত্ব, রাতের উজ্জ্বল আভা (পয়েন্ট লাইট ছাড়া) এবং দূরের অ্যানিমেশন এক ফ্রেম পরপর। সাধারণ ফোনে মসৃণ চলার জন্য সেরা।</string>
+    <string name="settings_graphics_medium_note">মাঝারি: FXAA-সহ ভারসাম্যপূর্ণ রেজোলিউশন, AgX ফিল্মিক কালার গ্রেডিং, আকাশের রিফ্লেকশন, ১০২৪ পিক্সেল নরম PCF ছায়া, মাঝারি প্রপ দূরত্ব এবং রাতে ৩টি উষ্ণ হারিকেন পয়েন্ট লাইট। বেশিরভাগ ফোনের জন্য উপযোগী।</string>
+    <string name="settings_graphics_high_note">উচ্চ: ২x MSAA ও পরিমার্জিত অ্যাম্বিয়েন্ট অক্লুশনসহ পূর্ণ রেজোলিউশন, AgX কালার গ্রেডিং, আকাশের রিফ্লেকশন, মৃদু ভিনিয়েট, ১৫৩৬ পিক্সেল ৩-ক্যাসকেড ছায়া, সর্বোচ্চ প্রপ দূরত্ব, রাতে ৫টি উষ্ণ হারিকেন পয়েন্ট লাইট এবং মৃদু নাইট ব্লুম।</string>
 
     <!-- Milestone 4: NPC interaction & dialogue UI -->
     <string name="interact_talk_npc">কথা: %1$s</string>
@@ -531,4 +531,161 @@
     <string name="renderer_error_hint">অন্য ভারী অ্যাপ বন্ধ করে অথবা ফোন রিস্টার্ট দিয়ে আবার চেষ্টা করুন।</string>
     <string name="startup_error_title">লোকাল সেভ ডেটা খোলা যায়নি</string>
     <string name="startup_error_save_safe">আপনার পুরোনো সেভ করা অগ্রগতি মুছে ফেলা বা রিসেট করা হয়নি। নিরাপদে পুনরায় লোড করতে আবার চেষ্টা করুন।</string>
+
+    <!-- Milestone 5: Cooked Meals & Category -->
+    <string name="item_food_khichuri">গরম খিচুড়ি</string>
+    <string name="item_food_egg_curry_rice">ডিম ভুনা ও ভাত</string>
+    <string name="item_food_machh_bhat">মাছ-ভাত</string>
+    <string name="item_food_payesh">দুধের পায়েস</string>
+    <string name="item_food_bhorta_platter">ভর্তার থালা</string>
+    <string name="hint_food_meal">ঘরে রান্না করা গ্রাম্য খাবার। খেলে শক্তি বাড়বে, প্রতিবেশীকে উপহার দেওয়া যাবে বা বাজারে বিক্রি করা যাবে।</string>
+    <string name="cat_food">খাবার</string>
+
+    <!-- Milestone 5: New Missions -->
+    <string name="mission_cook_first_meal_title">মাটির চুলায় রান্না</string>
+    <string name="mission_cook_first_meal_desc">আপনার বাইরের মাটির রান্নাঘরে ২টি ঐতিহ্যবাহী বাংলা খাবার রান্না করুন।</string>
+    <string name="mission_share_a_gift_title">হৃদয়বান প্রতিবেশী</string>
+    <string name="mission_share_a_gift_desc">কথা বলার সময় যেকোনো গ্রামবাসীকে মোট ২টি উপহার দিন।</string>
+    <string name="mission_warm_neighbor_title">আপনজন প্রতিবেশী</string>
+    <string name="mission_warm_neighbor_desc">কথা বলে ও উপহার দিয়ে যেকোনো এক গ্রামবাসীর সাথে ২টি বন্ধুত্বের হার্ট অর্জন করুন।</string>
+    <string name="mission_rod_angler_title">পুকুরের শিকারি</string>
+    <string name="mission_rod_angler_desc">ঘাট বা নৌকা থেকে বাঁশের ছিপের মিনি-গেমে মোট ৩টি মাছ ধরুন।</string>
+    <string name="mission_haat_day_trader_title">হাটবারের ব্যবসায়ী</string>
+    <string name="mission_haat_day_trader_desc">সাপ্তাহিক হাটবারে (প্রতি ৭ম দিনে) গ্রামীণ বাজারে যেকোনো ১টি পণ্য বিক্রি করুন।</string>
+
+    <!-- Milestone 5: Bangla Seasons & HUD -->
+    <string name="season_grishmo">গ্রীষ্ম</string>
+    <string name="season_borsha">বর্ষা</string>
+    <string name="season_shorot">শরৎ</string>
+    <string name="season_hemonto">হেমন্ত</string>
+    <string name="season_sheet">শীত</string>
+    <string name="season_boshonto">বসন্ত</string>
+    <string name="hud_haat_badge">হাটবার</string>
+    <string name="cd_photo_mode">ফটো মোড খুলুন</string>
+
+    <!-- Milestone 5: NPC Friendship & Gifting -->
+    <string name="friendship_acquaintance">পরিচিত</string>
+    <string name="friendship_neighbor">প্রতিবেশী</string>
+    <string name="friendship_friend">বন্ধু</string>
+    <string name="friendship_close_friend">ঘনিষ্ঠ বন্ধু</string>
+    <string name="friendship_dear_companion">প্রিয় সাথী</string>
+    <string name="npc_tab_gift">উপহার</string>
+    <string name="npc_hearts_points_format">%1$s · %2$s/%3$s</string>
+    <string name="npc_gift_already_today">আজ ইতিমধ্যেই উপহার দিয়েছেন। আগামীকাল আবার আসুন!</string>
+    <string name="npc_gift_empty">উপহার দেওয়ার মতো কোনো ফসল, খাবার, ডিম, দুধ বা মাছ এখন ব্যাগে নেই।</string>
+    <string name="npc_gift_prompt">উপহার দিতে ব্যাগ থেকে একটি জিনিস বেছে নিন (দিনে একবার):</string>
+    <string name="npc_gift_favorite_tag">প্রিয়</string>
+    <string name="npc_gift_reaction_favorite">বাহ! এটা তো আমার খুব পছন্দের জিনিস! (+%1$s ♥)</string>
+    <string name="npc_gift_reaction_normal">সুন্দর উপহারের জন্য অনেক ধন্যবাদ! (+%1$s ♥)</string>
+    <string name="cd_friendship_heart">বন্ধুত্বের হার্ট</string>
+
+    <!-- Milestone 5: Outdoor Kitchen & Eating -->
+    <string name="interact_kitchen_title">মাটির রান্নাঘর</string>
+    <string name="interact_kitchen_desc">উঠোনের পাশে আপনার রান্নাঘর। ফসল ও খামারের পণ্য দিয়ে পুষ্টিকর খাবার রান্না করে শক্তি বাড়ান, উপহার দিন বা বাজারে বিক্রি করুন।</string>
+    <string name="interact_open_kitchen">রান্না</string>
+    <string name="kitchen_subtitle">খামারের তাজা উপকরণে বাংলার প্রিয় খাবার রান্না করুন</string>
+    <string name="kitchen_energy_pill">%1$s/%2$s</string>
+    <string name="kitchen_restore_badge">+%1$s</string>
+    <string name="kitchen_ingredient_ratio">%1$s %2$s/%3$s</string>
+    <string name="kitchen_action_cook">রান্না (-%1$s⚡)</string>
+    <string name="kitchen_action_need_items">উপকরণ কম</string>
+    <string name="kitchen_action_eat">খান (+%1$s)</string>
+    <string name="kitchen_owned_badge">ব্যাগে: %1$s</string>
+    <string name="inventory_action_eat">খান +%1$s</string>
+
+    <!-- Milestone 5: Weekly Haat Market -->
+    <string name="haat_banner_active_title">আজ সাপ্তাহিক হাটবার!</string>
+    <string name="haat_banner_active_desc">বীজ ও পশুখাদ্যে ১৫%% ছাড় · %1$s, %2$s বিক্রিতে +৩০%% বোনাস।</string>
+    <string name="haat_banner_countdown">পরবর্তী সাপ্তাহিক হাটবার %1$s দিন পর।</string>
+    <string name="haat_badge_discount" formatted="false">-১৫%</string>
+    <string name="haat_badge_bonus" formatted="false">+৩০%</string>
+
+    <!-- Milestone 5: Dingi Boat & Rod Fishing -->
+    <string name="pond_action_ride_boat">ডিঙি নৌকায় চড়ুন</string>
+    <string name="pond_action_cast_rod">ছিপ ফেলুন (%1$s⚡)</string>
+    <string name="boat_action_cast_rod">ছিপ ফেলুন</string>
+    <string name="boat_action_step_ashore">ঘাটে নামুন</string>
+    <string name="fishing_title">বাঁশের ছিপে মাছ ধরা</string>
+    <string name="fishing_hint">মাছটিকে সবুজ অংশের ভেতরে রাখতে বাটন চেপে ধরে রাখুন।</string>
+    <string name="fishing_timer_format">%1$s সে.</string>
+    <string name="fishing_progress_format">%1$s%%</string>
+    <string name="fishing_hold_to_reel">টানতে চেপে ধরুন</string>
+    <string name="fishing_reeling_active">টানা হচ্ছে…</string>
+    <string name="fishing_on_hook">বড়শিতে লেগেছে!</string>
+    <string name="fishing_keep_steady">ধৈর্য ধরে রাখুন…</string>
+
+    <!-- Milestone 5: Photo Mode -->
+    <string name="pause_photo_mode">ফটো মোড</string>
+    <string name="photo_filter_natural">স্বাভাবিক</string>
+    <string name="photo_filter_golden">সোনালি বিকেল</string>
+    <string name="photo_filter_monsoon">বর্ষার শীতল</string>
+    <string name="photo_watermark_text">আমার গ্রাম · Amar Gram</string>
+    <string name="photo_drag_hint">ঘোরাতে ড্র্যাগ করুন · জুম করতে +/- বা পিঞ্চ</string>
+    <string name="photo_saving">ছবি সংরক্ষণ হচ্ছে…</string>
+    <string name="cd_photo_grid">গ্রিড লাইন চালু বা বন্ধ করুন</string>
+    <string name="cd_photo_freeze">দৃশ্যের গতি থামান বা চালু করুন</string>
+    <string name="cd_photo_watermark">ওয়াটারমার্ক চালু বা বন্ধ করুন</string>
+    <string name="cd_photo_zoom_in">ক্যামেরা কাছে আনুন</string>
+    <string name="cd_photo_zoom_out">ক্যামেরা দূরে নিন</string>
+    <string name="cd_photo_shutter">ছবি তুলুন</string>
+    <string name="cd_photo_close">ফটো মোড বন্ধ করুন</string>
+
+    <!-- Milestone 5: Haptics Setting -->
+    <string name="settings_haptics">হ্যাপটিক ভাইব্রেশন</string>
+    <string name="settings_haptics_desc">চাষাবাদ, রান্না, উপহার দেওয়া, মাছ ধরা ও পুরস্কার নেওয়ার সময় হালকা কম্পন।</string>
+
+    <!-- Milestone 5: Morning Summary -->
+    <string name="morning_title">শুভ সকাল</string>
+    <string name="morning_day_season">দিন %1$s · %2$s</string>
+    <string name="morning_haat_notice">আজ হাটবার! বাজারে বিশেষ ছাড় ও বাড়তি বিক্রয়মূল্য চলছে।</string>
+    <string name="morning_energy_restored">পূর্ণ শক্তি ফিরে এসেছে (সকাল ০৬:৩০)</string>
+    <string name="morning_ready_crops">%1$sটি ফসল কাটার উপযোগী</string>
+    <string name="morning_ready_eggs">%1$sটি ডিম সংগ্রহের উপযোগী</string>
+    <string name="morning_ready_milk">%1$sটি দুধ সংগ্রহের উপযোগী</string>
+    <string name="morning_ready_fish">পুকুরে %1$sটি মাছ ধরার উপযোগী</string>
+    <string name="morning_quiet_farm">মাঠ আর উঠোন আজ শান্ত-স্নিগ্ধ। নতুন দিন শুরু করুন।</string>
+    <string name="morning_action_begin">দিন শুরু করুন</string>
+
+    <!-- Milestone 5: Floating Popups -->
+    <string name="popup_plus_taka">+৳%1$s</string>
+    <string name="popup_plus_energy">+%1$s⚡</string>
+    <string name="popup_plus_item">+%1$s %2$s</string>
+    <string name="popup_plus_hearts">+%1$s ♥</string>
+
+    <!-- Milestone 5: Toasts -->
+    <string name="toast_cooked_meal">%1$s রান্না হয়েছে!</string>
+    <string name="toast_ate_meal">%1$s খেয়েছেন (+%2$s শক্তি)।</string>
+    <string name="toast_gift_given">%1$s-কে উপহার দিয়েছেন (+%2$s ♥)।</string>
+    <string name="toast_gift_given_favorite">%1$s আপনার উপহার খুব পছন্দ করেছেন! (+%2$s ♥)</string>
+    <string name="toast_already_gifted_today">এই গ্রামবাসীকে আজ ইতিমধ্যেই উপহার দিয়েছেন।</string>
+    <string name="toast_rod_fish_caught">পুকুর থেকে %1$sটি মাছ ধরেছেন!</string>
+    <string name="toast_rod_fish_bonus">দারুণ শিকার! পুকুর থেকে %1$sটি মাছ ধরেছেন!</string>
+    <string name="toast_fish_escaped">মাছটি বড়শি থেকে ছুটে গেছে।</string>
+    <string name="toast_photo_saved">ছবি Pictures/AmarGram ফোল্ডারে সংরক্ষিত হয়েছে।</string>
+    <string name="toast_photo_save_failed">ছবিটি সংরক্ষণ করা যায়নি।</string>
+    <string name="toast_photo_save_cancelled">ছবি সংরক্ষণ বাতিল করা হয়েছে।</string>
+    <string name="toast_boarded_boat">ডিঙি নৌকায় উঠেছেন। বাম জয়স্টিক দিয়ে ধীরে চালান।</string>
+    <string name="toast_stepped_ashore">নিরাপদে পুকুর ঘাটে নেমে এসেছেন।</string>
+
+    <!-- Milestone 6: Custom Character Models -->
+    <string name="slot_player_name">খেলোয়াড় (প্রধান চরিত্র)</string>
+    <string name="settings_custom_chars_title">কাস্টম ক্যারেক্টার মডেল (.glb)</string>
+    <string name="settings_custom_chars_desc" formatted="false">ফোন থেকে আপনার নিজের মৌলিক বাইনারি glTF 2.0 (.glb) মডেল বাছাই করুন (সর্বোচ্চ ২৫ MB, এমবেডেড টেক্সচারসহ)। মডেল নিজেই মাটিতে সঠিক উচ্চতায় বসবে এবং ৯০° ঘোরানো বা ৮৫%–১১৫% ছোট-বড় করা যাবে। বিল্ট-ইন গ্রামবাসীরা এখনো প্রসিডিউরাল স্টার্টার মডেল।</string>
+    <string name="settings_custom_chars_badge_default">ডিফল্ট</string>
+    <string name="settings_custom_chars_badge_custom">কাস্টম</string>
+    <string name="settings_custom_chars_choose">মডেল বাছাই</string>
+    <string name="settings_custom_chars_replace">বদলান</string>
+    <string name="settings_custom_chars_storage_note">ইমপোর্ট করা মডেল কোনো বাড়তি স্টোরেজ পারমিশন ছাড়াই সম্পূর্ণ অফলাইনে অ্যাপের নিজস্ব নিরাপদ স্টোরেজে থাকে (অ্যাপ আনইনস্টল করলে মুছে যাবে)। শুধু ফোন দিয়ে মডেল বানানো ও স্থায়ীভাবে যুক্ত করার নিয়ম দেখুন docs/REALISTIC_CHARACTER_GUIDE.md ফাইলে।</string>
+    <string name="cd_custom_char_rotate">%1$s-কে ৯০ ডিগ্রি ঘোরান</string>
+    <string name="cd_custom_char_shorter">%1$s-এর উচ্চতা কমান</string>
+    <string name="cd_custom_char_taller">%1$s-এর উচ্চতা বাড়ান</string>
+    <string name="cd_custom_char_reset">%1$s-কে ডিফল্ট মডেলে ফিরিয়ে আনুন</string>
+    <string name="toast_custom_char_loaded">%1$s-এর জন্য কাস্টম মডেল লোড হয়েছে।</string>
+    <string name="toast_custom_char_reset">%1$s-কে ডিফল্ট মডেলে ফিরিয়ে আনা হয়েছে।</string>
+    <string name="toast_custom_char_fallback">%1$s-এর কাস্টম মডেল রেন্ডার করা যায়নি; ডিফল্ট মডেল চালু করা হয়েছে।</string>
+    <string name="glb_err_empty">নির্বাচিত ফাইলটি খালি অথবা পড়া যায়নি।</string>
+    <string name="glb_err_too_large">ফাইলটি ২৫ MB সীমার চেয়ে বড়।</string>
+    <string name="glb_err_invalid_header">এটি বৈধ বাইনারি .glb 3D মডেল ফাইল নয়।</string>
+    <string name="glb_err_unsupported_version">শুধু glTF 2.0 বাইনারি (.glb) ফাইল সমর্থিত।</string>
+    <string name="glb_err_corrupt">.glb ফাইলটি অসম্পূর্ণ বা ক্ষতিগ্রস্ত মনে হচ্ছে।</string>
 </resources>

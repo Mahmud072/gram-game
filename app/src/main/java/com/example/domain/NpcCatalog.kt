@@ -24,6 +24,7 @@ enum class DialogueTopic {
     GREETING,
     STORY,
     TIP,
+    GIFT,
 }
 
 data class NpcWaypoint(

@@ -12,6 +12,7 @@ import com.example.domain.GameCatalog
 import com.example.domain.GrowthSyncResult
 import com.example.domain.ItemIds
 import com.example.domain.MissionIds
+import com.example.domain.SeasonCalendar
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,20 +36,26 @@ class FarmingRepository(
                 val world = worldDao.getWorld() ?: return@withTransaction GrowthSyncResult(0, 0, 0)
                 if (!world.hasActiveSave) return@withTransaction GrowthSyncResult(0, 0, 0)
                 val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
-                evaluateAndPersistAllLocked(safeNow, isRaining)
+                evaluateAndPersistAllLocked(safeNow, isRaining, world.currentDay)
             }
         }
 
     internal suspend fun evaluateAndPersistAllLocked(
         nowGameMinute: Double,
         isRaining: Boolean,
+        currentDay: Int = 1,
     ): GrowthSyncResult {
         val plots = cropPlotDao.getPlots()
         val toPersist = mutableListOf<CropPlotEntity>()
         var newlyRainWatered = 0
         var newlyReady = 0
         for (plot in plots) {
-            val eval = CropGrowthEngine.evaluatePlot(plot, nowGameMinute, isRaining)
+            val eval = CropGrowthEngine.evaluatePlot(
+                plot = plot,
+                nowGameMinute = nowGameMinute,
+                isRaining = isRaining,
+                seasonSpeedMultiplier = seasonMultiplier(currentDay, plot.cropType),
+            )
             if (eval.shouldPersist) toPersist.add(eval.plot)
             if (eval.becameWateredByRain) newlyRainWatered += 1
             if (eval.becameReady) newlyReady += 1
@@ -57,6 +64,11 @@ class FarmingRepository(
             cropPlotDao.upsertAll(toPersist)
         }
         return GrowthSyncResult(toPersist.size, newlyRainWatered, newlyReady)
+    }
+
+    private fun seasonMultiplier(currentDay: Int, cropType: CropType?): Double {
+        if (cropType == null) return 1.0
+        return SeasonCalendar.cropGrowthMultiplier(SeasonCalendar.seasonForDay(currentDay), cropType)
     }
 
     suspend fun tillPlot(plotId: Int, nowGameMinute: Double, isRaining: Boolean): FarmActionResult =
@@ -158,7 +170,12 @@ class FarmingRepository(
                 }
 
                 val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
-                val evaluated = CropGrowthEngine.evaluatePlot(rawPlot, safeNow, isRaining = false).plot
+                val evaluated = CropGrowthEngine.evaluatePlot(
+                    plot = rawPlot,
+                    nowGameMinute = safeNow,
+                    isRaining = false,
+                    seasonSpeedMultiplier = seasonMultiplier(world.currentDay, rawPlot.cropType),
+                ).plot
                 if (evaluated.isWatered) {
                     return@withTransaction FarmActionResult.InvalidState
                 }
@@ -205,7 +222,12 @@ class FarmingRepository(
             }
 
             val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
-            val evaluated = CropGrowthEngine.evaluatePlot(rawPlot, safeNow, isRaining).plot
+            val evaluated = CropGrowthEngine.evaluatePlot(
+                plot = rawPlot,
+                nowGameMinute = safeNow,
+                isRaining = isRaining,
+                seasonSpeedMultiplier = seasonMultiplier(world.currentDay, rawPlot.cropType),
+            ).plot
             if (evaluated.isReadyToHarvest) {
                 return@withTransaction FarmActionResult.InvalidState
             }
@@ -233,7 +255,12 @@ class FarmingRepository(
             if (!world.hasActiveSave) return@withTransaction FarmActionResult.NoActiveSave
             val rawPlot = cropPlotDao.getPlot(plotId) ?: return@withTransaction FarmActionResult.InvalidState
             val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
-            val evaluated = CropGrowthEngine.evaluatePlot(rawPlot, safeNow, isRaining).plot
+            val evaluated = CropGrowthEngine.evaluatePlot(
+                plot = rawPlot,
+                nowGameMinute = safeNow,
+                isRaining = isRaining,
+                seasonSpeedMultiplier = seasonMultiplier(world.currentDay, rawPlot.cropType),
+            ).plot
             val crop = evaluated.cropType
             if (crop == null || !evaluated.isReadyToHarvest) {
                 return@withTransaction FarmActionResult.InvalidState

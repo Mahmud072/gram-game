@@ -252,6 +252,7 @@ object VillageLayout {
 
     val interactableZones: List<InteractableZone> = buildList {
         add(InteractableZone("home_door", InteractableType.HOME_DOOR, MAIN_HOUSE_X, MAIN_HOUSE_Z - 3.9f, radius = 3.2f))
+        add(InteractableZone("outdoor_kitchen", InteractableType.KITCHEN, -10.0f, 21.8f, radius = 3.2f))
         cropPlotPositions.forEachIndexed { index, (x, z) ->
             add(
                 InteractableZone(

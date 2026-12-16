@@ -141,8 +141,19 @@ data class GameSettingsEntity(
     val musicVolume: Float = 0.7f,
     val sfxVolume: Float = 0.85f,
     val controlSensitivity: Float = 1.0f,
+    @ColumnInfo(defaultValue = "1")
+    val hapticsEnabled: Boolean = true,
 ) {
     companion object {
         const val SINGLETON_ID = 1
     }
 }
+
+@Entity(tableName = "npc_relationships")
+data class NpcRelationshipEntity(
+    @PrimaryKey val npcId: String,
+    val friendshipPoints: Int = 0,
+    val lastTalkDay: Int = 0,
+    val lastGiftDay: Int = 0,
+    val totalGiftsGiven: Int = 0,
+)

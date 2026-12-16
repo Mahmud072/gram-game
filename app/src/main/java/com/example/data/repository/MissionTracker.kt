@@ -8,6 +8,7 @@ import com.example.data.db.MissionStatus
 import com.example.domain.BuildingIds
 import com.example.domain.HomesteadCatalog
 import com.example.domain.MissionIds
+import com.example.domain.NpcFriendshipCatalog
 
 /**
  * Atomic, transaction-scoped helpers for seeding, backfilling, and auto-tracking the 10 curated
@@ -50,6 +51,12 @@ internal object MissionTracker {
         }
         if (poultryCount > 0) {
             setMissionAtLeastLocked(missionDao, MissionIds.FIRST_FLOCK, poultryCount)
+        }
+
+        val maxHearts = database.npcRelationshipDao().getAll()
+            .maxOfOrNull { NpcFriendshipCatalog.heartsFor(it.friendshipPoints) } ?: 0
+        if (maxHearts > 0) {
+            setMissionAtLeastLocked(missionDao, MissionIds.WARM_NEIGHBOR, maxHearts)
         }
     }
 

@@ -33,6 +33,12 @@ object MissionIds {
     const val BUILD_COW_SHED = "m_build_cow_shed"
     const val VILLAGE_DAIRY = "m_village_dairy"
     const val UPGRADE_HOUSE = "m_upgrade_house"
+
+    const val COOK_FIRST_MEAL = "m_cook_first_meal"
+    const val SHARE_A_GIFT = "m_share_a_gift"
+    const val WARM_NEIGHBOR = "m_warm_neighbor"
+    const val ROD_ANGLER = "m_rod_angler"
+    const val HAAT_DAY_TRADER = "m_haat_day_trader"
 }
 
 /**
@@ -266,6 +272,11 @@ object HomesteadCatalog {
         MissionDefinition(MissionIds.BUILD_COW_SHED, "mission_build_cow_shed_title", "mission_build_cow_shed_desc", 1, 350L, 8),
         MissionDefinition(MissionIds.VILLAGE_DAIRY, "mission_village_dairy_title", "mission_village_dairy_desc", 2, 400L, 9),
         MissionDefinition(MissionIds.UPGRADE_HOUSE, "mission_upgrade_house_title", "mission_upgrade_house_desc", 1, 750L, 10),
+        MissionDefinition(MissionIds.COOK_FIRST_MEAL, "mission_cook_first_meal_title", "mission_cook_first_meal_desc", 2, 220L, 11),
+        MissionDefinition(MissionIds.SHARE_A_GIFT, "mission_share_a_gift_title", "mission_share_a_gift_desc", 2, 240L, 12),
+        MissionDefinition(MissionIds.WARM_NEIGHBOR, "mission_warm_neighbor_title", "mission_warm_neighbor_desc", 2, 380L, 13),
+        MissionDefinition(MissionIds.ROD_ANGLER, "mission_rod_angler_title", "mission_rod_angler_desc", 3, 260L, 14),
+        MissionDefinition(MissionIds.HAAT_DAY_TRADER, "mission_haat_day_trader_title", "mission_haat_day_trader_desc", 1, 320L, 15),
     )
 
     fun animalFor(type: AnimalType): AnimalDefinition = animals.getValue(type)

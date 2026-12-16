@@ -30,6 +30,7 @@ object CropGrowthEngine {
         plot: CropPlotEntity,
         nowGameMinute: Double,
         isRaining: Boolean,
+        seasonSpeedMultiplier: Double = 1.0,
     ): PlotEvaluation {
         val safeNow = if (nowGameMinute.isFinite() && nowGameMinute >= 0.0) nowGameMinute else 0.0
         val hasSoilWork = plot.soilPrepared || plot.cropType != null
@@ -63,7 +64,8 @@ object CropGrowthEngine {
             val def = GameCatalog.cropFor(crop)
             val wateredEnd = minOf(safeNow, priorWaterUntil)
             val wateredSpan = if (dt > 0.0) (wateredEnd - evalFrom).coerceAtLeast(0.0) else 0.0
-            val speed = if (plot.isFertilized) FarmingBalance.FERTILIZER_SPEED_MULTIPLIER else 1.0
+            val safeSeason = if (seasonSpeedMultiplier.isFinite() && seasonSpeedMultiplier > 0.0) seasonSpeedMultiplier else 1.0
+            val speed = (if (plot.isFertilized) FarmingBalance.FERTILIZER_SPEED_MULTIPLIER else 1.0) * safeSeason
             newProgress = (plot.growthProgressMinutes + wateredSpan * speed).coerceIn(0.0, def.growthMinutesBase)
             val ratio = if (def.growthMinutesBase > 0.0) (newProgress / def.growthMinutesBase).coerceIn(0.0, 1.0) else 1.0
             newReady = newProgress >= def.growthMinutesBase - 1e-4
@@ -116,12 +118,16 @@ object CropGrowthEngine {
         return (plot.growthProgressMinutes / base).toFloat().coerceIn(0f, 1f)
     }
 
-    fun remainingEffectiveMinutes(plot: CropPlotEntity): Double {
+    fun remainingEffectiveMinutes(
+        plot: CropPlotEntity,
+        seasonSpeedMultiplier: Double = 1.0,
+    ): Double {
         val crop = plot.cropType ?: return 0.0
         if (plot.isReadyToHarvest) return 0.0
         val base = GameCatalog.cropFor(crop).growthMinutesBase
         val rawLeft = (base - plot.growthProgressMinutes).coerceAtLeast(0.0)
-        val speed = if (plot.isFertilized) FarmingBalance.FERTILIZER_SPEED_MULTIPLIER else 1.0
+        val safeSeason = if (seasonSpeedMultiplier.isFinite() && seasonSpeedMultiplier > 0.0) seasonSpeedMultiplier else 1.0
+        val speed = (if (plot.isFertilized) FarmingBalance.FERTILIZER_SPEED_MULTIPLIER else 1.0) * safeSeason
         return rawLeft / speed
     }
 

@@ -9,8 +9,10 @@ import com.example.data.db.CropPlotEntity
 import com.example.data.db.CropType
 import com.example.data.db.GameSettingsEntity
 import com.example.data.db.InventoryEntity
+import androidx.annotation.StringRes
 import com.example.data.db.MissionEntity
 import com.example.data.db.MissionStatus
+import com.example.data.db.NpcRelationshipEntity
 import com.example.data.db.PlayerEntity
 import com.example.data.db.TransactionEntity
 import com.example.data.db.WeatherType
@@ -79,6 +81,7 @@ enum class InteractableType {
     MOSQUE,
     SCHOOL,
     VILLAGER_NPC,
+    KITCHEN,
 }
 
 data class InteractableZone(
@@ -119,6 +122,9 @@ enum class OverlayScreen {
     ANIMAL_SHELTER,
     MISSIONS,
     NPC_DIALOGUE,
+    KITCHEN,
+    FISHING_MINIGAME,
+    PHOTO_MODE,
 }
 
 data class LoadedSaveSnapshot(
@@ -153,11 +159,71 @@ data class SimulationHudSnapshot(
     val nearbyNpcId: String? = null,
     val isRunning: Boolean = false,
     val isGrounded: Boolean = true,
+    val isBoating: Boolean = false,
     val activeCameraMode: CameraMode = CameraMode.THIRD_PERSON,
     val fpsEstimate: Int = 0,
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
 }
+
+enum class FxBurstType {
+    DIRT,
+    SPLASH,
+    SPARKLE,
+    HEART,
+    SMOKE,
+}
+
+enum class HapticKind {
+    LIGHT,
+    CONFIRM,
+    REWARD,
+}
+
+data class HapticSignal(
+    val id: Long,
+    val kind: HapticKind,
+)
+
+data class FloatingPopup(
+    val id: Long,
+    @StringRes val labelRes: Int,
+    val arg1: String = "",
+    val arg2: String = "",
+    val isPositive: Boolean = true,
+    val isGold: Boolean = false,
+)
+
+data class MorningSummaryState(
+    val newDay: Int,
+    val season: BangladeshSeason,
+    val isHaatDay: Boolean,
+    val readyCrops: Int,
+    val readyEggs: Int,
+    val readyMilk: Int,
+    val readyFish: Int,
+)
+
+enum class PhotoFilter {
+    NATURAL,
+    GOLDEN,
+    MONSOON,
+}
+
+data class PhotoModeState(
+    val filter: PhotoFilter = PhotoFilter.NATURAL,
+    val showGrid: Boolean = true,
+    val isFrozen: Boolean = false,
+    val showWatermark: Boolean = true,
+    val isSaving: Boolean = false,
+)
+
+data class GiftFeedbackState(
+    val npcId: String,
+    val itemId: String,
+    val isFavorite: Boolean,
+    val pointsGained: Int,
+)
 
 sealed interface UiToast {
     data object Saved : UiToast
@@ -197,6 +263,21 @@ sealed interface UiToast {
     data class MissionCompleted(val missionId: String) : UiToast
     data class MissionClaimed(val rewardTaka: Long) : UiToast
     data class LivestockReady(val count: Int) : UiToast
+    data class CookedMeal(val itemId: String) : UiToast
+    data class AteMeal(val itemId: String, val energyRestored: Int) : UiToast
+    data class GiftGiven(val npcId: String, val pointsGained: Int, val isFavorite: Boolean) : UiToast
+    data object AlreadyGiftedToday : UiToast
+    data class RodFishCaught(val count: Int, val isBonus: Boolean) : UiToast
+    data object FishEscaped : UiToast
+    data object PhotoSaved : UiToast
+    data object PhotoSaveFailed : UiToast
+    data object PhotoSaveCancelled : UiToast
+    data object BoardedBoat : UiToast
+    data object SteppedAshore : UiToast
+    data class CustomCharacterLoaded(val slotId: String) : UiToast
+    data class CustomCharacterReset(val slotId: String) : UiToast
+    data class CustomCharacterError(val reason: GlbErrorReason) : UiToast
+    data class CustomCharacterRenderFallback(val slotId: String) : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -227,8 +308,17 @@ data class GameUiState(
     val buildings: List<BuildingEntity> = emptyList(),
     val missions: List<MissionEntity> = emptyList(),
     val recentTransactions: List<TransactionEntity> = emptyList(),
+    val npcRelationships: Map<String, NpcRelationshipEntity> = emptyMap(),
     val settings: GameSettingsEntity = GameSettingsEntity(),
     val hud: SimulationHudSnapshot = SimulationHudSnapshot(),
+    val floatingPopups: List<FloatingPopup> = emptyList(),
+    val hapticSignal: HapticSignal? = null,
+    val morningSummary: MorningSummaryState? = null,
+    val photoMode: PhotoModeState = PhotoModeState(),
+    val fishingState: FishingMiniGameState? = null,
+    val lastGiftFeedback: GiftFeedbackState? = null,
+    val customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
+    val importingCharacterSlotId: String? = null,
     val toast: UiToast? = null,
     val toastCounter: Int = 0,
 ) {

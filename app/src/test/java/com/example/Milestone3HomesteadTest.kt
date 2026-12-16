@@ -378,8 +378,8 @@ class Milestone3HomesteadTest {
         repo.startNewGame(nowEpochMs = 1_000L)
         val t0 = VillageConstants.STARTING_TIME_MINUTES.toDouble()
 
-        // 10 curated missions seeded on New Game
-        assertEquals(10, db.missionDao().getMissions().size)
+        // 15 curated missions seeded on New Game (10 from M3 + 5 from M5)
+        assertEquals(15, db.missionDao().getMissions().size)
         assertEquals(MissionClaimResult.NotCompleted, repo.homestead.claimMission(MissionIds.STOCK_POND))
 
         // 1. FIRST_HARVEST (2 harvests)
@@ -432,9 +432,10 @@ class Milestone3HomesteadTest {
         grantItem(ItemIds.MAT_TIN, 4)
         assertTrue(repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE) is BuildingActionResult.Success)
 
-        // All 10 missions are COMPLETED
-        val allMissions = db.missionDao().getMissions()
-        assertTrue("Expected all 10 missions COMPLETED, got ${allMissions.map { it.missionId to it.status }}", allMissions.all { it.status == MissionStatus.COMPLETED })
+        // All 10 Milestone 3 missions are COMPLETED
+        val m3Missions = db.missionDao().getMissions().filter { it.sortOrder <= 10 }
+        assertEquals(10, m3Missions.size)
+        assertTrue("Expected all 10 M3 missions COMPLETED, got ${m3Missions.map { it.missionId to it.status }}", m3Missions.all { it.status == MissionStatus.COMPLETED })
 
         // Claim UPGRADE_HOUSE (+750 Taka) and verify REWARD ledger + duplicate rejection
         val beforeBalance = db.playerDao().getPlayer()!!.moneyTaka
@@ -515,7 +516,7 @@ class Milestone3HomesteadTest {
                 assertEquals(300.0, migratedDb.cropPlotDao().getPlot(2)!!.growthProgressMinutes, 1e-3)
 
                 assertNull(migratedDb.missionDao().getMission(MissionIds.LEGACY_EXPLORE))
-                assertEquals(10, migratedDb.missionDao().getMissions().size)
+                assertEquals(15, migratedDb.missionDao().getMissions().size)
                 assertEquals(MissionStatus.COMPLETED, migratedDb.missionDao().getMission(MissionIds.BUILD_COOP)?.status)
                 assertEquals(1, migratedDb.missionDao().getMission(MissionIds.FIRST_FLOCK)?.currentCount)
             } finally {

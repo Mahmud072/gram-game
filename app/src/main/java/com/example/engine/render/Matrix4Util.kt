@@ -61,4 +61,22 @@ object Matrix4Util {
         out[15] = 1f
         return out
     }
+
+    fun multiply(
+        a: FloatArray,
+        b: FloatArray,
+        out: FloatArray = FloatArray(16),
+    ): FloatArray {
+        for (col in 0 until 4) {
+            val b0 = b[col * 4]
+            val b1 = b[col * 4 + 1]
+            val b2 = b[col * 4 + 2]
+            val b3 = b[col * 4 + 3]
+            out[col * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3
+            out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3
+            out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3
+            out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3
+        }
+        return out
+    }
 }
