@@ -1,0 +1,63 @@
+package com.example.engine.render
+
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Column-major 4x4 transform matrix builders compatible with Filament's TransformManager.
+ */
+object Matrix4Util {
+    fun trsYaw(
+        tx: Float,
+        ty: Float,
+        tz: Float,
+        yawDegrees: Float = 0f,
+        scale: Float = 1f,
+        out: FloatArray = FloatArray(16),
+    ): FloatArray {
+        val rad = Math.toRadians(yawDegrees.toDouble())
+        val c = cos(rad).toFloat() * scale
+        val s = sin(rad).toFloat() * scale
+        out[0] = c; out[4] = 0f; out[8] = s; out[12] = tx
+        out[1] = 0f; out[5] = scale; out[9] = 0f; out[13] = ty
+        out[2] = -s; out[6] = 0f; out[10] = c; out[14] = tz
+        out[3] = 0f; out[7] = 0f; out[11] = 0f; out[15] = 1f
+        return out
+    }
+
+    fun trsRotX(
+        tx: Float,
+        ty: Float,
+        tz: Float,
+        rotXRad: Float,
+        rotYRad: Float = 0f,
+        rotZRad: Float = 0f,
+        out: FloatArray = FloatArray(16),
+    ): FloatArray {
+        val cx = cos(rotXRad); val sx = sin(rotXRad)
+        val cy = cos(rotYRad); val sy = sin(rotYRad)
+        val cz = cos(rotZRad); val sz = sin(rotZRad)
+
+        // R = Ry * Rx * Rz (column-major)
+        out[0] = cy * cz + sy * sx * sz
+        out[1] = cx * sz
+        out[2] = -sy * cz + cy * sx * sz
+        out[3] = 0f
+
+        out[4] = -cy * sz + sy * sx * cz
+        out[5] = cx * cz
+        out[6] = sy * sz + cy * sx * cz
+        out[7] = 0f
+
+        out[8] = sy * cx
+        out[9] = -sx
+        out[10] = cy * cx
+        out[11] = 0f
+
+        out[12] = tx
+        out[13] = ty
+        out[14] = tz
+        out[15] = 1f
+        return out
+    }
+}

@@ -1,0 +1,334 @@
+package com.example.ui.screens
+
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Agriculture
+import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Egg
+import androidx.compose.material.icons.filled.Grass
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Roofing
+import androidx.compose.material.icons.filled.SetMeal
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.example.R
+import com.example.data.db.AnimalType
+import com.example.data.db.CropType
+import com.example.data.db.ItemCategory
+import com.example.domain.BuildingIds
+import com.example.domain.ItemIds
+import com.example.domain.MissionIds
+import com.example.domain.UiToast
+import com.example.domain.formatNumberLocalized
+
+@StringRes
+fun itemNameRes(itemId: String): Int = when (itemId) {
+    ItemIds.TOOL_HAND -> R.string.item_tool_hand
+    ItemIds.TOOL_HOE -> R.string.item_tool_hoe
+    ItemIds.TOOL_WATERING_CAN -> R.string.item_tool_watering_can
+    ItemIds.TOOL_STEEL_HOE -> R.string.item_tool_steel_hoe
+    ItemIds.TOOL_LARGE_WATERING_CAN -> R.string.item_tool_large_watering_can
+    ItemIds.SEED_RICE -> R.string.item_seed_rice
+    ItemIds.SEED_POTATO -> R.string.item_seed_potato
+    ItemIds.SEED_TOMATO -> R.string.item_seed_tomato
+    ItemIds.CROP_RICE -> R.string.item_crop_rice
+    ItemIds.CROP_POTATO -> R.string.item_crop_potato
+    ItemIds.CROP_TOMATO -> R.string.item_crop_tomato
+    ItemIds.FERTILIZER_COMPOST -> R.string.item_fertilizer_compost
+    ItemIds.FEED_POULTRY -> R.string.item_feed_poultry
+    ItemIds.FEED_COW -> R.string.item_feed_cow
+    ItemIds.FEED_FISH -> R.string.item_feed_fish
+    ItemIds.EGG_CHICKEN -> R.string.item_egg_chicken
+    ItemIds.EGG_DUCK -> R.string.item_egg_duck
+    ItemIds.MILK_FRESH -> R.string.item_milk_fresh
+    ItemIds.FISH_POND -> R.string.item_fish_pond
+    ItemIds.MAT_BAMBOO -> R.string.item_mat_bamboo
+    ItemIds.MAT_BRICK -> R.string.item_mat_brick
+    ItemIds.MAT_TIN -> R.string.item_mat_tin
+    ItemIds.SERVICE_TEA_CUP -> R.string.item_service_tea_cup
+    ItemIds.SERVICE_CHICKEN -> R.string.item_service_chicken
+    ItemIds.SERVICE_DUCK -> R.string.item_service_duck
+    ItemIds.SERVICE_COW -> R.string.item_service_cow
+    ItemIds.SERVICE_FISH_FINGERLINGS -> R.string.item_service_fish_fingerlings
+    ItemIds.UPGRADE_CHICKEN_SHELTER -> R.string.item_upgrade_chicken_shelter
+    ItemIds.UPGRADE_COW_SHED -> R.string.item_upgrade_cow_shed
+    ItemIds.UPGRADE_MAIN_HOUSE -> R.string.item_upgrade_main_house
+    MissionIds.FIRST_HARVEST -> R.string.mission_first_harvest_title
+    MissionIds.BAZAR_TRADER -> R.string.mission_bazar_trader_title
+    MissionIds.STOCK_POND -> R.string.mission_stock_pond_title
+    MissionIds.CATCH_FISH -> R.string.mission_catch_fish_title
+    MissionIds.BUILD_COOP -> R.string.mission_build_coop_title
+    MissionIds.FIRST_FLOCK -> R.string.mission_first_flock_title
+    MissionIds.MORNING_EGGS -> R.string.mission_morning_eggs_title
+    MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_title
+    MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_title
+    MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_title
+    else -> R.string.item_unknown
+}
+
+@StringRes
+fun itemHintRes(itemId: String): Int? = when (itemId) {
+    ItemIds.TOOL_HAND -> R.string.hint_tool_hand
+    ItemIds.TOOL_HOE -> R.string.hint_tool_hoe
+    ItemIds.TOOL_WATERING_CAN -> R.string.hint_tool_watering_can
+    ItemIds.TOOL_STEEL_HOE -> R.string.hint_tool_steel_hoe
+    ItemIds.TOOL_LARGE_WATERING_CAN -> R.string.hint_tool_large_watering_can
+    ItemIds.SEED_RICE -> R.string.hint_seed_rice
+    ItemIds.SEED_POTATO -> R.string.hint_seed_potato
+    ItemIds.SEED_TOMATO -> R.string.hint_seed_tomato
+    ItemIds.CROP_RICE, ItemIds.CROP_POTATO, ItemIds.CROP_TOMATO -> R.string.hint_crop_harvested
+    ItemIds.FERTILIZER_COMPOST -> R.string.hint_fertilizer_compost
+    ItemIds.FEED_POULTRY -> R.string.hint_feed_poultry
+    ItemIds.FEED_COW -> R.string.hint_feed_cow
+    ItemIds.FEED_FISH -> R.string.hint_feed_fish
+    ItemIds.EGG_CHICKEN, ItemIds.EGG_DUCK -> R.string.hint_produce_egg
+    ItemIds.MILK_FRESH -> R.string.hint_produce_milk
+    ItemIds.FISH_POND -> R.string.hint_produce_fish
+    ItemIds.MAT_BAMBOO, ItemIds.MAT_BRICK, ItemIds.MAT_TIN -> R.string.hint_building_material
+    else -> null
+}
+
+fun itemIcon(itemId: String, category: ItemCategory): ImageVector = when (itemId) {
+    ItemIds.TOOL_HOE, ItemIds.TOOL_STEEL_HOE -> Icons.Default.Agriculture
+    ItemIds.TOOL_WATERING_CAN, ItemIds.TOOL_LARGE_WATERING_CAN -> Icons.Default.WaterDrop
+    ItemIds.SEED_RICE, ItemIds.CROP_RICE -> Icons.Default.Grass
+    ItemIds.SEED_POTATO, ItemIds.CROP_POTATO -> Icons.Default.Spa
+    ItemIds.SEED_TOMATO, ItemIds.CROP_TOMATO -> Icons.Default.LocalFlorist
+    ItemIds.FERTILIZER_COMPOST -> Icons.Default.Eco
+    ItemIds.FEED_FISH, ItemIds.SERVICE_FISH_FINGERLINGS -> Icons.Default.SetMeal
+    ItemIds.SERVICE_CHICKEN, ItemIds.SERVICE_DUCK, ItemIds.SERVICE_COW -> Icons.Default.Pets
+    ItemIds.UPGRADE_MAIN_HOUSE -> Icons.Default.Home
+    ItemIds.UPGRADE_CHICKEN_SHELTER, ItemIds.UPGRADE_COW_SHED -> Icons.Default.Roofing
+    ItemIds.MAT_BAMBOO -> Icons.Default.Park
+    ItemIds.MAT_BRICK -> Icons.Default.GridView
+    ItemIds.MAT_TIN -> Icons.Default.Roofing
+    ItemIds.SERVICE_TEA_CUP -> Icons.Default.LocalCafe
+    else -> when (category) {
+        ItemCategory.TOOL -> Icons.Default.Construction
+        ItemCategory.SEED -> Icons.Default.Spa
+        ItemCategory.CROP -> Icons.Default.Grass
+        ItemCategory.FERTILIZER -> Icons.Default.Eco
+        ItemCategory.ANIMAL_FEED -> Icons.Default.Pets
+        ItemCategory.BUILDING_MATERIAL -> Icons.Default.Construction
+        ItemCategory.FISH -> Icons.Default.SetMeal
+        ItemCategory.EGG -> Icons.Default.Egg
+        ItemCategory.MILK -> Icons.Default.LocalDrink
+        ItemCategory.COLLECTIBLE -> Icons.Default.Inventory2
+    }
+}
+
+@StringRes
+fun animalNameRes(type: AnimalType): Int = when (type) {
+    AnimalType.CHICKEN -> R.string.animal_chicken
+    AnimalType.DUCK -> R.string.animal_duck
+    AnimalType.COW -> R.string.animal_cow
+    AnimalType.POND_FISH_BATCH -> R.string.animal_pond_fish
+}
+
+fun animalIcon(type: AnimalType): ImageVector = when (type) {
+    AnimalType.CHICKEN -> Icons.Default.Egg
+    AnimalType.DUCK -> Icons.Default.Pets
+    AnimalType.COW -> Icons.Default.LocalDrink
+    AnimalType.POND_FISH_BATCH -> Icons.Default.SetMeal
+}
+
+@StringRes
+fun buildingNameRes(buildingId: String): Int = when (buildingId) {
+    BuildingIds.MAIN_HOUSE -> R.string.building_main_house
+    BuildingIds.CHICKEN_SHELTER -> R.string.building_chicken_shelter
+    BuildingIds.COW_SHED -> R.string.building_cow_shed
+    else -> R.string.item_unknown
+}
+
+@StringRes
+fun buildingTierTitleRes(buildingId: String, level: Int): Int = when (buildingId) {
+    BuildingIds.MAIN_HOUSE -> when (level) {
+        1 -> R.string.tier_house_l1
+        2 -> R.string.tier_house_l2
+        else -> R.string.tier_house_l3
+    }
+    BuildingIds.CHICKEN_SHELTER -> when (level) {
+        0 -> R.string.tier_coop_l0
+        1 -> R.string.tier_coop_l1
+        else -> R.string.tier_coop_l2
+    }
+    BuildingIds.COW_SHED -> when (level) {
+        0 -> R.string.tier_cowshed_l0
+        1 -> R.string.tier_cowshed_l1
+        else -> R.string.tier_cowshed_l2
+    }
+    else -> R.string.item_unknown
+}
+
+@StringRes
+fun missionTitleRes(missionId: String): Int = when (missionId) {
+    MissionIds.FIRST_HARVEST -> R.string.mission_first_harvest_title
+    MissionIds.BAZAR_TRADER -> R.string.mission_bazar_trader_title
+    MissionIds.STOCK_POND -> R.string.mission_stock_pond_title
+    MissionIds.CATCH_FISH -> R.string.mission_catch_fish_title
+    MissionIds.BUILD_COOP -> R.string.mission_build_coop_title
+    MissionIds.FIRST_FLOCK -> R.string.mission_first_flock_title
+    MissionIds.MORNING_EGGS -> R.string.mission_morning_eggs_title
+    MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_title
+    MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_title
+    MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_title
+    else -> R.string.item_unknown
+}
+
+@StringRes
+fun missionDescRes(missionId: String): Int = when (missionId) {
+    MissionIds.FIRST_HARVEST -> R.string.mission_first_harvest_desc
+    MissionIds.BAZAR_TRADER -> R.string.mission_bazar_trader_desc
+    MissionIds.STOCK_POND -> R.string.mission_stock_pond_desc
+    MissionIds.CATCH_FISH -> R.string.mission_catch_fish_desc
+    MissionIds.BUILD_COOP -> R.string.mission_build_coop_desc
+    MissionIds.FIRST_FLOCK -> R.string.mission_first_flock_desc
+    MissionIds.MORNING_EGGS -> R.string.mission_morning_eggs_desc
+    MissionIds.BUILD_COW_SHED -> R.string.mission_build_cow_shed_desc
+    MissionIds.VILLAGE_DAIRY -> R.string.mission_village_dairy_desc
+    MissionIds.UPGRADE_HOUSE -> R.string.mission_upgrade_house_desc
+    else -> R.string.item_unknown
+}
+
+@StringRes
+fun cropNameRes(cropType: CropType): Int = when (cropType) {
+    CropType.RICE -> R.string.crop_rice
+    CropType.POTATO -> R.string.crop_potato
+    CropType.TOMATO -> R.string.crop_tomato
+}
+
+fun cropIcon(cropType: CropType): ImageVector = when (cropType) {
+    CropType.RICE -> Icons.Default.Grass
+    CropType.POTATO -> Icons.Default.Spa
+    CropType.TOMATO -> Icons.Default.LocalFlorist
+}
+
+@StringRes
+fun categoryLabelRes(category: ItemCategory): Int = when (category) {
+    ItemCategory.SEED -> R.string.cat_seed
+    ItemCategory.CROP -> R.string.cat_crop
+    ItemCategory.FERTILIZER -> R.string.cat_fertilizer
+    ItemCategory.TOOL -> R.string.cat_tool
+    ItemCategory.ANIMAL_FEED -> R.string.cat_animal_feed
+    ItemCategory.BUILDING_MATERIAL -> R.string.cat_building_material
+    ItemCategory.FISH -> R.string.cat_fish
+    ItemCategory.EGG -> R.string.cat_egg
+    ItemCategory.MILK -> R.string.cat_milk
+    ItemCategory.COLLECTIBLE -> R.string.cat_collectible
+}
+
+@Composable
+fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast) {
+    UiToast.Saved -> stringResource(R.string.toast_saved)
+    UiToast.RestedMorning -> stringResource(R.string.toast_rested)
+    UiToast.NewGameStarted -> stringResource(R.string.toast_new_game)
+    UiToast.WeatherChanged -> stringResource(R.string.toast_weather_changed)
+    UiToast.PlotTilled -> stringResource(R.string.toast_plot_tilled)
+    is UiToast.PlotPlanted -> stringResource(
+        R.string.toast_plot_planted,
+        stringResource(cropNameRes(toast.cropType)),
+    )
+    UiToast.PlotWatered -> stringResource(R.string.toast_plot_watered)
+    UiToast.PlotFertilized -> stringResource(R.string.toast_plot_fertilized)
+    is UiToast.PlotHarvested -> stringResource(
+        R.string.toast_plot_harvested,
+        formatNumberLocalized(toast.quantity, isBengali),
+        stringResource(cropNameRes(toast.cropType)),
+    )
+    UiToast.PlotCleared -> stringResource(R.string.toast_plot_cleared)
+    UiToast.RainWateredPlots -> stringResource(R.string.toast_rain_watered)
+    is UiToast.CropsReady -> stringResource(
+        R.string.toast_crops_ready,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    is UiToast.LowEnergy -> stringResource(
+        R.string.toast_low_energy,
+        formatNumberLocalized(toast.required, isBengali),
+    )
+    is UiToast.MissingItem -> stringResource(
+        R.string.toast_missing_item,
+        stringResource(itemNameRes(toast.itemId)),
+    )
+    is UiToast.Bought -> stringResource(
+        R.string.toast_bought,
+        formatNumberLocalized(toast.quantity, isBengali),
+        stringResource(itemNameRes(toast.itemId)),
+        formatNumberLocalized(toast.totalTaka, isBengali),
+    )
+    is UiToast.Sold -> stringResource(
+        R.string.toast_sold,
+        formatNumberLocalized(toast.quantity, isBengali),
+        stringResource(itemNameRes(toast.itemId)),
+        formatNumberLocalized(toast.totalTaka, isBengali),
+    )
+    is UiToast.InsufficientFunds -> stringResource(
+        R.string.toast_insufficient_funds,
+        formatNumberLocalized(toast.required, isBengali),
+    )
+    UiToast.AlreadyOwned -> stringResource(R.string.toast_already_owned)
+    UiToast.NotSellable -> stringResource(R.string.toast_not_sellable)
+    UiToast.TeaPurchased -> stringResource(R.string.toast_tea_purchased)
+    UiToast.EnergyFull -> stringResource(R.string.toast_energy_full)
+    is UiToast.FishStocked -> stringResource(
+        R.string.toast_fish_stocked,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    UiToast.FishFed -> stringResource(R.string.toast_fish_fed)
+    is UiToast.FishCaught -> stringResource(
+        R.string.toast_fish_caught,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    is UiToast.BuildingConstructed -> stringResource(
+        R.string.toast_building_constructed,
+        stringResource(buildingNameRes(toast.buildingId)),
+    )
+    is UiToast.BuildingUpgraded -> stringResource(
+        R.string.toast_building_upgraded,
+        stringResource(buildingNameRes(toast.buildingId)),
+        formatNumberLocalized(toast.level, isBengali),
+    )
+    is UiToast.AnimalBought -> stringResource(
+        R.string.toast_animal_bought,
+        stringResource(animalNameRes(toast.animalType)),
+    )
+    is UiToast.AnimalsFed -> stringResource(
+        R.string.toast_animals_fed,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    is UiToast.EggsCollected -> stringResource(
+        R.string.toast_eggs_collected,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    is UiToast.MilkCollected -> stringResource(
+        R.string.toast_milk_collected,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    UiToast.AlreadyWellFed -> stringResource(R.string.toast_already_well_fed)
+    UiToast.ShelterFull -> stringResource(R.string.toast_shelter_full)
+    UiToast.NothingReady -> stringResource(R.string.toast_nothing_ready)
+    UiToast.MissingMaterials -> stringResource(R.string.toast_missing_materials)
+    is UiToast.MissionCompleted -> stringResource(
+        R.string.toast_mission_completed,
+        stringResource(missionTitleRes(toast.missionId)),
+    )
+    is UiToast.MissionClaimed -> stringResource(
+        R.string.toast_mission_claimed,
+        formatNumberLocalized(toast.rewardTaka, isBengali),
+    )
+    is UiToast.LivestockReady -> stringResource(
+        R.string.toast_livestock_ready,
+        formatNumberLocalized(toast.count, isBengali),
+    )
+    UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
+}

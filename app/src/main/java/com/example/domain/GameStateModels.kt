@@ -1,0 +1,328 @@
+package com.example.domain
+
+import com.example.data.db.AnimalEntity
+import com.example.data.db.AnimalType
+import com.example.data.db.AppLanguage
+import com.example.data.db.BuildingEntity
+import com.example.data.db.CameraMode
+import com.example.data.db.CropPlotEntity
+import com.example.data.db.CropType
+import com.example.data.db.GameSettingsEntity
+import com.example.data.db.InventoryEntity
+import com.example.data.db.MissionEntity
+import com.example.data.db.MissionStatus
+import com.example.data.db.PlayerEntity
+import com.example.data.db.TransactionEntity
+import com.example.data.db.WeatherType
+import com.example.data.db.WorldEntity
+import kotlin.math.ceil
+
+object VillageConstants {
+    const val DEFAULT_PLAYER_NAME = "Krishok"
+    const val STARTING_MONEY_TAKA = 1500L
+    const val STARTING_TIME_MINUTES = 450f // 07:30 AM
+    const val SPAWN_X = -3.0f
+    const val SPAWN_Y = 0.05f
+    const val SPAWN_Z = 17.5f
+    const val SPAWN_YAW_DEGREES = 180.0f // Facing north across courtyard toward pond, farmland & canal
+
+    const val PLAYABLE_HALF_BOUND = 40.5f
+    const val PLAYER_RADIUS = 0.36f
+    const val PLAYER_HEIGHT = 1.72f
+    const val PLAYER_EYE_HEIGHT = 1.56f
+
+    const val WALK_SPEED_MPS = 3.2f
+    const val RUN_SPEED_MPS = 5.8f
+    const val JUMP_VELOCITY_MPS = 5.4f
+    const val GRAVITY_MPS2 = -15.5f
+
+    const val MIN_TPS_DISTANCE = 2.6f
+    const val MAX_TPS_DISTANCE = 7.2f
+    const val DEFAULT_TPS_DISTANCE = 4.6f
+
+    const val GAME_MINUTES_PER_REAL_SECOND = 1.0f // Calm village pace: 24 min = 1 full day
+    const val AUTOSAVE_INTERVAL_MS = 15_000L
+    const val GROWTH_SYNC_INTERVAL_MS = 10_000L
+    const val INTERACT_RANGE_METERS = 3.4f
+}
+
+enum class DayPeriod {
+    MORNING,
+    NOON,
+    AFTERNOON,
+    EVENING,
+    NIGHT;
+
+    companion object {
+        fun fromMinutes(minutes: Float): DayPeriod {
+            val m = ((minutes % 1440f) + 1440f) % 1440f
+            return when {
+                m >= 330f && m < 690f -> MORNING     // 05:30 – 11:29
+                m >= 690f && m < 900f -> NOON        // 11:30 – 14:59
+                m >= 900f && m < 1065f -> AFTERNOON  // 15:00 – 17:44
+                m >= 1065f && m < 1185f -> EVENING   // 17:45 – 19:44
+                else -> NIGHT                        // 19:45 – 05:29
+            }
+        }
+    }
+}
+
+enum class InteractableType {
+    HOME_DOOR,
+    FARMLAND,
+    CROP_PLOT,
+    POND_GHAT,
+    TEA_STALL,
+    MARKET_STALL,
+    CHICKEN_SITE,
+    COW_SITE,
+    MOSQUE,
+    SCHOOL,
+}
+
+data class InteractableZone(
+    val id: String,
+    val type: InteractableType,
+    val x: Float,
+    val z: Float,
+    val radius: Float = VillageConstants.INTERACT_RANGE_METERS,
+    val plotId: Int? = null,
+)
+
+enum class OverlayScreen {
+    MAIN_MENU,
+    PLAYING,
+    PAUSED,
+    SETTINGS,
+    ABOUT,
+    INTERACT,
+    FARM_PLOT,
+    INVENTORY,
+    MARKET,
+    POND_GHAT,
+    ANIMAL_SHELTER,
+    MISSIONS,
+}
+
+data class LoadedSaveSnapshot(
+    val player: PlayerEntity,
+    val world: WorldEntity,
+    val settings: GameSettingsEntity,
+)
+
+data class SaveStatePayload(
+    val posX: Float,
+    val posY: Float,
+    val posZ: Float,
+    val yawDegrees: Float,
+    val currentDay: Int,
+    val timeOfDayMinutes: Float,
+    val weather: WeatherType,
+    val weatherDurationLeftMinutes: Float,
+    val totalElapsedGameMinutes: Double,
+)
+
+data class SimulationHudSnapshot(
+    val posX: Float = VillageConstants.SPAWN_X,
+    val posY: Float = VillageConstants.SPAWN_Y,
+    val posZ: Float = VillageConstants.SPAWN_Z,
+    val yawDegrees: Float = VillageConstants.SPAWN_YAW_DEGREES,
+    val currentDay: Int = 1,
+    val timeOfDayMinutes: Float = VillageConstants.STARTING_TIME_MINUTES,
+    val weather: WeatherType = WeatherType.SUNNY,
+    val weatherDurationLeftMinutes: Float = 240f,
+    val totalElapsedGameMinutes: Double = VillageConstants.STARTING_TIME_MINUTES.toDouble(),
+    val nearbyInteractable: InteractableZone? = null,
+    val isRunning: Boolean = false,
+    val isGrounded: Boolean = true,
+    val activeCameraMode: CameraMode = CameraMode.THIRD_PERSON,
+    val fpsEstimate: Int = 0,
+) {
+    val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
+}
+
+sealed interface UiToast {
+    data object Saved : UiToast
+    data object RestedMorning : UiToast
+    data object NewGameStarted : UiToast
+    data object WeatherChanged : UiToast
+    data object PlotTilled : UiToast
+    data class PlotPlanted(val cropType: CropType) : UiToast
+    data object PlotWatered : UiToast
+    data object PlotFertilized : UiToast
+    data class PlotHarvested(val cropType: CropType, val quantity: Int) : UiToast
+    data object PlotCleared : UiToast
+    data object RainWateredPlots : UiToast
+    data class CropsReady(val count: Int) : UiToast
+    data class LowEnergy(val required: Int) : UiToast
+    data class MissingItem(val itemId: String) : UiToast
+    data class Bought(val itemId: String, val quantity: Int, val totalTaka: Long) : UiToast
+    data class Sold(val itemId: String, val quantity: Int, val totalTaka: Long) : UiToast
+    data class InsufficientFunds(val required: Long) : UiToast
+    data object AlreadyOwned : UiToast
+    data object NotSellable : UiToast
+    data object TeaPurchased : UiToast
+    data object EnergyFull : UiToast
+    data class FishStocked(val count: Int) : UiToast
+    data object FishFed : UiToast
+    data class FishCaught(val count: Int) : UiToast
+    data class BuildingConstructed(val buildingId: String) : UiToast
+    data class BuildingUpgraded(val buildingId: String, val level: Int) : UiToast
+    data class AnimalBought(val animalType: AnimalType) : UiToast
+    data class AnimalsFed(val count: Int) : UiToast
+    data class EggsCollected(val count: Int) : UiToast
+    data class MilkCollected(val count: Int) : UiToast
+    data object AlreadyWellFed : UiToast
+    data object ShelterFull : UiToast
+    data object NothingReady : UiToast
+    data object MissingMaterials : UiToast
+    data class MissionCompleted(val missionId: String) : UiToast
+    data class MissionClaimed(val rewardTaka: Long) : UiToast
+    data class LivestockReady(val count: Int) : UiToast
+    data object InvalidAction : UiToast
+}
+
+data class GameUiState(
+    val isInitialized: Boolean = false,
+    val isRendererReady: Boolean = false,
+    val rendererError: String? = null,
+    val overlay: OverlayScreen = OverlayScreen.MAIN_MENU,
+    val previousOverlay: OverlayScreen = OverlayScreen.MAIN_MENU,
+    val hasActiveSave: Boolean = false,
+    val showNewGameConfirm: Boolean = false,
+    val activeInteractable: InteractableZone? = null,
+    val selectedPlotId: Int? = null,
+    val selectedShelterBuildingId: String? = null,
+    val moneyTaka: Long = VillageConstants.STARTING_MONEY_TAKA,
+    val energyCondition: Int = FarmingBalance.ENERGY_MAX,
+    val inventory: List<InventoryEntity> = emptyList(),
+    val cropPlots: List<CropPlotEntity> = emptyList(),
+    val animals: List<AnimalEntity> = emptyList(),
+    val buildings: List<BuildingEntity> = emptyList(),
+    val missions: List<MissionEntity> = emptyList(),
+    val recentTransactions: List<TransactionEntity> = emptyList(),
+    val settings: GameSettingsEntity = GameSettingsEntity(),
+    val hud: SimulationHudSnapshot = SimulationHudSnapshot(),
+    val toast: UiToast? = null,
+    val toastCounter: Int = 0,
+) {
+    val language: AppLanguage get() = AppLanguage.fromCode(settings.languageCode)
+
+    fun ownedQuantity(itemId: String): Int =
+        inventory.firstOrNull { it.itemId == itemId }?.quantity ?: 0
+
+    fun buildingById(buildingId: String): BuildingEntity? =
+        buildings.firstOrNull { it.buildingId == buildingId }
+
+    fun animalsInZone(zoneId: String): List<AnimalEntity> =
+        animals.filter { it.zoneId == zoneId }
+
+    val pondFishBatch: AnimalEntity?
+        get() = animals.firstOrNull { it.animalType == AnimalType.POND_FISH_BATCH }
+
+    val claimableMissionCount: Int
+        get() = missions.count { it.status == MissionStatus.COMPLETED }
+
+    val hasSteelHoe: Boolean get() = ownedQuantity(ItemIds.TOOL_STEEL_HOE) > 0
+    val hasLargeWateringCan: Boolean get() = ownedQuantity(ItemIds.TOOL_LARGE_WATERING_CAN) > 0
+}
+
+sealed interface EconomyResult {
+    data class Success(
+        val newBalance: Long,
+        val totalAmount: Long,
+        val completedMissionIds: List<String> = emptyList(),
+    ) : EconomyResult
+    data class InsufficientFunds(val available: Long, val required: Long) : EconomyResult
+    data class InsufficientStock(val available: Int, val requested: Int) : EconomyResult
+    data object AlreadyOwned : EconomyResult
+    data object NotSellable : EconomyResult
+    data object EnergyFull : EconomyResult
+    data object InvalidInput : EconomyResult
+    data object NoActiveSave : EconomyResult
+}
+
+sealed interface FarmActionResult {
+    data class Success(
+        val plot: CropPlotEntity,
+        val remainingEnergy: Int,
+        val harvestedCrop: CropType? = null,
+        val harvestedQuantity: Int = 0,
+        val completedMissionIds: List<String> = emptyList(),
+    ) : FarmActionResult
+
+    data class InsufficientEnergy(val available: Int, val required: Int) : FarmActionResult
+    data class MissingItem(val itemId: String) : FarmActionResult
+    data object InvalidState : FarmActionResult
+    data object NoActiveSave : FarmActionResult
+}
+
+data class GrowthSyncResult(
+    val updatedCount: Int,
+    val newlyRainWateredCount: Int,
+    val newlyReadyCount: Int,
+    val livestockNewlyReadyCount: Int = 0,
+)
+
+/**
+ * Formats minutes-since-midnight into a clean 12-hour clock label (e.g. "07:30 AM").
+ */
+fun formatGameClock(timeMinutes: Float, isBengali: Boolean): String {
+    val total = (((timeMinutes % 1440f) + 1440f) % 1440f).toInt()
+    val hour24 = total / 60
+    val min = total % 60
+    val hour12 = when {
+        hour24 == 0 -> 12
+        hour24 > 12 -> hour24 - 12
+        else -> hour24
+    }
+    val raw = String.format(java.util.Locale.US, "%02d:%02d", hour12, min)
+    val suffix = if (isBengali) {
+        when (DayPeriod.fromMinutes(timeMinutes)) {
+            DayPeriod.MORNING -> "সকাল"
+            DayPeriod.NOON -> "দুপুর"
+            DayPeriod.AFTERNOON -> "বিকেল"
+            DayPeriod.EVENING -> "সন্ধ্যা"
+            DayPeriod.NIGHT -> "রাত"
+        }
+    } else {
+        if (hour24 < 12) "AM" else "PM"
+    }
+    return if (isBengali) "$suffix ${toBengaliDigits(raw)}" else "$raw $suffix"
+}
+
+/**
+ * Formats an in-game duration in minutes into a concise localized day/hour label.
+ */
+fun formatDurationLocalized(minutes: Double, isBengali: Boolean): String {
+    val totalHours = ceil(minutes.coerceAtLeast(0.0) / 60.0).toInt()
+    if (totalHours <= 1) {
+        return if (isBengali) "প্রায় ১ ঘণ্টা" else "~1h"
+    }
+    val days = totalHours / 24
+    val hours = totalHours % 24
+    return when {
+        days > 0 && hours > 0 ->
+            if (isBengali) "${toBengaliDigits(days.toString())} দিন ${toBengaliDigits(hours.toString())} ঘণ্টা"
+            else "${days}d ${hours}h"
+        days > 0 ->
+            if (isBengali) "${toBengaliDigits(days.toString())} দিন"
+            else "${days}d"
+        else ->
+            if (isBengali) "${toBengaliDigits(hours.toString())} ঘণ্টা"
+            else "${hours}h"
+    }
+}
+
+fun formatNumberLocalized(value: Number, isBengali: Boolean): String {
+    val s = value.toString()
+    return if (isBengali) toBengaliDigits(s) else s
+}
+
+private val BENGALI_DIGITS = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
+
+fun toBengaliDigits(input: String): String = buildString(input.length) {
+    for (ch in input) {
+        if (ch in '0'..'9') append(BENGALI_DIGITS[ch - '0']) else append(ch)
+    }
+}

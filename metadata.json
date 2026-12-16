@@ -1,0 +1,6 @@
+{
+  "name": "Amar Gram",
+  "description": "Offline 3D Bangladeshi village life and farming simulator built with Kotlin, Jetpack Compose, Google Filament, and Room.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

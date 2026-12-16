@@ -1,0 +1,271 @@
+package com.example.engine.camera
+
+import com.example.data.db.CameraMode
+import com.example.domain.VillageConstants
+import com.example.engine.world.AabbCollider
+import com.example.engine.world.VillageCollision
+import com.example.engine.world.VillageLayout
+import com.example.engine.world.VillageTerrainMath
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+data class CameraPose(
+    val eyeX: Float,
+    val eyeY: Float,
+    val eyeZ: Float,
+    val targetX: Float,
+    val targetY: Float,
+    val targetZ: Float,
+    val hideCharacterHead: Boolean,
+    val hideFullCharacter: Boolean,
+)
+
+/**
+ * Dual-camera controller supporting:
+ * - Live scenic orbiting camera for the transparent Main Menu.
+ * - First Person eye-level camera with smooth look controls and pitch clamp.
+ * - Third Person smooth-follow orbit camera with distance control and wall/terrain collision pullback.
+ * - Smooth cubic-eased transitions when switching between modes without resetting player state.
+ */
+class CameraController {
+    var mode: CameraMode = CameraMode.THIRD_PERSON
+        private set
+
+    var isMenuOrbit: Boolean = true
+        private set
+
+    var yawDegrees: Float = VillageConstants.SPAWN_YAW_DEGREES
+    var pitchDegrees: Float = 14f
+    var thirdPersonDistance: Float = VillageConstants.DEFAULT_TPS_DISTANCE
+
+    private var menuOrbitAngleRad: Float = 0.52f
+    private var smoothedFocusX: Float = VillageConstants.SPAWN_X
+    private var smoothedFocusY: Float = VillageConstants.SPAWN_Y + 1.48f
+    private var smoothedFocusZ: Float = VillageConstants.SPAWN_Z
+    private var smoothedTpsDist: Float = VillageConstants.DEFAULT_TPS_DISTANCE
+
+    private var lastPose = CameraPose(
+        eyeX = 4.5f,
+        eyeY = 6.2f,
+        eyeZ = 6.5f,
+        targetX = -3.0f,
+        targetY = 2.1f,
+        targetZ = 22.0f,
+        hideCharacterHead = false,
+        hideFullCharacter = false,
+    )
+    private var blendFromPose: CameraPose? = null
+    private var blendElapsed: Float = 0f
+    private var blendDuration: Float = 0.34f
+
+    fun snapToPlayer(px: Float, py: Float, pz: Float, yawDeg: Float, targetMode: CameraMode) {
+        yawDegrees = normalizeYaw(yawDeg)
+        mode = targetMode
+        pitchDegrees = if (targetMode == CameraMode.FIRST_PERSON) 2f else 15f
+        smoothedFocusX = px
+        smoothedFocusY = py + 1.48f
+        smoothedFocusZ = pz
+        smoothedTpsDist = thirdPersonDistance
+        blendFromPose = null
+    }
+
+    fun setMenuOrbit(enabled: Boolean) {
+        if (isMenuOrbit == enabled) return
+        blendFromPose = lastPose
+        blendElapsed = 0f
+        blendDuration = if (enabled) 0.65f else 0.55f
+        isMenuOrbit = enabled
+    }
+
+    fun setCameraMode(newMode: CameraMode, animate: Boolean = true) {
+        if (mode == newMode) return
+        if (animate && !isMenuOrbit) {
+            blendFromPose = lastPose
+            blendElapsed = 0f
+            blendDuration = 0.32f
+        }
+        mode = newMode
+        pitchDegrees = when (newMode) {
+            CameraMode.FIRST_PERSON -> pitchDegrees.coerceIn(-68f, 68f)
+            CameraMode.THIRD_PERSON -> pitchDegrees.coerceIn(-12f, 58f).let { if (it < 0f) 10f else it }
+        }
+    }
+
+    fun setDistance(distance: Float) {
+        thirdPersonDistance = distance.coerceIn(
+            VillageConstants.MIN_TPS_DISTANCE,
+            VillageConstants.MAX_TPS_DISTANCE,
+        )
+    }
+
+    fun applyLookDelta(dx: Float, dy: Float) {
+        if (isMenuOrbit) return
+        val degPerPixel = 0.20f
+        yawDegrees = normalizeYaw(yawDegrees - dx * degPerPixel)
+        pitchDegrees = if (mode == CameraMode.FIRST_PERSON) {
+            (pitchDegrees - dy * degPerPixel).coerceIn(-68f, 68f)
+        } else {
+            (pitchDegrees + dy * degPerPixel).coerceIn(-10f, 58f)
+        }
+    }
+
+    fun update(
+        dt: Float,
+        playerX: Float,
+        playerY: Float,
+        playerZ: Float,
+        colliders: List<AabbCollider> = VillageLayout.staticColliders,
+    ): CameraPose {
+        val desired = if (isMenuOrbit) {
+            computeMenuOrbit(dt)
+        } else if (mode == CameraMode.FIRST_PERSON) {
+            computeFirstPerson(playerX, playerY, playerZ)
+        } else {
+            computeThirdPerson(dt, playerX, playerY, playerZ, colliders)
+        }
+
+        val result = blendFromPose?.let { from ->
+            blendElapsed += dt
+            val rawT = (blendElapsed / blendDuration).coerceIn(0f, 1f)
+            val t = easeInOutCubic(rawT)
+            if (rawT >= 1f) {
+                blendFromPose = null
+                desired
+            } else {
+                CameraPose(
+                    eyeX = lerp(from.eyeX, desired.eyeX, t),
+                    eyeY = lerp(from.eyeY, desired.eyeY, t),
+                    eyeZ = lerp(from.eyeZ, desired.eyeZ, t),
+                    targetX = lerp(from.targetX, desired.targetX, t),
+                    targetY = lerp(from.targetY, desired.targetY, t),
+                    targetZ = lerp(from.targetZ, desired.targetZ, t),
+                    hideCharacterHead = mode == CameraMode.FIRST_PERSON && !isMenuOrbit && t > 0.72f,
+                    hideFullCharacter = mode == CameraMode.FIRST_PERSON && !isMenuOrbit && t > 0.80f,
+                )
+            }
+        } ?: desired
+
+        lastPose = result
+        return result
+    }
+
+    private fun computeMenuOrbit(dt: Float): CameraPose {
+        menuOrbitAngleRad += dt * 0.085f
+        // Frame the hero tin house, courtyard, coconut trees, and pond glinting on the right
+        val targetX = -1.5f
+        val targetY = 2.0f
+        val targetZ = 21.5f
+        val radius = 16.5f
+        val angle = PI.toFloat() + sin(menuOrbitAngleRad) * 0.78f // Gentle scenic sweep in front of the house
+        val eyeX = targetX + sin(angle) * radius
+        val eyeZ = targetZ + cos(angle) * radius
+        val eyeY = max(VillageTerrainMath.terrainHeight(eyeX, eyeZ) + 3.2f, 5.8f + sin(menuOrbitAngleRad * 0.6f) * 0.7f)
+        return CameraPose(
+            eyeX = eyeX,
+            eyeY = eyeY,
+            eyeZ = eyeZ,
+            targetX = targetX,
+            targetY = targetY,
+            targetZ = targetZ,
+            hideCharacterHead = false,
+            hideFullCharacter = false,
+        )
+    }
+
+    private fun computeFirstPerson(px: Float, py: Float, pz: Float): CameraPose {
+        val yawRad = yawDegrees * DEG_TO_RAD
+        val pitchRad = pitchDegrees * DEG_TO_RAD
+        val cp = cos(pitchRad)
+        val fx = sin(yawRad) * cp
+        val fy = sin(pitchRad)
+        val fz = cos(yawRad) * cp
+        val eyeY = py + VillageConstants.PLAYER_EYE_HEIGHT
+        // Slight forward offset prevents near-plane clipping against player's own mesh
+        val eyeX = px + sin(yawRad) * 0.08f
+        val eyeZ = pz + cos(yawRad) * 0.08f
+        smoothedFocusX = px
+        smoothedFocusY = py + 1.48f
+        smoothedFocusZ = pz
+        return CameraPose(
+            eyeX = eyeX,
+            eyeY = eyeY,
+            eyeZ = eyeZ,
+            targetX = eyeX + fx * 12f,
+            targetY = eyeY + fy * 12f,
+            targetZ = eyeZ + fz * 12f,
+            hideCharacterHead = true,
+            hideFullCharacter = true,
+        )
+    }
+
+    private fun computeThirdPerson(
+        dt: Float,
+        px: Float,
+        py: Float,
+        pz: Float,
+        colliders: List<AabbCollider>,
+    ): CameraPose {
+        val followAlpha = 1f - kotlin.math.exp(-12f * dt.coerceAtMost(0.05f))
+        val targetFocusX = px
+        val targetFocusY = py + 1.48f
+        val targetFocusZ = pz
+        smoothedFocusX = lerp(smoothedFocusX, targetFocusX, followAlpha)
+        smoothedFocusY = lerp(smoothedFocusY, targetFocusY, followAlpha)
+        smoothedFocusZ = lerp(smoothedFocusZ, targetFocusZ, followAlpha)
+
+        val yawRad = yawDegrees * DEG_TO_RAD
+        val pitchRad = pitchDegrees * DEG_TO_RAD
+        val cp = cos(pitchRad)
+        // Direction FROM focus TOWARD camera (behind the player)
+        val backX = -sin(yawRad) * cp
+        val backY = sin(pitchRad)
+        val backZ = -cos(yawRad) * cp
+
+        val hitDist = VillageCollision.raycastCamera(
+            smoothedFocusX,
+            smoothedFocusY,
+            smoothedFocusZ,
+            backX,
+            backY,
+            backZ,
+            thirdPersonDistance + 0.35f,
+            colliders = colliders,
+        )
+        val desiredDist = (hitDist - 0.35f).coerceIn(1.15f, thirdPersonDistance)
+        val distAlpha = if (desiredDist < smoothedTpsDist) {
+            1f - kotlin.math.exp(-20f * dt.coerceAtMost(0.05f)) // Pull inward promptly when wall hits
+        } else {
+            1f - kotlin.math.exp(-6.5f * dt.coerceAtMost(0.05f)) // Ease outward smoothly once clear
+        }
+        smoothedTpsDist = lerp(smoothedTpsDist, desiredDist, distAlpha)
+
+        val eyeX = smoothedFocusX + backX * smoothedTpsDist
+        val eyeZ = smoothedFocusZ + backZ * smoothedTpsDist
+        val minGroundY = VillageTerrainMath.getWalkableHeight(eyeX, eyeZ) + 0.45f
+        val eyeY = max(smoothedFocusY + backY * smoothedTpsDist, minGroundY)
+
+        return CameraPose(
+            eyeX = eyeX,
+            eyeY = eyeY,
+            eyeZ = eyeZ,
+            targetX = smoothedFocusX,
+            targetY = smoothedFocusY,
+            targetZ = smoothedFocusZ,
+            hideCharacterHead = false,
+            hideFullCharacter = false,
+        )
+    }
+
+    private fun easeInOutCubic(t: Float): Float =
+        if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+
+    private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+    private fun normalizeYaw(deg: Float): Float = ((deg % 360f) + 360f) % 360f
+
+    companion object {
+        private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+    }
+}

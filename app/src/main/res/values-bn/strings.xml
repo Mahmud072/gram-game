@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">আমার গ্রাম</string>
+    <string name="app_title_bangla">আমার গ্রাম</string>
+    <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৩ · মাছ চাষ, পশুপালন ও নির্মাণ</string>
+
+    <!-- Main Menu -->
+    <string name="menu_continue">চালিয়ে যান</string>
+    <string name="menu_new_game">নতুন খেলা</string>
+    <string name="menu_settings">সেটিংস</string>
+    <string name="menu_language">ভাষা</string>
+    <string name="menu_about">সম্পর্কে</string>
+    <string name="menu_lang_switch_bn">বাংলা</string>
+    <string name="menu_lang_switch_en">English</string>
+    <string name="menu_controls_hint">বাম জয়স্টিক: হাঁটা · ডান ড্র্যাগ: চারপাশ দেখা</string>
+
+    <!-- New Game Confirmation -->
+    <string name="confirm_new_game_title">নতুন গ্রাম শুরু করবেন?</string>
+    <string name="confirm_new_game_body">আপনার আগের সংরক্ষিত অগ্রগতি (অবস্থান, টাকা, দিন ও গ্রামের অবস্থা) মুছে নতুন করে শুরু হবে। ভাষা, ক্যামেরা, অডিও ও গ্রাফিক্স সেটিংস অক্ষুণ্ণ থাকবে।</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_start_new">নতুন শুরু করুন</string>
+
+    <!-- HUD -->
+    <string name="hud_day_format">দিন %1$s</string>
+    <string name="hud_taka_format">৳ %1$s</string>
+    <string name="hud_fps_format">%1$s FPS</string>
+    <string name="hud_cam_1p">১ম</string>
+    <string name="hud_cam_3p">৩য়</string>
+    <string name="weather_sunny">রৌদ্রোজ্জ্বল</string>
+    <string name="weather_cloudy">মেঘলা</string>
+    <string name="weather_rainy">বৃষ্টি</string>
+    <string name="period_morning">সকাল</string>
+    <string name="period_noon">দুপুর</string>
+    <string name="period_afternoon">বিকেল</string>
+    <string name="period_evening">সন্ধ্যা</string>
+    <string name="period_night">রাত</string>
+
+    <!-- Pause -->
+    <string name="pause_title">বিরতি</string>
+    <string name="pause_resume">খেলায় ফিরুন</string>
+    <string name="pause_save">অগ্রগতি সংরক্ষণ</string>
+    <string name="pause_cycle_weather">আবহাওয়া পরিবর্তন (%1$s)</string>
+    <string name="pause_main_menu">সংরক্ষণ ও প্রধান মেনু</string>
+    <string name="pause_offline_note">প্রতি ১৫ সেকেন্ডে এবং অ্যাপ থেকে বের হলে অগ্রগতি স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়।</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_language">ভাষা</string>
+    <string name="settings_graphics">গ্রাফিক্সের মান</string>
+    <string name="graphics_low">কম</string>
+    <string name="graphics_medium">মাঝারি</string>
+    <string name="graphics_high">উচ্চ</string>
+    <string name="settings_graphics_note">সাধারণ ফোনে কম সেটিংসে ৩০+ FPS লক্ষ্য রাখা হয়েছে। ফোনের GPU অনুযায়ী ফ্রেম রেট ভিন্ন হতে পারে।</string>
+    <string name="settings_camera">ক্যামেরা মোড</string>
+    <string name="camera_first_person">ফার্স্ট পারসন</string>
+    <string name="camera_third_person">থার্ড পারসন</string>
+    <string name="settings_sensitivity">ক্যামেরা সংবেদনশীলতা (%1$s%%)</string>
+    <string name="settings_music_volume">পরিবেশ / মিউজিক (%1$s%%)</string>
+    <string name="settings_sfx_volume">সাউন্ড ইফেক্ট (%1$s%%)</string>
+    <string name="settings_audio_ready_note">সক্রিয়: %2$sটির মধ্যে %1$sটি নিজস্ব প্রাথমিক (সিন্থেসাইজড) অডিও লোড হয়েছে (পরে লাইসেন্সকৃত .ogg রেকর্ডিং দিয়ে বদলানো যাবে)।</string>
+    <string name="settings_audio_placeholder_note">%2$sটির মধ্যে %1$sটি অডিও সক্রিয়। বাকি .ogg ফাইল যুক্ত না হওয়া পর্যন্ত নীরব থাকবে।</string>
+    <string name="action_done">সম্পন্ন</string>
+
+    <!-- About -->
+    <string name="about_title">আমার গ্রাম সম্পর্কে</string>
+    <string name="about_version">সংস্করণ ০.৩.১-m3 (মাইলস্টোন ৩ + অডিও)</string>
+    <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
+    <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
+    <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
+    <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
+    <string name="about_assets_note">বর্তমান ৫০টি স্টার্টার .glb মডেল (ঘরবাড়ি, গাছপালা, চরিত্র, ৪-ধাপের ফসল, পশুর ঘর, হাঁস-মুরগি, গরু ও পুকুরের মাছ) বাস্তবধর্মী ও প্রসিডিউরাল PBR টেক্সচারযুক্ত — এগুলো চূড়ান্ত স্টুডিও মডেল নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ — এগুলো আসল স্টুডিও বা মাঠের রেকর্ডিং নয়। আপনি docs/ASSET_REQUIREMENTS.md অনুসরণ করে যেকোনো .glb বা .ogg ফাইল পরিবর্তন করতে পারবেন। চাষাবাদ, ইনভেন্টরি, গ্রামীণ বাজার, মাছ চাষ, পশুপালন, তাৎক্ষণিক ঘর নির্মাণ-উন্নয়ন, ১০টি মিশন ও স্বয়ংক্রিয় অফলাইন অডিও এখন সক্রিয়; গ্রামবাসী NPC, বাড়তি সাজসজ্জা ও এলওডি টিউনিং আসবে মাইলস্টোন ৪-এ।</string>
+
+    <!-- Interactables -->
+    <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
+    <string name="interact_home_desc">আপনার গ্রামীণ বসতবাড়ি। টাকা ও বাজারের সামগ্রী দিয়ে এটি উন্নত করুন, অথবা বিনামূল্যে বিশ্রাম নিয়ে পূর্ণ শক্তি ফিরে পান, পরদিন সকাল ৬:৩০টায় পৌঁছান, ভেজা ফসল ও খাওয়ানো পশুপাখি বা মাছ বড় করুন এবং খেলা সংরক্ষণ করুন।</string>
+    <string name="interact_home_rest">সকাল পর্যন্ত বিশ্রাম নিন</string>
+    <string name="interact_farmland_title">কৃষিজমি (৮টি খণ্ড)</string>
+    <string name="interact_farmland_desc">উর্বর পলিমাটির যেকোনো খণ্ডের কাছে গিয়ে মাটি চাষ, ধান/আলু/টমেটোর বীজ বপন, পানি দেওয়া (বা বৃষ্টিতে ভেজা), জৈব সার প্রয়োগ ও ফসল কাটতে পারবেন।</string>
+    <string name="interact_pond_title">গ্রামের পুকুর ও ঘাট</string>
+    <string name="interact_pond_desc">মাছের পোনা ছাড়ুন, খাবার দিন এবং বড় হলে এক ট্যাপেই মাছ ধরুন। খাবার দিতে ভুলে গেলে মাছ মরবে না — কেবল বৃদ্ধি থেমে থাকবে।</string>
+    <string name="interact_chicken_title">মুরগির ঘর</string>
+    <string name="interact_chicken_desc">বাঁশ ও টিনের মুরগির ঘর তৈরি ও উন্নত করে সরাসরি মুরগি ও হাঁস কিনুন, খাবার দিন এবং তাজা ডিম সংগ্রহ করুন।</string>
+    <string name="interact_cow_title">গোয়ালঘর</string>
+    <string name="interact_cow_desc">গোয়ালঘর তৈরি ও উন্নত করে সরাসরি গরু কিনুন, খাবার দিন এবং তাজা দুধ সংগ্রহ করে গ্রামীণ বাজারে বিক্রি করুন।</string>
+    <string name="interact_tea_title">রাস্তার ধারের চায়ের দোকান</string>
+    <string name="interact_tea_desc">ইটের রাস্তার পাশে শান্ত গ্রামীণ চায়ের দোকান। মাঠে কাজের ফাঁকে গরম চা পান করে শক্তি ফিরে পান। গ্রামবাসী NPC ও কথোপকথন মাইলস্টোন ৪-এ যুক্ত হবে।</string>
+    <string name="interact_tea_buy">গরম চা (৳ %1$s · +%2$s ⚡)</string>
+    <string name="interact_tea_energy_full">শক্তি পূর্ণ আছে</string>
+    <string name="interact_tea_need_taka">টাকা কম আছে</string>
+    <string name="interact_market_title">গ্রামীণ বাজার</string>
+    <string name="interact_market_desc">উত্তরের বাঁশের সাঁকো পার হয়ে এই বাজারে এসে বীজ, জৈব সার, পশুখাদ্য, নির্মাণ সামগ্রী ও উন্নত যন্ত্রপাতি কিনুন, ফসল, ডিম, দুধ ও মাছ বিক্রি করুন এবং লেনদেনের হিসাব দেখুন।</string>
+    <string name="interact_mosque_title">গ্রামের মসজিদ</string>
+    <string name="interact_mosque_desc">ইটের রাস্তার উত্তর পাশে বড় ছায়াদানকারী গাছের আড়ালে অবস্থিত শান্ত গ্রামের মসজিদ।</string>
+    <string name="interact_school_title">প্রাথমিক বিদ্যালয়</string>
+    <string name="interact_school_desc">রাস্তার মুখোমুখি লম্বা বারান্দাযুক্ত ঐতিহ্যবাহী একতলা গ্রামীণ প্রাথমিক বিদ্যালয়।</string>
+    <string name="interact_button_inspect">দেখুন: %1$s</string>
+    <string name="interact_open_market">বাজার খুলুন</string>
+    <string name="interact_quick_till">মাটি চাষ</string>
+    <string name="interact_quick_plant">বীজ বপন</string>
+    <string name="interact_quick_water">পানি দিন</string>
+    <string name="interact_quick_harvest">ফসল কাটুন</string>
+    <string name="interact_quick_inspect_plot">জমি দেখুন</string>
+    <string name="interact_quick_catch_fish">মাছ ধরুন</string>
+    <string name="interact_quick_build_coop">ঘর তৈরি</string>
+    <string name="interact_quick_collect_eggs">ডিম সংগ্রহ</string>
+    <string name="interact_quick_build_cowshed">গোয়াল তৈরি</string>
+    <string name="interact_quick_collect_milk">দুধ সংগ্রহ</string>
+    <string name="interact_plot_details_chip">জমি %1$s</string>
+    <string name="interact_details_chip">বিস্তারিত</string>
+    <string name="action_close">বন্ধ করুন</string>
+
+    <!-- Loading, Toasts & Errors -->
+    <string name="loading_village">3D গ্রাম লোড হচ্ছে…</string>
+    <string name="renderer_error_title">3D রেন্ডারার চালু করা যায়নি</string>
+    <string name="toast_saved">অগ্রগতি সংরক্ষিত হয়েছে</string>
+    <string name="toast_rested">পরদিন সকাল পর্যন্ত বিশ্রাম সম্পন্ন</string>
+    <string name="toast_new_game">আমার গ্রামে স্বাগতম</string>
+    <string name="toast_weather_changed">আবহাওয়া পরিবর্তন হয়েছে</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_joystick">হাঁটার ভার্চুয়াল জয়স্টিক</string>
+    <string name="cd_camera_pad">ক্যামেরা ঘোরানোর অংশ</string>
+    <string name="cd_jump">লাফ দিন</string>
+    <string name="cd_run_toggle">দৌড়ানো চালু বা বন্ধ</string>
+    <string name="cd_switch_camera">ফার্স্ট ও থার্ড পারসন ক্যামেরা পরিবর্তন</string>
+    <string name="cd_camera_distance">থার্ড পারসন ক্যামেরার দূরত্ব পরিবর্তন</string>
+    <string name="cd_interact">কাছাকাছি বস্তুর সাথে কাজ করুন</string>
+    <string name="cd_pause">খেলা বিরতি</string>
+    <string name="cd_back">ফিরে যান</string>
+    <string name="cd_language">ভাষা পরিবর্তন</string>
+    <string name="cd_weather">বর্তমান আবহাওয়া</string>
+    <string name="cd_time">খেলার বর্তমান সময়</string>
+    <string name="cd_money">বর্তমান টাকার পরিমাণ</string>
+    <string name="cd_error">ত্রুটি আইকন</string>
+    <string name="cd_energy">কৃষকের শক্তির মাত্রা</string>
+    <string name="cd_inventory">ইনভেন্টরি খুলুন</string>
+    <string name="cd_missions">গ্রামের মিশন খুলুন</string>
+    <string name="cd_plot_details">জমির বিস্তারিত খুলুন</string>
+    <string name="cd_decrease_qty">পরিমাণ কমান</string>
+    <string name="cd_increase_qty">পরিমাণ বাড়ান</string>
+
+    <!-- Energy & Farming Plot Inspector -->
+    <string name="hud_energy_fraction">%1$s/%2$s</string>
+    <string name="plot_title_format">জমি %1$s</string>
+    <string name="plot_status_fallow">পতিত</string>
+    <string name="plot_status_ready_plant">রোপণের উপযোগী</string>
+    <string name="plot_status_growing">বাড়ছে</string>
+    <string name="plot_status_ready_harvest">কাটার উপযোগী</string>
+    <string name="plot_soil_untilled">অচাষকৃত মাটি</string>
+    <string name="plot_soil_dry">শুকনো মাটি</string>
+    <string name="plot_soil_wet">ভেজা মাটি</string>
+    <string name="plot_soil_rain_wet">বৃষ্টিতে ভেজা</string>
+    <string name="plot_fertilized_yes">সার দেওয়া (+৩৫%% গতি, +১ ফলন)</string>
+    <string name="plot_fertilized_no">সার দেওয়া হয়নি</string>
+    <string name="plot_stage_ready">পাকা · ১০০%%</string>
+    <string name="plot_stage_format">ধাপ %1$s/৪ · %2$s%%</string>
+    <string name="plot_yield_ready">প্রস্তুত! সম্ভাব্য ফলন: %1$sটি।</string>
+    <string name="plot_growth_paused_dry">থেমে আছে — পানি দিন বা বৃষ্টির অপেক্ষা করুন। ফসল নষ্ট হবে না।</string>
+    <string name="plot_growth_remaining">বাকি প্রায় %1$s · সম্ভাব্য ফলন: %2$s</string>
+    <string name="plot_hint_fallow">বীজ বোনার আগে কোদাল দিয়ে এই জমির মাটি চাষ করুন।</string>
+    <string name="plot_hint_choose_seed">নিচ থেকে পছন্দের বীজ বেছে নিন। চাইলে আগেই পানি বা সার দিতে পারবেন।</string>
+    <string name="plot_action_till_cost">মাটি চাষ (-%1$s ⚡)</string>
+    <string name="plot_seed_owned_cost">×%1$s · -%2$s ⚡</string>
+    <string name="plot_seed_none">বীজ নেই</string>
+    <string name="plot_action_water_cost">পানি দিন (-%1$s ⚡)</string>
+    <string name="plot_action_fertilize_cost">জৈব সার ×%1$s (-%2$s ⚡)</string>
+    <string name="plot_action_harvest_cost">ফসল কাটুন (-%1$s ⚡)</string>
+    <string name="plot_action_uproot">পরিষ্কার</string>
+    <string name="plot_low_energy_hint">শক্তি কম! বাড়িতে বিনামূল্যে বিশ্রাম নিন অথবা রাস্তার ধারের দোকান থেকে চা কিনুন।</string>
+    <string name="confirm_uproot_title">ফসল তুলে ফেলবেন?</string>
+    <string name="confirm_uproot_body">এই জমি থেকে %1$s সরিয়ে ফেলবেন? বীজ, সার বা বৃদ্ধির অগ্রগতি আর ফেরত পাওয়া যাবে না।</string>
+
+    <!-- Crops -->
+    <string name="crop_rice">ধান</string>
+    <string name="crop_potato">আলু</string>
+    <string name="crop_tomato">টমেটো</string>
+
+    <!-- Inventory -->
+    <string name="inventory_title">ইনভেন্টরি</string>
+    <string name="inventory_summary_format">%1$s ধরন · আনুমানিক বিক্রয়মূল্য ৳ %2$s</string>
+    <string name="inventory_empty_category">এই বিভাগে এখনো কোনো জিনিস নেই।</string>
+    <string name="inventory_market_hint">বীজ, খাবার ও নির্মাণ সামগ্রী কিনতে বা ফসল, ডিম, দুধ ও মাছ বিক্রি করতে উত্তরের বাঁশের সাঁকো পার হয়ে গ্রামীণ বাজারে যান।</string>
+    <string name="label_owned">আছে</string>
+    <string name="qty_format">×%1$s</string>
+    <string name="unit_sell_price_format">৳ %1$s/টি</string>
+
+    <!-- Categories -->
+    <string name="cat_all">সব</string>
+    <string name="cat_seed">বীজ</string>
+    <string name="cat_crop">ফসল</string>
+    <string name="cat_fertilizer">সার</string>
+    <string name="cat_tool">যন্ত্রপাতি</string>
+    <string name="cat_animal_feed">পশুখাদ্য</string>
+    <string name="cat_building_material">নির্মাণ সামগ্রী</string>
+    <string name="cat_fish">মাছ</string>
+    <string name="cat_egg">ডিম</string>
+    <string name="cat_milk">দুধ</string>
+    <string name="cat_collectible">সংগ্রহ</string>
+    <string name="cat_produce">উৎপাদিত পণ্য</string>
+
+    <!-- Market / Rural Bazar -->
+    <string name="market_tab_buy">কিনুন</string>
+    <string name="market_tab_sell_count">বিক্রি (%1$s)</string>
+    <string name="market_tab_history">হিসাব</string>
+    <string name="market_empty_sell">বিক্রির মতো কোনো জিনিস নেই। ফসল কাটুন, ডিম বা দুধ সংগ্রহ করুন অথবা পুকুরের মাছ ধরে এখানে নিয়ে আসুন।</string>
+    <string name="market_empty_history">এখনো কোনো লেনদেন হয়নি।</string>
+    <string name="badge_milestone_format">মা%1$s</string>
+    <string name="owned_count_format">আছে: %1$s</string>
+    <string name="label_already_owned">ইতিমধ্যে আছে</string>
+    <string name="market_buy_for">কিনুন ৳ %1$s</string>
+    <string name="market_need_taka">টাকা কম</string>
+    <string name="market_quick_plus_five">+৫</string>
+    <string name="market_quick_all">সব</string>
+    <string name="market_sell_for">বিক্রি ৳ %1$s</string>
+    <string name="tx_type_buy">ক্রয়</string>
+    <string name="tx_type_sell">বিক্রয়</string>
+    <string name="tx_type_upgrade">উন্নয়ন</string>
+    <string name="tx_type_reward">পুরস্কার</string>
+    <string name="tx_item_qty_format">%1$s ×%2$s</string>
+    <string name="tx_time_format">দিন %1$s · %2$s</string>
+    <string name="tx_amount_plus">+৳ %1$s</string>
+    <string name="tx_amount_minus">-৳ %1$s</string>
+
+    <!-- Catalog Items & Hints -->
+    <string name="item_tool_hand">খালি হাত</string>
+    <string name="item_tool_hoe">লোহার কোদাল</string>
+    <string name="item_tool_watering_can">পানির ঝাঁঝরি</string>
+    <string name="item_tool_steel_hoe">ইস্পাতের কোদাল</string>
+    <string name="item_tool_large_watering_can">বড় পানির ঝাঁঝরি</string>
+    <string name="item_seed_rice">ধানের বীজ</string>
+    <string name="item_seed_potato">আলুর বীজ</string>
+    <string name="item_seed_tomato">টমেটোর বীজ</string>
+    <string name="item_crop_rice">পাকা ধান</string>
+    <string name="item_crop_potato">তাজা আলু</string>
+    <string name="item_crop_tomato">পাকা টমেটো</string>
+    <string name="item_fertilizer_compost">জৈব সার</string>
+    <string name="item_feed_poultry">হাঁস-মুরগির খাবার</string>
+    <string name="item_feed_cow">গরুর খাবার</string>
+    <string name="item_feed_fish">মাছের খাবার</string>
+    <string name="item_egg_chicken">মুরগির ডিম</string>
+    <string name="item_egg_duck">হাঁসের ডিম</string>
+    <string name="item_milk_fresh">তাজা দুধ</string>
+    <string name="item_fish_pond">পুকুরের মাছ</string>
+    <string name="item_mat_bamboo">বাঁশের আঁটি</string>
+    <string name="item_mat_brick">লাল ইট</string>
+    <string name="item_mat_tin">ঢেউটিন</string>
+    <string name="item_service_tea_cup">গরম চা</string>
+    <string name="item_service_chicken">মুরগি</string>
+    <string name="item_service_duck">হাঁস</string>
+    <string name="item_service_cow">গরু</string>
+    <string name="item_service_fish_fingerlings">মাছের পোনা</string>
+    <string name="item_upgrade_chicken_shelter">মুরগির ঘর</string>
+    <string name="item_upgrade_cow_shed">গোয়ালঘর</string>
+    <string name="item_upgrade_main_house">মূল বাড়ি উন্নয়ন</string>
+    <string name="item_unknown">গ্রামের সামগ্রী</string>
+
+    <string name="hint_tool_hand">ফসল কাটা ও দৈনন্দিন কাজের জন্য।</string>
+    <string name="hint_tool_hoe">পতিত জমি চাষ করে (প্রতি জমিতে ৮ শক্তি)।</string>
+    <string name="hint_tool_watering_can">জমিতে পানি দেয় (প্রতি জমিতে ৫ শক্তি)।</string>
+    <string name="hint_tool_steel_hoe">জমি চাষের শক্তি ৮ থেকে কমিয়ে ৫ করে।</string>
+    <string name="hint_tool_large_watering_can">পানি দেওয়ার শক্তি ৫ থেকে কমিয়ে ৩ করে।</string>
+    <string name="hint_seed_rice">১.৫ দিনে পাকে · ফলন ৪ (সারে ৫)।</string>
+    <string name="hint_seed_potato">১ দিনে পাকে · ফলন ৩ (সারে ৪)।</string>
+    <string name="hint_seed_tomato">২ দিনে পাকে · ফলন ৪ (সারে ৫)।</string>
+    <string name="hint_crop_harvested">গ্রামীণ বাজারে বিক্রি করে টাকা আয় করুন।</string>
+    <string name="hint_fertilizer_compost">+৩৫%% দ্রুত বৃদ্ধি ও +১ অতিরিক্ত ফলন।</string>
+    <string name="hint_feed_poultry">মুরগির ঘরে হাঁস-মুরগিকে খাওয়ান (প্রতি বারে ২৫ ঘণ্টা)।</string>
+    <string name="hint_feed_cow">গোয়ালঘরে গরুকে খাওয়ান (প্রতি বারে ২৫ ঘণ্টা)।</string>
+    <string name="hint_feed_fish">পুকুরঘাটে মাছকে খাওয়ান (প্রতি বারে ২৫ ঘণ্টা)।</string>
+    <string name="hint_produce_egg">ঘর থেকে সংগৃহীত তাজা ডিম। গ্রামীণ বাজারে বিক্রি করুন।</string>
+    <string name="hint_produce_milk">গরু থেকে সংগৃহীত তাজা দুধ। গ্রামীণ বাজারে বিক্রি করুন।</string>
+    <string name="hint_produce_fish">আপনার পুকুরের তাজা মাছ। গ্রামীণ বাজারে বিক্রি করুন।</string>
+    <string name="hint_building_material">পশুর ঘর ও মূল বাড়ি নির্মাণ ও উন্নয়নে ব্যবহৃত হয়।</string>
+
+    <!-- Milestone 2 & 3 Toasts -->
+    <string name="toast_plot_tilled">মাটি চাষ সম্পন্ন — বীজ বোনার জন্য প্রস্তুত</string>
+    <string name="toast_plot_planted">%1$s বপন করা হয়েছে</string>
+    <string name="toast_plot_watered">জমিতে পানি দেওয়া হয়েছে</string>
+    <string name="toast_plot_fertilized">জৈব সার দেওয়া হয়েছে (+৩৫%% গতি, +১ ফলন)</string>
+    <string name="toast_plot_harvested">%1$sটি %2$s কাটা হয়েছে</string>
+    <string name="toast_plot_cleared">জমি পরিষ্কার করা হয়েছে</string>
+    <string name="toast_rain_watered">বৃষ্টিতে আপনার প্রস্তুত জমিগুলো ভিজে গেছে</string>
+    <string name="toast_crops_ready">%1$sটি জমির ফসল কাটার জন্য প্রস্তুত</string>
+    <string name="toast_low_energy">%1$s শক্তি প্রয়োজন — বাড়িতে বিশ্রাম নিন বা চা কিনুন</string>
+    <string name="toast_missing_item">%1$s শেষ — গ্রামীণ বাজার থেকে কিনুন</string>
+    <string name="toast_bought">৳ %3$s দিয়ে %1$s × %2$s কেনা হয়েছে</string>
+    <string name="toast_sold">৳ %3$s টাকায় %1$s × %2$s বিক্রি হয়েছে</string>
+    <string name="toast_insufficient_funds">৳ %1$s প্রয়োজন</string>
+    <string name="toast_already_owned">এই যন্ত্রটি ইতিমধ্যে আপনার কাছে আছে</string>
+    <string name="toast_not_sellable">এই জিনিসটি বিক্রি করা যাবে না</string>
+    <string name="toast_tea_purchased">গরম চা পান সম্পন্ন (+৩৫ ⚡)</string>
+    <string name="toast_energy_full">আপনার শক্তি ইতিমধ্যে পূর্ণ আছে</string>
+    <string name="toast_fish_stocked">পুকুরে %1$sটি মাছের পোনা ছাড়া হয়েছে</string>
+    <string name="toast_fish_fed">পুকুরের মাছকে খাবার দেওয়া হয়েছে</string>
+    <string name="toast_fish_caught">%1$sটি তাজা পুকুরের মাছ ধরা হয়েছে</string>
+    <string name="toast_building_constructed">%1$s নির্মাণ সম্পন্ন হয়েছে</string>
+    <string name="toast_building_upgraded">%1$s স্তর %2$s-এ উন্নীত হয়েছে</string>
+    <string name="toast_animal_bought">আপনার খামারে নতুন %1$s যুক্ত হয়েছে</string>
+    <string name="toast_animals_fed">%1$sটি প্রাণীকে খাবার দেওয়া হয়েছে</string>
+    <string name="toast_eggs_collected">%1$sটি ডিম সংগ্রহ করা হয়েছে</string>
+    <string name="toast_milk_collected">%1$sটি তাজা দুধ সংগ্রহ করা হয়েছে</string>
+    <string name="toast_already_well_fed">এখনো পেট ভরা আছে</string>
+    <string name="toast_shelter_full">ঘর পূর্ণ — আরও জায়গা পেতে ঘরটি উন্নত করুন</string>
+    <string name="toast_nothing_ready">এখনো সংগ্রহের জন্য কিছু প্রস্তুত নয়</string>
+    <string name="toast_missing_materials">বাজার থেকে আরও নির্মাণ সামগ্রী প্রয়োজন</string>
+    <string name="toast_mission_completed">মিশন সম্পন্ন: %1$s</string>
+    <string name="toast_mission_claimed">৳ %1$s মিশন পুরস্কার গ্রহণ করা হয়েছে</string>
+    <string name="toast_livestock_ready">পুকুর বা খামারের %1$sটি উৎপাদন প্রস্তুত</string>
+    <string name="toast_invalid_action">এই কাজটি এখন করা যাবে না</string>
+
+    <!-- Milestone 3: Animals, Buildings & Tiers -->
+    <string name="animal_chicken">মুরগি</string>
+    <string name="animal_duck">হাঁস</string>
+    <string name="animal_cow">গরু</string>
+    <string name="animal_pond_fish">পুকুরের মাছ</string>
+
+    <string name="building_main_house">গ্রামের বাড়ি</string>
+    <string name="building_chicken_shelter">মুরগির ঘর</string>
+    <string name="building_cow_shed">গোয়ালঘর</string>
+
+    <string name="tier_house_l1">টিনের ঘর (স্তর ১)</string>
+    <string name="tier_house_l2">পাকা ভিটার টিনের বাড়ি (স্তর ২)</string>
+    <string name="tier_house_l3">পাকা ইটের বাড়ি (স্তর ৩)</string>
+    <string name="tier_coop_l0">খালি জায়গা</string>
+    <string name="tier_coop_l1">বাঁশের মুরগির ঘর (স্তর ১)</string>
+    <string name="tier_coop_l2">বড় মুরগির ঘর (স্তর ২)</string>
+    <string name="tier_cowshed_l0">খালি জায়গা</string>
+    <string name="tier_cowshed_l1">কাঠ-টিনের গোয়ালঘর (স্তর ১)</string>
+    <string name="tier_cowshed_l2">ইটের খুঁটির গোয়ালঘর (স্তর ২)</string>
+
+    <string name="building_current_tier_label">%1$s</string>
+    <string name="building_build_heading">নির্মাণ: %1$s</string>
+    <string name="building_upgrade_heading">%1$s → %2$s</string>
+    <string name="building_capacity_benefit">সর্বোচ্চ %1$sটি প্রাণী রাখা যাবে</string>
+    <string name="building_house_benefit">আপনার বসতবাড়ির রূপ স্থায়ীভাবে উন্নত করে</string>
+    <string name="building_max_level">সর্বোচ্চ স্তরে</string>
+    <string name="building_material_ratio">%1$s %2$s/%3$s</string>
+    <string name="building_buy_materials_hint">গ্রামীণ বাজার থেকে বাঁশ, ইট ও ঢেউটিন কিনুন।</string>
+    <string name="building_action_build">নির্মাণ করুন · ৳ %1$s</string>
+    <string name="building_action_upgrade">উন্নত করুন · ৳ %1$s</string>
+
+    <!-- Milestone 3: Pond Ghat -->
+    <string name="pond_title">পুকুরঘাট</string>
+    <string name="pond_empty_title">পুকুর পোনা ছাড়ার জন্য প্রস্তুত</string>
+    <string name="pond_empty_desc">%1$sটি মাছের পোনা ছাড়ুন এবং বাজারের মাছের খাবার দিন। খাবার না দিলে মাছ মরবে না — কেবল বৃদ্ধি থেমে থাকবে। খাওয়ানো অবস্থায় ১.৫ দিনে বড় হয়।</string>
+    <string name="pond_action_stock">পোনা ছাড়ুন (%1$sটি · ৳ %2$s · -%3$s ⚡)</string>
+    <string name="pond_batch_count">পুকুরে মাছ: %1$sটি</string>
+    <string name="pond_status_ready">ধরার জন্য প্রস্তুত</string>
+    <string name="pond_ready_hint">মাছগুলো বড় হয়ে গেছে! এক ট্যাপেই সব মাছ ধরে ফেলুন।</string>
+    <string name="pond_buy_feed_hint">মাছের খাবার নেই — গ্রামীণ বাজার থেকে কিনুন।</string>
+    <string name="pond_action_feed">খাবার দিন (-%1$s ⚡)</string>
+    <string name="pond_action_catch">%1$sটি মাছ ধরুন</string>
+
+    <!-- Milestone 3: Shared Care Status & Animal Shelter -->
+    <string name="status_fed">খাবার দেওয়া</string>
+    <string name="status_hungry_paused">ক্ষুধার্ত · থেমে আছে</string>
+    <string name="status_time_remaining">বাকি প্রায় %1$s</string>
+    <string name="status_percent_format">%1$s%%</string>
+    <string name="action_well_fed">পেট ভরা</string>
+    <string name="action_no_feed">খাবার নেই</string>
+    <string name="action_feed">খাবার দিন</string>
+    <string name="action_collect">সংগ্রহ</string>
+
+    <string name="shelter_level_pill">স্তর %1$s/%2$s</string>
+    <string name="shelter_capacity_pill">%1$s/%2$s</string>
+    <string name="shelter_feed_pill">%1$s: %2$s</string>
+    <string name="shelter_site_chicken_desc">প্রতিদিন তাজা ডিম পেতে বাঁশ ও টিনের মুরগির ঘর তৈরি করুন এবং হাঁস-মুরগি পালন করুন।</string>
+    <string name="shelter_site_cow_desc">প্রতিদিন তাজা দুধ পেতে ছায়াযুক্ত গোয়ালঘর তৈরি করুন এবং গরু পালন করুন।</string>
+    <string name="shelter_action_buy_animal">%1$s কিনুন (৳ %2$s)</string>
+    <string name="shelter_action_feed_all">সবাইকে খাওয়ান (%1$s)</string>
+    <string name="shelter_action_collect_all">সব সংগ্রহ (%1$s)</string>
+    <string name="shelter_empty_animals">এখনো কোনো প্রাণী নেই। পর্যাপ্ত টাকা হলে ওপর থেকে কিনে নিন।</string>
+    <string name="shelter_buy_feed_hint">কিছু প্রাণী ক্ষুধার্ত — বাজার থেকে খাবার কিনুন। প্রাণীরা কখনো মরবে না।</string>
+    <string name="shelter_status_egg_ready">ডিম প্রস্তুত</string>
+    <string name="shelter_status_milk_ready">দুধ প্রস্তুত</string>
+    <string name="shelter_animal_label">%1$s #%2$s</string>
+    <string name="shelter_yield_ready">প্রস্তুত: %1$s × %2$s</string>
+
+    <!-- Milestone 3: Missions -->
+    <string name="missions_title">গ্রামের মিশন</string>
+    <string name="missions_progress_summary">%2$sটির মধ্যে %1$sটি সম্পন্ন</string>
+    <string name="missions_empty">কোনো মিশন নেই।</string>
+    <string name="missions_ratio_format">%1$s/%2$s</string>
+    <string name="mission_status_active">চলমান</string>
+    <string name="mission_status_ready">পুরস্কার প্রস্তুত</string>
+    <string name="mission_status_claimed">সংগৃহীত</string>
+    <string name="mission_action_claim">নিন ৳ %1$s</string>
+
+    <string name="mission_first_harvest_title">প্রথম ফসল</string>
+    <string name="mission_first_harvest_desc">২টি কৃষিজমি থেকে ফসল কাটুন।</string>
+    <string name="mission_bazar_trader_title">বাজারের ব্যবসায়ী</string>
+    <string name="mission_bazar_trader_desc">গ্রামীণ বাজারে ২ বার পণ্য বিক্রি করুন।</string>
+    <string name="mission_stock_pond_title">পুকুরে পোনা ছাড়া</string>
+    <string name="mission_stock_pond_desc">পুকুরঘাট থেকে মাছের পোনা ছাড়ুন।</string>
+    <string name="mission_catch_fish_title">তাজা মাছ ধরা</string>
+    <string name="mission_catch_fish_desc">পুকুর থেকে বড় হওয়া মাছের দল ধরুন।</string>
+    <string name="mission_build_coop_title">মুরগির ঘর নির্মাণ</string>
+    <string name="mission_build_coop_desc">স্তর ১-এর মুরগির ঘর তৈরি করুন।</string>
+    <string name="mission_first_flock_title">প্রথম পাল</string>
+    <string name="mission_first_flock_desc">আপনার ঘরে ২টি মুরগি বা হাঁস রাখুন।</string>
+    <string name="mission_morning_eggs_title">সকালের ডিম</string>
+    <string name="mission_morning_eggs_desc">হাঁস-মুরগি থেকে ৩ বার ডিম সংগ্রহ করুন।</string>
+    <string name="mission_build_cow_shed_title">গোয়ালঘর নির্মাণ</string>
+    <string name="mission_build_cow_shed_desc">স্তর ১-এর গোয়ালঘর তৈরি করুন।</string>
+    <string name="mission_village_dairy_title">গ্রামের দুধ</string>
+    <string name="mission_village_dairy_desc">গরু থেকে ২ বার তাজা দুধ সংগ্রহ করুন।</string>
+    <string name="mission_upgrade_house_title">বাড়ি উন্নয়ন</string>
+    <string name="mission_upgrade_house_desc">আপনার গ্রামের বাড়ি স্তর ২ বা তার ওপরে উন্নত করুন।</string>
+</resources>

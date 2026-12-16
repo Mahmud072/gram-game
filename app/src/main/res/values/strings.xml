@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Amar Gram</string>
+    <string name="app_title_bangla">আমার গ্রাম</string>
+    <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
+    <string name="menu_milestone_badge">Milestone 3 · Pond, Livestock &amp; Building</string>
+
+    <!-- Main Menu -->
+    <string name="menu_continue">Continue</string>
+    <string name="menu_new_game">New Game</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_language">Language</string>
+    <string name="menu_about">About</string>
+    <string name="menu_lang_switch_bn">বাংলা</string>
+    <string name="menu_lang_switch_en">English</string>
+    <string name="menu_controls_hint">Left stick: Move · Right drag: Look</string>
+
+    <!-- New Game Confirmation -->
+    <string name="confirm_new_game_title">Start a New Village?</string>
+    <string name="confirm_new_game_body">Your current saved progress (position, funds, day, and village state) will be replaced. Your language, camera, audio, and graphics settings will be kept.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_start_new">Start New</string>
+
+    <!-- HUD -->
+    <string name="hud_day_format">Day %1$s</string>
+    <string name="hud_taka_format">৳ %1$s</string>
+    <string name="hud_fps_format">%1$s FPS</string>
+    <string name="hud_cam_1p">1P</string>
+    <string name="hud_cam_3p">3P</string>
+    <string name="weather_sunny">Sunny</string>
+    <string name="weather_cloudy">Cloudy</string>
+    <string name="weather_rainy">Rainy</string>
+    <string name="period_morning">Morning</string>
+    <string name="period_noon">Noon</string>
+    <string name="period_afternoon">Afternoon</string>
+    <string name="period_evening">Evening</string>
+    <string name="period_night">Night</string>
+
+    <!-- Pause -->
+    <string name="pause_title">Paused</string>
+    <string name="pause_resume">Resume</string>
+    <string name="pause_save">Save Progress</string>
+    <string name="pause_cycle_weather">Cycle Weather (%1$s)</string>
+    <string name="pause_main_menu">Save &amp; Main Menu</string>
+    <string name="pause_offline_note">Progress saves automatically every 15s and when you leave the app.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_graphics">Graphics Quality</string>
+    <string name="graphics_low">Low</string>
+    <string name="graphics_medium">Medium</string>
+    <string name="graphics_high">High</string>
+    <string name="settings_graphics_note">Targets 30+ FPS on entry-level devices at Low. Actual frame rate varies by GPU.</string>
+    <string name="settings_camera">Camera Mode</string>
+    <string name="camera_first_person">First Person</string>
+    <string name="camera_third_person">Third Person</string>
+    <string name="settings_sensitivity">Look Sensitivity (%1$s%%)</string>
+    <string name="settings_music_volume">Ambience / Music (%1$s%%)</string>
+    <string name="settings_sfx_volume">Sound Effects (%1$s%%)</string>
+    <string name="settings_audio_ready_note">Active: %1$s of %2$s original synthesized starter audio cues loaded (replace with licensed .ogg recordings anytime).</string>
+    <string name="settings_audio_placeholder_note">%1$s of %2$s audio cues active. Missing .ogg slots stay silent until added.</string>
+    <string name="action_done">Done</string>
+
+    <!-- About -->
+    <string name="about_title">About Amar Gram</string>
+    <string name="about_version">Version 0.3.1-m3 (Milestone 3 + Audio)</string>
+    <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
+    <string name="about_storage_title">Local Offline Storage</string>
+    <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
+    <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
+    <string name="about_assets_note">The current 50 starter binary .glb meshes (buildings, trees, character, 4-stage crops, shelters, poultry, cows, and pond fish) use realistic and procedural PBR textures — not final sculpted studio models. All 17 offline .ogg audio cues are original synthesized starter clips (not studio or field recordings). Replace any .glb or .ogg file using docs/ASSET_REQUIREMENTS.md. Farming, inventory, Rural Bazar, pond fish farming, poultry &amp; cattle care, instant building upgrades, 10 village missions, and dynamic offline audio are active; villager NPCs, expanded village dressing, and LOD tuning remain for Milestone 4.</string>
+
+    <!-- Interactables -->
+    <string name="interact_home_title">Your Village House</string>
+    <string name="interact_home_desc">Your rural homestead. Upgrade it with Taka and bazar materials, or rest here for free to restore full energy, advance to 06:30 AM the next day, grow watered crops and fed animals or fish overnight, and save progress.</string>
+    <string name="interact_home_rest">Rest Until Morning</string>
+    <string name="interact_farmland_title">Farmland Plots (8 Beds)</string>
+    <string name="interact_farmland_desc">Walk up to any of the 8 alluvial beds to till soil, plant rice, potato, or tomato seeds, water or let rain soak the ground, apply compost, and harvest crops.</string>
+    <string name="interact_pond_title">Village Pond &amp; Ghat</string>
+    <string name="interact_pond_desc">Release fingerlings, feed your pond fish, and catch them in one tap once mature. Fish never die if hungry — growth simply pauses until fed.</string>
+    <string name="interact_chicken_title">Chicken Shelter</string>
+    <string name="interact_chicken_desc">Build and upgrade your bamboo-and-tin poultry shelter to buy chickens and ducks directly, feed them, and collect fresh eggs.</string>
+    <string name="interact_cow_title">Cow Shed</string>
+    <string name="interact_cow_desc">Build and upgrade your cow shed to buy cows directly, feed them, and collect fresh milk to sell at the Rural Bazar.</string>
+    <string name="interact_tea_title">Roadside Tea Stall</string>
+    <string name="interact_tea_desc">A quiet village chayer dokan beside the red-brick road. Grab a hot cup of tea to restore energy while working the fields. Villager NPCs and conversations arrive in Milestone 4.</string>
+    <string name="interact_tea_buy">Hot Tea (৳ %1$s · +%2$s ⚡)</string>
+    <string name="interact_tea_energy_full">Energy Full</string>
+    <string name="interact_tea_need_taka">Not Enough ৳</string>
+    <string name="interact_market_title">Rural Bazar Stall</string>
+    <string name="interact_market_desc">Walk to the bazar stall north of the bamboo bridge to buy seeds, compost, animal feed, building materials, and upgraded tools, sell crops, eggs, milk, and fish, and inspect your transaction ledger.</string>
+    <string name="interact_mosque_title">Village Mosque</string>
+    <string name="interact_mosque_desc">The local mosque standing quietly north of the red-brick village road, framed by tall shade trees.</string>
+    <string name="interact_school_title">Primary School</string>
+    <string name="interact_school_desc">A classic single-story rural Bangladeshi primary school with a long pillared veranda overlooking the road.</string>
+    <string name="interact_button_inspect">Inspect: %1$s</string>
+    <string name="interact_open_market">Open Bazar</string>
+    <string name="interact_quick_till">Till Soil</string>
+    <string name="interact_quick_plant">Plant Seed</string>
+    <string name="interact_quick_water">Water Plot</string>
+    <string name="interact_quick_harvest">Harvest Crop</string>
+    <string name="interact_quick_inspect_plot">Inspect Plot</string>
+    <string name="interact_quick_catch_fish">Catch Fish</string>
+    <string name="interact_quick_build_coop">Build Coop</string>
+    <string name="interact_quick_collect_eggs">Collect Eggs</string>
+    <string name="interact_quick_build_cowshed">Build Shed</string>
+    <string name="interact_quick_collect_milk">Collect Milk</string>
+    <string name="interact_plot_details_chip">Plot %1$s</string>
+    <string name="interact_details_chip">Details</string>
+    <string name="action_close">Close</string>
+
+    <!-- Loading, Toasts & Errors -->
+    <string name="loading_village">Loading 3D village…</string>
+    <string name="renderer_error_title">Unable to start 3D renderer</string>
+    <string name="toast_saved">Progress saved locally</string>
+    <string name="toast_rested">Rested until next morning</string>
+    <string name="toast_new_game">Welcome to Amar Gram</string>
+    <string name="toast_weather_changed">Weather updated</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_joystick">Virtual movement joystick</string>
+    <string name="cd_camera_pad">Camera rotation drag area</string>
+    <string name="cd_jump">Jump</string>
+    <string name="cd_run_toggle">Toggle run</string>
+    <string name="cd_switch_camera">Switch between first person and third person camera</string>
+    <string name="cd_camera_distance">Adjust third person camera distance</string>
+    <string name="cd_interact">Interact with nearby object</string>
+    <string name="cd_pause">Pause game</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_language">Switch language</string>
+    <string name="cd_weather">Current weather</string>
+    <string name="cd_time">Current game time</string>
+    <string name="cd_money">Current balance in Taka</string>
+    <string name="cd_error">Error icon</string>
+    <string name="cd_energy">Farmer energy level</string>
+    <string name="cd_inventory">Open inventory</string>
+    <string name="cd_missions">Open village missions</string>
+    <string name="cd_plot_details">Open farm plot details</string>
+    <string name="cd_decrease_qty">Decrease quantity</string>
+    <string name="cd_increase_qty">Increase quantity</string>
+
+    <!-- Energy & Farming Plot Inspector -->
+    <string name="hud_energy_fraction">%1$s/%2$s</string>
+    <string name="plot_title_format">Plot %1$s</string>
+    <string name="plot_status_fallow">Fallow</string>
+    <string name="plot_status_ready_plant">Ready to Plant</string>
+    <string name="plot_status_growing">Growing</string>
+    <string name="plot_status_ready_harvest">Ready to Harvest</string>
+    <string name="plot_soil_untilled">Untilled Soil</string>
+    <string name="plot_soil_dry">Dry Soil</string>
+    <string name="plot_soil_wet">Moist Soil</string>
+    <string name="plot_soil_rain_wet">Rain-Soaked</string>
+    <string name="plot_fertilized_yes">Fertilized (+35%% speed, +1 yield)</string>
+    <string name="plot_fertilized_no">No Fertilizer</string>
+    <string name="plot_stage_ready">Mature · 100%%</string>
+    <string name="plot_stage_format">Stage %1$s/4 · %2$s%%</string>
+    <string name="plot_yield_ready">Ready! Expected harvest: %1$s units.</string>
+    <string name="plot_growth_paused_dry">Paused — water this plot or wait for rain. Crops will not die.</string>
+    <string name="plot_growth_remaining">Est. %1$s left · Expected yield: %2$s</string>
+    <string name="plot_hint_fallow">Till this bed first to prepare raised soil ridges for planting.</string>
+    <string name="plot_hint_choose_seed">Choose a seed below to plant. You can also water or add compost beforehand.</string>
+    <string name="plot_action_till_cost">Till Soil (-%1$s ⚡)</string>
+    <string name="plot_seed_owned_cost">×%1$s · -%2$s ⚡</string>
+    <string name="plot_seed_none">No seeds</string>
+    <string name="plot_action_water_cost">Water (-%1$s ⚡)</string>
+    <string name="plot_action_fertilize_cost">Compost ×%1$s (-%2$s ⚡)</string>
+    <string name="plot_action_harvest_cost">Harvest (-%1$s ⚡)</string>
+    <string name="plot_action_uproot">Clear</string>
+    <string name="plot_low_energy_hint">Low energy! Rest at your house for free or buy hot tea at the roadside stall.</string>
+    <string name="confirm_uproot_title">Clear Growing Crop?</string>
+    <string name="confirm_uproot_body">Remove %1$s from this plot? You will not recover the seed, fertilizer, or growth progress.</string>
+
+    <!-- Crops -->
+    <string name="crop_rice">Rice (Paddy)</string>
+    <string name="crop_potato">Potato</string>
+    <string name="crop_tomato">Tomato</string>
+
+    <!-- Inventory -->
+    <string name="inventory_title">Inventory</string>
+    <string name="inventory_summary_format">%1$s items · Est. sell value ৳ %2$s</string>
+    <string name="inventory_empty_category">No items in this category yet.</string>
+    <string name="inventory_market_hint">Cross the northern bamboo bridge to the Rural Bazar to buy seeds, feed, and materials, or sell crops, eggs, milk, and fish.</string>
+    <string name="label_owned">Owned</string>
+    <string name="qty_format">×%1$s</string>
+    <string name="unit_sell_price_format">৳ %1$s ea</string>
+
+    <!-- Categories -->
+    <string name="cat_all">All</string>
+    <string name="cat_seed">Seeds</string>
+    <string name="cat_crop">Crops</string>
+    <string name="cat_fertilizer">Fertilizer</string>
+    <string name="cat_tool">Tools</string>
+    <string name="cat_animal_feed">Animal Feed</string>
+    <string name="cat_building_material">Materials</string>
+    <string name="cat_fish">Fish</string>
+    <string name="cat_egg">Eggs</string>
+    <string name="cat_milk">Milk</string>
+    <string name="cat_collectible">Collectibles</string>
+    <string name="cat_produce">Produce</string>
+
+    <!-- Market / Rural Bazar -->
+    <string name="market_tab_buy">Buy</string>
+    <string name="market_tab_sell_count">Sell (%1$s)</string>
+    <string name="market_tab_history">History</string>
+    <string name="market_empty_sell">No sellable items in your bag. Harvest crops, collect eggs or milk, or catch pond fish to trade here.</string>
+    <string name="market_empty_history">No transactions recorded yet.</string>
+    <string name="badge_milestone_format">M%1$s</string>
+    <string name="owned_count_format">Bag: %1$s</string>
+    <string name="label_already_owned">Already Owned</string>
+    <string name="market_buy_for">Buy ৳ %1$s</string>
+    <string name="market_need_taka">Need ৳</string>
+    <string name="market_quick_plus_five">+5</string>
+    <string name="market_quick_all">All</string>
+    <string name="market_sell_for">Sell ৳ %1$s</string>
+    <string name="tx_type_buy">BUY</string>
+    <string name="tx_type_sell">SELL</string>
+    <string name="tx_type_upgrade">UPGRADE</string>
+    <string name="tx_type_reward">REWARD</string>
+    <string name="tx_item_qty_format">%1$s ×%2$s</string>
+    <string name="tx_time_format">Day %1$s · %2$s</string>
+    <string name="tx_amount_plus">+৳ %1$s</string>
+    <string name="tx_amount_minus">-৳ %1$s</string>
+
+    <!-- Catalog Items & Hints -->
+    <string name="item_tool_hand">Bare Hands</string>
+    <string name="item_tool_hoe">Iron Hoe (Kodal)</string>
+    <string name="item_tool_watering_can">Watering Can</string>
+    <string name="item_tool_steel_hoe">Steel Hoe</string>
+    <string name="item_tool_large_watering_can">Large Watering Can</string>
+    <string name="item_seed_rice">Rice Seed</string>
+    <string name="item_seed_potato">Potato Seed</string>
+    <string name="item_seed_tomato">Tomato Seed</string>
+    <string name="item_crop_rice">Harvested Rice</string>
+    <string name="item_crop_potato">Fresh Potato</string>
+    <string name="item_crop_tomato">Ripe Tomato</string>
+    <string name="item_fertilizer_compost">Organic Compost</string>
+    <string name="item_feed_poultry">Poultry Feed</string>
+    <string name="item_feed_cow">Cow Feed</string>
+    <string name="item_feed_fish">Fish Feed</string>
+    <string name="item_egg_chicken">Chicken Egg</string>
+    <string name="item_egg_duck">Duck Egg</string>
+    <string name="item_milk_fresh">Fresh Milk</string>
+    <string name="item_fish_pond">Pond Fish</string>
+    <string name="item_mat_bamboo">Bamboo Bundle</string>
+    <string name="item_mat_brick">Red Bricks</string>
+    <string name="item_mat_tin">Tin Sheet</string>
+    <string name="item_service_tea_cup">Hot Village Tea</string>
+    <string name="item_service_chicken">Chicken (Livestock)</string>
+    <string name="item_service_duck">Duck (Livestock)</string>
+    <string name="item_service_cow">Cow (Livestock)</string>
+    <string name="item_service_fish_fingerlings">Fish Fingerlings</string>
+    <string name="item_upgrade_chicken_shelter">Chicken Shelter</string>
+    <string name="item_upgrade_cow_shed">Cow Shed</string>
+    <string name="item_upgrade_main_house">Village House Upgrade</string>
+    <string name="item_unknown">Village Item</string>
+
+    <string name="hint_tool_hand">Used for harvesting and everyday tasks.</string>
+    <string name="hint_tool_hoe">Tills fallow beds (8 energy per plot).</string>
+    <string name="hint_tool_watering_can">Waters tilled soil (5 energy per plot).</string>
+    <string name="hint_tool_steel_hoe">Reduces tilling cost from 8 to 5 energy.</string>
+    <string name="hint_tool_large_watering_can">Reduces watering cost from 5 to 3 energy.</string>
+    <string name="hint_seed_rice">Grows in 1.5 days · Yields 4 (5 fertilized).</string>
+    <string name="hint_seed_potato">Grows in 1 day · Yields 3 (4 fertilized).</string>
+    <string name="hint_seed_tomato">Grows in 2 days · Yields 4 (5 fertilized).</string>
+    <string name="hint_crop_harvested">Sell at the Rural Bazar for Taka.</string>
+    <string name="hint_fertilizer_compost">+35%% growth speed &amp; +1 harvest yield.</string>
+    <string name="hint_feed_poultry">Feed chickens &amp; ducks at your shelter (25h per serving).</string>
+    <string name="hint_feed_cow">Feed cows at your cow shed (25h per serving).</string>
+    <string name="hint_feed_fish">Feed stocked pond fish at the ghat (25h per serving).</string>
+    <string name="hint_produce_egg">Fresh eggs collected from your shelter. Sell at the bazar.</string>
+    <string name="hint_produce_milk">Fresh daily milk from your cows. Sell at the bazar.</string>
+    <string name="hint_produce_fish">Fresh fish raised in your pond. Sell at the bazar.</string>
+    <string name="hint_building_material">Used to build and upgrade shelters and your main house.</string>
+
+    <!-- Milestone 2 & 3 Toasts -->
+    <string name="toast_plot_tilled">Soil tilled and ready for seeds</string>
+    <string name="toast_plot_planted">Planted %1$s</string>
+    <string name="toast_plot_watered">Plot watered</string>
+    <string name="toast_plot_fertilized">Compost applied (+35%% speed, +1 yield)</string>
+    <string name="toast_plot_harvested">Harvested %1$s %2$s</string>
+    <string name="toast_plot_cleared">Crop cleared</string>
+    <string name="toast_rain_watered">Rain watered your prepared plots</string>
+    <string name="toast_crops_ready">%1$s plot(s) ready to harvest</string>
+    <string name="toast_low_energy">Need %1$s energy — rest at home or buy tea</string>
+    <string name="toast_missing_item">Out of %1$s — visit the Rural Bazar</string>
+    <string name="toast_bought">Bought %1$s × %2$s for ৳ %3$s</string>
+    <string name="toast_sold">Sold %1$s × %2$s for ৳ %3$s</string>
+    <string name="toast_insufficient_funds">Need ৳ %1$s</string>
+    <string name="toast_already_owned">You already own this tool</string>
+    <string name="toast_not_sellable">This item cannot be sold</string>
+    <string name="toast_tea_purchased">Enjoyed hot tea (+35 ⚡)</string>
+    <string name="toast_energy_full">Your energy is already full</string>
+    <string name="toast_fish_stocked">Released %1$s fish fingerlings into the pond</string>
+    <string name="toast_fish_fed">Fed the fish in your pond</string>
+    <string name="toast_fish_caught">Caught %1$s fresh pond fish</string>
+    <string name="toast_building_constructed">Built %1$s</string>
+    <string name="toast_building_upgraded">Upgraded %1$s to Level %2$s</string>
+    <string name="toast_animal_bought">Welcomed a new %1$s to your homestead</string>
+    <string name="toast_animals_fed">Fed %1$s animal(s)</string>
+    <string name="toast_eggs_collected">Collected %1$s egg(s)</string>
+    <string name="toast_milk_collected">Collected %1$s fresh milk</string>
+    <string name="toast_already_well_fed">Already well fed for now</string>
+    <string name="toast_shelter_full">Shelter is full — upgrade it to add more room</string>
+    <string name="toast_nothing_ready">Nothing ready to collect yet</string>
+    <string name="toast_missing_materials">Need more building materials from the bazar</string>
+    <string name="toast_mission_completed">Mission complete: %1$s</string>
+    <string name="toast_mission_claimed">Claimed ৳ %1$s mission reward</string>
+    <string name="toast_livestock_ready">%1$s pond or animal produce item(s) ready</string>
+    <string name="toast_invalid_action">That action is not available right now</string>
+
+    <!-- Milestone 3: Animals, Buildings & Tiers -->
+    <string name="animal_chicken">Chicken</string>
+    <string name="animal_duck">Duck</string>
+    <string name="animal_cow">Cow</string>
+    <string name="animal_pond_fish">Pond Fish</string>
+
+    <string name="building_main_house">Village House</string>
+    <string name="building_chicken_shelter">Chicken Shelter</string>
+    <string name="building_cow_shed">Cow Shed</string>
+
+    <string name="tier_house_l1">Tin-Roof Cottage (L1)</string>
+    <string name="tier_house_l2">Brick-Plinth Tin House (L2)</string>
+    <string name="tier_house_l3">Pucca Brick Home (L3)</string>
+    <string name="tier_coop_l0">Empty Site</string>
+    <string name="tier_coop_l1">Bamboo Coop (L1)</string>
+    <string name="tier_coop_l2">Spacious Coop (L2)</string>
+    <string name="tier_cowshed_l0">Empty Site</string>
+    <string name="tier_cowshed_l1">Timber Cow Shed (L1)</string>
+    <string name="tier_cowshed_l2">Brick-Pillar Shed (L2)</string>
+
+    <string name="building_current_tier_label">%1$s</string>
+    <string name="building_build_heading">Build %1$s</string>
+    <string name="building_upgrade_heading">%1$s → %2$s</string>
+    <string name="building_capacity_benefit">Holds up to %1$s animals</string>
+    <string name="building_house_benefit">Expands your homestead appearance permanently</string>
+    <string name="building_max_level">Fully Upgraded</string>
+    <string name="building_material_ratio">%1$s %2$s/%3$s</string>
+    <string name="building_buy_materials_hint">Buy bamboo, bricks, and tin sheets at the Rural Bazar.</string>
+    <string name="building_action_build">Build Now · ৳ %1$s</string>
+    <string name="building_action_upgrade">Upgrade · ৳ %1$s</string>
+
+    <!-- Milestone 3: Pond Ghat -->
+    <string name="pond_title">Pond Ghat</string>
+    <string name="pond_empty_title">Pond Ready for Fish</string>
+    <string name="pond_empty_desc">Release %1$s fingerlings and keep them fed with fish feed from the bazar. Growth pauses if hungry — fish never die. Mature in 1.5 fed days.</string>
+    <string name="pond_action_stock">Release Fingerlings (%1$s · ৳ %2$s · -%3$s ⚡)</string>
+    <string name="pond_batch_count">Swimming Fish: %1$s</string>
+    <string name="pond_status_ready">Ready to Catch</string>
+    <string name="pond_ready_hint">Your fish are mature! Catch the whole batch in one tap.</string>
+    <string name="pond_buy_feed_hint">Out of fish feed — pick some up at the Rural Bazar.</string>
+    <string name="pond_action_feed">Feed Fish (-%1$s ⚡)</string>
+    <string name="pond_action_catch">Catch %1$s Fish</string>
+
+    <!-- Milestone 3: Shared Care Status & Animal Shelter -->
+    <string name="status_fed">Fed</string>
+    <string name="status_hungry_paused">Hungry · Paused</string>
+    <string name="status_time_remaining">About %1$s left</string>
+    <string name="status_percent_format">%1$s%%</string>
+    <string name="action_well_fed">Well Fed</string>
+    <string name="action_no_feed">No Feed</string>
+    <string name="action_feed">Feed</string>
+    <string name="action_collect">Collect</string>
+
+    <string name="shelter_level_pill">Lvl %1$s/%2$s</string>
+    <string name="shelter_capacity_pill">%1$s/%2$s</string>
+    <string name="shelter_feed_pill">%1$s: %2$s</string>
+    <string name="shelter_site_chicken_desc">Construct a bamboo-and-tin coop instantly to raise chickens and ducks for fresh daily eggs.</string>
+    <string name="shelter_site_cow_desc">Construct a shaded cow shed instantly to raise cows and collect fresh milk each day.</string>
+    <string name="shelter_action_buy_animal">Buy %1$s (৳ %2$s)</string>
+    <string name="shelter_action_feed_all">Feed All (%1$s)</string>
+    <string name="shelter_action_collect_all">Collect All (%1$s)</string>
+    <string name="shelter_empty_animals">No animals here yet. Buy your first one above once you have enough Taka.</string>
+    <string name="shelter_buy_feed_hint">Some animals are hungry — buy feed at the Rural Bazar. They will never die.</string>
+    <string name="shelter_status_egg_ready">Eggs Ready</string>
+    <string name="shelter_status_milk_ready">Milk Ready</string>
+    <string name="shelter_animal_label">%1$s #%2$s</string>
+    <string name="shelter_yield_ready">Ready: %1$s × %2$s</string>
+
+    <!-- Milestone 3: Missions -->
+    <string name="missions_title">Village Missions</string>
+    <string name="missions_progress_summary">%1$s of %2$s completed</string>
+    <string name="missions_empty">No missions available.</string>
+    <string name="missions_ratio_format">%1$s/%2$s</string>
+    <string name="mission_status_active">In Progress</string>
+    <string name="mission_status_ready">Ready to Claim</string>
+    <string name="mission_status_claimed">Claimed</string>
+    <string name="mission_action_claim">Claim ৳ %1$s</string>
+
+    <string name="mission_first_harvest_title">First Harvest</string>
+    <string name="mission_first_harvest_desc">Harvest crops from 2 farmland plots.</string>
+    <string name="mission_bazar_trader_title">Bazar Trader</string>
+    <string name="mission_bazar_trader_desc">Complete 2 sales at the Rural Bazar.</string>
+    <string name="mission_stock_pond_title">Stock the Pond</string>
+    <string name="mission_stock_pond_desc">Release fingerlings at the village pond ghat.</string>
+    <string name="mission_catch_fish_title">Fresh Catch</string>
+    <string name="mission_catch_fish_desc">Catch a mature batch of pond fish.</string>
+    <string name="mission_build_coop_title">Build the Coop</string>
+    <string name="mission_build_coop_desc">Construct your Level 1 chicken shelter.</string>
+    <string name="mission_first_flock_title">First Flock</string>
+    <string name="mission_first_flock_desc">Keep 2 chickens or ducks in your shelter.</string>
+    <string name="mission_morning_eggs_title">Morning Eggs</string>
+    <string name="mission_morning_eggs_desc">Collect eggs 3 times from your poultry.</string>
+    <string name="mission_build_cow_shed_title">Build the Cow Shed</string>
+    <string name="mission_build_cow_shed_desc">Construct your Level 1 cow shed.</string>
+    <string name="mission_village_dairy_title">Village Dairy</string>
+    <string name="mission_village_dairy_desc">Collect fresh milk 2 times from your cows.</string>
+    <string name="mission_upgrade_house_title">Homestead Upgrade</string>
+    <string name="mission_upgrade_house_desc">Upgrade your village house to Level 2 or higher.</string>
+</resources>
