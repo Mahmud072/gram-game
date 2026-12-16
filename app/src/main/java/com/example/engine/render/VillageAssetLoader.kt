@@ -2,6 +2,7 @@ package com.example.engine.render
 
 import android.content.res.AssetManager
 import android.util.Log
+import com.example.domain.NpcCatalog
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
@@ -13,9 +14,21 @@ import com.google.android.filament.gltfio.UbershaderProvider
 import java.nio.ByteBuffer
 
 /**
+ * Raw direct [ByteBuffer]s pre-read on a background I/O thread prior to staged Filament upload.
+ * Holds zero native Filament handles so it can be constructed and discarded on any thread safely.
+ */
+class PrefetchedAssets(
+    val glbBuffers: Map<String, ByteBuffer>,
+    val textureBuffers: Map<String, ByteBuffer>,
+)
+
+/**
  * Loads binary glTF 2.0 (.glb) assets through Filament's gltfio UbershaderProvider.
  * Supports both shared external textures under assets/textures/ (for lean starter assets)
  * and self-contained embedded-texture .glb files (for user Blender/CC0 drop-in replacements).
+ *
+ * All instance methods must be called on the Filament engine thread. Background disk I/O is
+ * performed solely through [prefetchOnIo] and [readAssetDirectBuffer].
  */
 class VillageAssetLoader(
     engine: Engine,
@@ -27,10 +40,20 @@ class VillageAssetLoader(
 
     private val loadedAssets = mutableListOf<FilamentAsset>()
     private val loadedInstances = mutableListOf<FilamentInstance>()
+    private val prefetchedGlbBuffers = HashMap<String, ByteBuffer>()
     private val sharedTextureCache = HashMap<String, ByteBuffer>()
 
+    /**
+     * Installs direct buffers pre-read on a background I/O thread into staging caches.
+     * Must be invoked on the Filament engine thread before staged [loadSingle]/[loadInstanced] calls.
+     */
+    fun installPrefetched(prefetched: PrefetchedAssets) {
+        prefetchedGlbBuffers.putAll(prefetched.glbBuffers)
+        sharedTextureCache.putAll(prefetched.textureBuffers)
+    }
+
     fun loadSingle(assetPath: String, scene: Scene, addToScene: Boolean = true): FilamentAsset? {
-        val glbBuffer = readDirectBuffer(assetPath) ?: return null
+        val glbBuffer = readGlbBuffer(assetPath) ?: return null
         val asset = assetLoader.createAsset(glbBuffer)
         if (asset == null) {
             Log.e(TAG, "Failed to parse GLB asset: $assetPath")
@@ -53,7 +76,7 @@ class VillageAssetLoader(
         addToScene: Boolean = true,
     ): Pair<FilamentAsset, List<FilamentInstance>>? {
         if (count <= 0) return null
-        val glbBuffer = readDirectBuffer(assetPath) ?: return null
+        val glbBuffer = readGlbBuffer(assetPath) ?: return null
         val outInstances = arrayOfNulls<FilamentInstance>(count)
         val asset = assetLoader.createInstancedAsset(glbBuffer, outInstances)
         if (asset == null) {
@@ -75,9 +98,10 @@ class VillageAssetLoader(
     }
 
     /**
-     * Releases CPU-side texture staging buffers after all initial village assets finish uploading.
+     * Releases CPU-side GLB and texture staging buffers after all initial village assets finish uploading.
      */
     fun releaseStagingMemory() {
+        prefetchedGlbBuffers.clear()
         sharedTextureCache.clear()
         resourceLoader.evictResourceData()
     }
@@ -86,6 +110,7 @@ class VillageAssetLoader(
      * Strictly removes and destroys native gltfio objects before destroying the Filament Engine.
      */
     fun destroy(scene: Scene) {
+        prefetchedGlbBuffers.clear()
         sharedTextureCache.clear()
         for (inst in loadedInstances) {
             runCatching { scene.removeEntities(inst.entities) }
@@ -103,6 +128,12 @@ class VillageAssetLoader(
         runCatching { assetLoader.destroy() }
     }
 
+    private fun readGlbBuffer(assetPath: String): ByteBuffer? {
+        val cached = prefetchedGlbBuffers[assetPath]
+        if (cached != null) return cached.duplicate()
+        return readAssetDirectBuffer(assetManager, assetPath)
+    }
+
     private fun bindExternalResources(asset: FilamentAsset, modelAssetPath: String) {
         val parentDir = modelAssetPath.substringBeforeLast('/', "")
         for (uri in asset.resourceUris) {
@@ -118,7 +149,7 @@ class VillageAssetLoader(
             )
             var found: ByteBuffer? = null
             for (candidate in candidatePaths) {
-                found = readDirectBuffer(candidate)
+                found = readAssetDirectBuffer(assetManager, candidate)
                 if (found != null) break
             }
             if (found != null) {
@@ -130,17 +161,156 @@ class VillageAssetLoader(
         }
     }
 
-    private fun readDirectBuffer(path: String): ByteBuffer? = runCatching {
-        assetManager.open(path).use { input ->
-            val bytes = input.readBytes()
-            ByteBuffer.allocateDirect(bytes.size).apply {
-                put(bytes)
-                flip()
-            }
-        }
-    }.getOrNull()
-
     companion object {
         private const val TAG = "VillageAssetLoader"
+        private const val STREAM_CHUNK_BYTES = 16 * 1024
+
+        /**
+         * Canonical deduplicated list of the 62 .glb models loaded during staged village startup.
+         */
+        val STAGE_PREFETCH_GLB_PATHS: List<String> by lazy {
+            buildList(64) {
+                // Core terrain, water & landmarks (5)
+                add("models/environment/village_terrain.glb")
+                add("models/environment/village_roads.glb")
+                add("models/environment/village_water.glb")
+                add("models/environment/pond_ghat.glb")
+                add("models/environment/bamboo_bridge.glb")
+                // Upgradeable homestead tiers (8 unique)
+                add("models/buildings/tin_house.glb")
+                add("models/buildings/tin_house_l2.glb")
+                add("models/buildings/brick_house.glb")
+                add("models/environment/build_site.glb")
+                add("models/buildings/chicken_shelter_l1.glb")
+                add("models/buildings/chicken_shelter_l2.glb")
+                add("models/buildings/cow_shed_l1.glb")
+                add("models/buildings/cow_shed_l2.glb")
+                // Static village buildings (6 additional unique)
+                add("models/buildings/outdoor_kitchen.glb")
+                add("models/buildings/mud_house.glb")
+                add("models/buildings/tea_stall.glb")
+                add("models/buildings/market_stall.glb")
+                add("models/buildings/mosque.glb")
+                add("models/buildings/school.glb")
+                // Farmland plots & crop growth pools (15)
+                add("models/farming/crop_plot_dry.glb")
+                add("models/farming/crop_plot_tilled.glb")
+                add("models/farming/crop_plot_highlight.glb")
+                for (slug in listOf("rice", "potato", "tomato")) {
+                    for (stage in 0..3) {
+                        add("models/farming/crop_${slug}_s$stage.glb")
+                    }
+                }
+                // Field & environment props (3)
+                add("models/environment/paddy_field.glb")
+                add("models/environment/bamboo_fence.glb")
+                add("models/environment/signpost.glb")
+                // Trees & vegetation (6)
+                add("models/trees/coconut_tree.glb")
+                add("models/trees/betel_nut_tree.glb")
+                add("models/trees/banana_tree.glb")
+                add("models/trees/shade_tree.glb")
+                add("models/trees/bamboo_grove.glb")
+                add("models/vegetation/bush.glb")
+                // Livestock & pond fish (4)
+                add("models/animals/chicken.glb")
+                add("models/animals/duck.glb")
+                add("models/animals/cow.glb")
+                add("models/animals/pond_fish.glb")
+                // Rural dressing, boats & night lighting (8)
+                add("models/environment/haystack.glb")
+                add("models/environment/tube_well.glb")
+                add("models/environment/wooden_bench.glb")
+                add("models/environment/clay_pots.glb")
+                add("models/environment/market_baskets.glb")
+                add("models/environment/dingi_boat.glb")
+                add("models/environment/lantern_post.glb")
+                add("models/environment/window_glow.glb")
+                // Weather & playable character (2)
+                add("models/environment/rain_sheet.glb")
+                add("models/characters/player_villager.glb")
+                // Villager NPCs (5)
+                for (npc in NpcCatalog.allNpcs) {
+                    add(npc.modelPath)
+                }
+            }.distinct()
+        }
+
+        /**
+         * Reads all startup GLB and texture files into direct [ByteBuffer]s off the Main Thread.
+         * Touches zero Filament APIs and aborts promptly when [isCancelled] returns true.
+         */
+        fun prefetchOnIo(
+            assetManager: AssetManager,
+            isCancelled: () -> Boolean,
+            onProgress: (Float) -> Unit = {},
+        ): PrefetchedAssets {
+            val glbPaths = STAGE_PREFETCH_GLB_PATHS
+            val texNames = runCatching { assetManager.list("textures")?.toList().orEmpty() }
+                .getOrDefault(emptyList())
+                .filter { it.endsWith(".png", ignoreCase = true) || it.endsWith(".jpg", ignoreCase = true) }
+            val total = (glbPaths.size + texNames.size).coerceAtLeast(1)
+            val glbMap = HashMap<String, ByteBuffer>(glbPaths.size)
+            val texMap = HashMap<String, ByteBuffer>(texNames.size)
+            val scratch = ByteArray(STREAM_CHUNK_BYTES)
+            var done = 0
+
+            for (path in glbPaths) {
+                if (isCancelled()) return PrefetchedAssets(emptyMap(), emptyMap())
+                readAssetDirectBuffer(assetManager, path, scratch)?.let { glbMap[path] = it }
+                done += 1
+                if (done % 8 == 0 || done == total) {
+                    onProgress(done.toFloat() / total.toFloat())
+                }
+            }
+            for (name in texNames) {
+                if (isCancelled()) return PrefetchedAssets(emptyMap(), emptyMap())
+                readAssetDirectBuffer(assetManager, "textures/$name", scratch)?.let { texMap[name] = it }
+                done += 1
+                if (done % 8 == 0 || done == total) {
+                    onProgress(done.toFloat() / total.toFloat())
+                }
+            }
+            return PrefetchedAssets(glbMap, texMap)
+        }
+
+        /**
+         * Reads an asset directly into a [ByteBuffer]. Uncompressed assets (such as .glb) stream
+         * through a bounded scratch buffer without allocating a second full-file heap ByteArray.
+         */
+        fun readAssetDirectBuffer(
+            assetManager: AssetManager,
+            path: String,
+            scratch: ByteArray = ByteArray(STREAM_CHUNK_BYTES),
+        ): ByteBuffer? = runCatching {
+            val streamed = runCatching {
+                assetManager.openFd(path).use { afd ->
+                    val lenLong = afd.length
+                    if (lenLong !in 1L..Int.MAX_VALUE.toLong()) return@use null
+                    val len = lenLong.toInt()
+                    val buf = ByteBuffer.allocateDirect(len)
+                    afd.createInputStream().use { stream ->
+                        var remaining = len
+                        while (remaining > 0) {
+                            val read = stream.read(scratch, 0, minOf(scratch.size, remaining))
+                            if (read <= 0) break
+                            buf.put(scratch, 0, read)
+                            remaining -= read
+                        }
+                    }
+                    buf.flip()
+                    if (buf.remaining() == len) buf else null
+                }
+            }.getOrNull()
+            if (streamed != null) return@runCatching streamed
+
+            assetManager.open(path).use { input ->
+                val bytes = input.readBytes()
+                ByteBuffer.allocateDirect(bytes.size).apply {
+                    put(bytes)
+                    flip()
+                }
+            }
+        }.getOrNull()
     }
 }

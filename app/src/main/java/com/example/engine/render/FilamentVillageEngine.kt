@@ -1,6 +1,9 @@
 package com.example.engine.render
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -21,6 +24,7 @@ import com.example.domain.InteractableZone
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.NpcCatalog
 import com.example.domain.SaveStatePayload
+import com.example.domain.SceneLoadStage
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.VillageConstants
 import com.example.engine.atmosphere.AtmosphereController
@@ -54,6 +58,13 @@ import com.google.android.filament.gltfio.FilamentInstance
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.utils.Utils
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -66,13 +77,16 @@ class FilamentVillageEngine(
     context: Context,
     private val input: TouchInputState,
     private val audioManager: VillageAudioManager,
+    private val onLoadProgress: (Float, SceneLoadStage) -> Unit,
     private val onReady: () -> Unit,
-    private val onError: (String) -> Unit,
+    private val onError: (String, Boolean) -> Unit,
     private val onHudUpdated: (SimulationHudSnapshot) -> Unit,
     private val onInteractTriggered: (InteractableZone) -> Unit,
 ) : Choreographer.FrameCallback {
 
     private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val choreographer = Choreographer.getInstance()
     private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
     private var displayHelper: DisplayHelper? = null
@@ -138,7 +152,12 @@ class FilamentVillageEngine(
     private var isGameplayActive: Boolean = false
     private var isPaused: Boolean = false
     private var isResumed: Boolean = false
-    private var isDestroyed: Boolean = false
+    private val destroyed = AtomicBoolean(false)
+    private val errorReported = AtomicBoolean(false)
+    private var prefetchComplete: Boolean = false
+    private var isSceneLoaded: Boolean = false
+    private var nextLoadStageIndex: Int = 0
+    private var hasAppliedSave: Boolean = false
     private var graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM
     private var activeTalkNpcId: String? = null
     private var lastViewportAspect: Double = 0.0
@@ -155,17 +174,33 @@ class FilamentVillageEngine(
     private val lookScratch = FloatArray(2)
     private val matScratch = FloatArray(16)
     private val fogScratch = View.FogOptions()
+    private val fogColorScratch = FloatArray(3)
     private val clearScratch = Renderer.ClearOptions()
 
     fun attach(surfaceView: SurfaceView) {
-        if (engine != null || isDestroyed) return
+        if (engine != null || destroyed.get()) return
+        if (!hasOpenGlEs3(appContext)) {
+            Log.e(TAG, "Device does not report OpenGL ES 3.0 support")
+            val shouldReport = errorReported.compareAndSet(false, true)
+            destroy()
+            if (shouldReport) {
+                onError("OpenGL ES 3.0 is required", true)
+            }
+            return
+        }
         try {
+            onLoadProgress(0.05f, SceneLoadStage.PREPARING)
             ensureNativeInit()
             val eng = Engine.create()
+            engine = eng
             val ren = eng.createRenderer()
+            renderer = ren
             val scn = eng.createScene()
+            scene = scn
             val vw = eng.createView()
+            view = vw
             val cam = eng.createCamera(eng.entityManager.create())
+            camera = cam
 
             cam.setExposure(16f, 1f / 125f, 100f)
             vw.camera = cam
@@ -174,58 +209,119 @@ class FilamentVillageEngine(
             clearScratch.clear = true
             ren.clearOptions = clearScratch
 
-            engine = eng
-            renderer = ren
-            scene = scn
-            view = vw
-            camera = cam
-            displayHelper = DisplayHelper(surfaceView.context)
+            displayHelper = DisplayHelper(appContext)
 
             setupLighting(eng, scn)
-            loadVillageScene(eng, scn)
+            assetLoader = VillageAssetLoader(eng, appContext.assets)
+            lodManager = SceneLodManager(eng, scn)
             GraphicsProfileApplier.apply(graphicsQuality, eng, vw, sunEntity)
             applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather), force = true)
 
             uiHelper.renderCallback = object : UiHelper.RendererCallback {
                 override fun onNativeWindowChanged(surface: Surface) {
-                    swapChain?.let { eng.destroySwapChain(it) }
-                    swapChain = eng.createSwapChain(surface)
-                    displayHelper?.attach(ren, surfaceView.display)
+                    if (destroyed.get() || engine !== eng) return
+                    try {
+                        swapChain?.let { eng.destroySwapChain(it) }
+                        swapChain = eng.createSwapChain(surface)
+                        surfaceView.display?.let { display ->
+                            displayHelper?.attach(ren, display)
+                        }
+                    } catch (t: Throwable) {
+                        failAndCleanup("onNativeWindowChanged", t)
+                    }
                 }
 
                 override fun onDetachedFromSurface() {
-                    displayHelper?.detach()
-                    swapChain?.let {
-                        eng.destroySwapChain(it)
-                        eng.flushAndWait()
+                    if (engine !== eng) return
+                    try {
+                        displayHelper?.detach()
+                        swapChain?.let {
+                            eng.destroySwapChain(it)
+                            eng.flushAndWait()
+                        }
+                        swapChain = null
+                    } catch (t: Throwable) {
+                        if (!destroyed.get()) {
+                            failAndCleanup("onDetachedFromSurface", t)
+                        }
                     }
-                    swapChain = null
                 }
 
                 override fun onResized(width: Int, height: Int) {
+                    if (destroyed.get() || engine !== eng) return
                     if (width <= 0 || height <= 0) return
-                    vw.viewport = Viewport(0, 0, width, height)
-                    lastViewportAspect = width.toDouble() / height.toDouble()
-                    updateCameraProjection()
+                    try {
+                        vw.viewport = Viewport(0, 0, width, height)
+                        lastViewportAspect = width.toDouble() / height.toDouble()
+                        updateCameraProjection()
+                    } catch (t: Throwable) {
+                        failAndCleanup("onResized", t)
+                    }
                 }
             }
             uiHelper.attachTo(surfaceView)
-            if (isResumed) {
+            startBackgroundPrefetch()
+            if (isResumed && (prefetchComplete || isSceneLoaded)) {
                 startLoop()
             }
-            onReady()
-            emitHudSnapshot()
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed to initialize Filament 3D engine", t)
-            onError(t.message ?: "OpenGL ES 3.0 / Filament initialization failed")
+            failAndCleanup("attach", t)
+        }
+    }
+
+    private fun startBackgroundPrefetch() {
+        ioScope.launch {
+            try {
+                val prefetched = VillageAssetLoader.prefetchOnIo(
+                    assetManager = appContext.assets,
+                    isCancelled = { destroyed.get() || !isActive },
+                    onProgress = { fraction ->
+                        val mapped = (0.05f + fraction * 0.20f).coerceIn(0.05f, 0.25f)
+                        mainHandler.post {
+                            if (!destroyed.get() && !prefetchComplete) {
+                                onLoadProgress(mapped, SceneLoadStage.PREPARING)
+                            }
+                        }
+                    },
+                )
+                mainHandler.post {
+                    if (destroyed.get()) return@post
+                    assetLoader?.installPrefetched(prefetched)
+                    prefetchComplete = true
+                    onLoadProgress(0.25f, SceneLoadStage.PREPARING)
+                    if (isResumed && !isSceneLoaded) {
+                        startLoop()
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    if (!destroyed.get()) {
+                        failAndCleanup("asset prefetch", t)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun failAndCleanup(stage: String, throwable: Throwable, unsupportedGles: Boolean = false) {
+        Log.e(TAG, "Filament 3D engine failure during $stage", throwable)
+        val shouldReport = errorReported.compareAndSet(false, true)
+        destroy()
+        if (shouldReport) {
+            val message = throwable.message?.takeIf { it.isNotBlank() }
+                ?: throwable.javaClass.simpleName
+            onError(message, unsupportedGles)
         }
     }
 
     fun onResume() {
+        if (destroyed.get()) return
         isResumed = true
         lastFrameNanos = 0L
         audioManager.onResume()
-        if (engine != null && !isDestroyed) {
+        if (engine != null && (prefetchComplete || isSceneLoaded)) {
             startLoop()
         }
     }
@@ -302,6 +398,7 @@ class FilamentVillageEngine(
         weatherDurationLeft = snapshot.world.weatherDurationLeftMinutes.coerceAtLeast(15f)
         totalElapsedGameMinutes = snapshot.world.totalElapsedGameMinutes
 
+        hasAppliedSave = true
         characterController.teleport(
             snapshot.player.posX,
             snapshot.player.posY,
@@ -426,8 +523,18 @@ class FilamentVillageEngine(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        if (!isResumed || isDestroyed) return
+        if (!isResumed || destroyed.get()) return
         choreographer.postFrameCallback(this)
+
+        if (!isSceneLoaded) {
+            if (!prefetchComplete) return
+            try {
+                stepNextLoadStage(frameTimeNanos)
+            } catch (t: Throwable) {
+                failAndCleanup("scene stage #$nextLoadStageIndex", t)
+            }
+            return
+        }
 
         val dt = if (lastFrameNanos == 0L) {
             1f / 60f
@@ -436,8 +543,12 @@ class FilamentVillageEngine(
         }
         lastFrameNanos = frameTimeNanos
 
-        stepSimulation(dt)
-        renderFrame(frameTimeNanos)
+        try {
+            stepSimulation(dt)
+            renderFrame(frameTimeNanos)
+        } catch (t: Throwable) {
+            failAndCleanup("doFrame", t)
+        }
     }
 
     private fun stepSimulation(dt: Float) {
@@ -608,13 +719,17 @@ class FilamentVillageEngine(
     }
 
     private fun renderFrame(frameTimeNanos: Long) {
-        if (!uiHelper.isReadyToRender) return
+        if (!isSceneLoaded || destroyed.get() || !uiHelper.isReadyToRender) return
         val sc = swapChain ?: return
         val ren = renderer ?: return
         val vw = view ?: return
-        if (ren.beginFrame(sc, frameTimeNanos)) {
-            ren.render(vw)
-            ren.endFrame()
+        try {
+            if (ren.beginFrame(sc, frameTimeNanos)) {
+                ren.render(vw)
+                ren.endFrame()
+            }
+        } catch (t: Throwable) {
+            failAndCleanup("renderFrame", t)
         }
     }
 
@@ -693,7 +808,10 @@ class FilamentVillageEngine(
             fogScratch.maximumOpacity = 0.88f
             fogScratch.height = 0.0f
             fogScratch.heightFalloff = 0.06f
-            fogScratch.color = floatArrayOf(lighting.fogR, lighting.fogG, lighting.fogB)
+            fogColorScratch[0] = lighting.fogR
+            fogColorScratch[1] = lighting.fogG
+            fogColorScratch[2] = lighting.fogB
+            fogScratch.color = fogColorScratch
             fogScratch.inScatteringStart = 0f
             fogScratch.inScatteringSize = -1f
             vw.fogOptions = fogScratch
@@ -741,178 +859,248 @@ class FilamentVillageEngine(
         }
     }
 
-    private fun loadVillageScene(eng: Engine, scn: Scene) {
-        val loader = VillageAssetLoader(eng, appContext.assets)
-        assetLoader = loader
-        val lod = SceneLodManager(eng, scn)
-        lodManager = lod
+    private fun configureAssetShadows(
+        eng: Engine,
+        asset: FilamentAsset,
+        cast: Boolean,
+        receive: Boolean,
+        instances: List<FilamentInstance> = listOfNotNull(asset.instance),
+    ) {
+        val rm = eng.renderableManager
+        for (entity in asset.renderableEntities) {
+            val ri = rm.getInstance(entity)
+            if (ri != 0) {
+                rm.setCastShadows(ri, cast)
+                rm.setReceiveShadows(ri, receive)
+            }
+        }
+        for (inst in instances) {
+            for (mi in inst.materialInstances) {
+                val matName = mi.name.orEmpty()
+                if (matName.contains("tin", ignoreCase = true)) {
+                    // Weathered matte oxidized zinc roof: avoids dark metallic look without cmgen KTX cubemap
+                    runCatching {
+                        mi.setParameter("metallicFactor", 0.24f)
+                        mi.setParameter("roughnessFactor", 0.50f)
+                    }
+                }
+                if (matName.contains("mud_path") || matName.contains("courtyard") ||
+                    matName.contains("brick_road") || matName.contains("furrow_soil")
+                ) {
+                    wettableMaterials.add(mi)
+                }
+            }
+        }
+    }
+
+    private fun placeSingle(
+        eng: Engine,
+        scn: Scene,
+        loader: VillageAssetLoader,
+        path: String,
+        x: Float,
+        z: Float,
+        y: Float? = null,
+        yaw: Float = 0f,
+        scale: Float = 1f,
+        cast: Boolean = true,
+        receive: Boolean = true,
+    ): FilamentAsset? {
+        val asset = loader.loadSingle(path, scn) ?: return null
+        val py = y ?: VillageTerrainMath.terrainHeight(x, z)
+        val tm = eng.transformManager
+        val ti = tm.getInstance(asset.root)
+        if (ti != 0) tm.setTransform(ti, Matrix4Util.trsYaw(x, py, z, yaw, scale, matScratch))
+        configureAssetShadows(eng, asset, cast, receive)
+        return asset
+    }
+
+    private fun placeInstanced(
+        eng: Engine,
+        scn: Scene,
+        loader: VillageAssetLoader,
+        lod: SceneLodManager,
+        path: String,
+        placements: List<ModelPlacement>,
+        cast: Boolean = true,
+        receive: Boolean = true,
+        lodTier: LodTier? = null,
+        shadowLod: Boolean = false,
+    ) {
+        if (placements.isEmpty()) return
+        val (asset, instances) = loader.loadInstanced(path, placements.size, scn) ?: return
         val tm = eng.transformManager
         val rm = eng.renderableManager
-
-        fun configureAssetShadows(
-            asset: FilamentAsset,
-            cast: Boolean,
-            receive: Boolean,
-            instances: List<FilamentInstance> = listOfNotNull(asset.instance),
-        ) {
-            for (entity in asset.renderableEntities) {
+        placements.forEachIndexed { idx, p ->
+            val inst = instances.getOrNull(idx) ?: return@forEachIndexed
+            val py = VillageTerrainMath.terrainHeight(p.x, p.z) + p.yOffset
+            val ti = tm.getInstance(inst.root)
+            if (ti != 0) tm.setTransform(ti, Matrix4Util.trsYaw(p.x, py, p.z, p.yawDegrees, p.scale, matScratch))
+            for (entity in inst.entities) {
                 val ri = rm.getInstance(entity)
                 if (ri != 0) {
                     rm.setCastShadows(ri, cast)
                     rm.setReceiveShadows(ri, receive)
                 }
             }
-            for (inst in instances) {
-                for (mi in inst.materialInstances) {
-                    val matName = mi.name.orEmpty()
-                    if (matName.contains("tin", ignoreCase = true)) {
-                        // Weathered matte oxidized zinc roof: avoids dark metallic look without cmgen KTX cubemap
-                        runCatching {
-                            mi.setParameter("metallicFactor", 0.24f)
-                            mi.setParameter("roughnessFactor", 0.50f)
+            if (lodTier != null) lod.registerCullable(p.x, p.z, inst.entities, lodTier)
+            if (shadowLod && cast) lod.registerShadowCaster(p.x, p.z, inst.entities)
+        }
+        configureAssetShadows(eng, asset, cast, receive, instances)
+    }
+
+    private fun stepNextLoadStage(frameTimeNanos: Long) {
+        val eng = engine ?: return
+        val scn = scene ?: return
+        val loader = assetLoader ?: return
+        val lod = lodManager ?: return
+        if (nextLoadStageIndex >= LOAD_STAGES.size) {
+            isSceneLoaded = true
+            return
+        }
+        val (stage, progress) = LOAD_STAGES[nextLoadStageIndex]
+        nextLoadStageIndex += 1
+
+        when (stage) {
+            SceneLoadStage.PREPARING -> Unit
+            SceneLoadStage.TERRAIN -> {
+                // Core terrain, roads, water, bridge, ghat (5 GLBs)
+                placeSingle(eng, scn, loader, "models/environment/village_terrain.glb", 0f, 0f, y = 0f, cast = false, receive = true)
+                placeSingle(eng, scn, loader, "models/environment/village_roads.glb", 0f, 0f, y = 0f, cast = false, receive = true)
+                placeSingle(eng, scn, loader, "models/environment/village_water.glb", 0f, 0f, y = 0f, cast = false, receive = false)
+                placeSingle(eng, scn, loader, "models/environment/pond_ghat.glb", VillageTerrainMath.GHAT_X, VillageTerrainMath.GHAT_Z, y = 0.0f)
+                placeSingle(eng, scn, loader, "models/environment/bamboo_bridge.glb", VillageTerrainMath.BRIDGE_CENTER_X, VillageTerrainMath.BRIDGE_CENTER_Z, y = 0.04f)
+            }
+            SceneLoadStage.HOMESTEAD -> {
+                // Upgradeable hero house & shelter sites (9 GLBs)
+                buildingRenderer = BuildingRenderer(eng, scn, loader).also { br ->
+                    pendingBuildings?.let { br.syncBuildings(it) }
+                }
+            }
+            SceneLoadStage.BUILDINGS -> {
+                // Static village buildings (8 GLBs)
+                placeSingle(eng, scn, loader, "models/buildings/outdoor_kitchen.glb", -10.8f, 24.5f, yaw = 14f)
+                placeSingle(eng, scn, loader, "models/buildings/mud_house.glb", -20.2f, 26.5f, yaw = 10f)
+                placeSingle(eng, scn, loader, "models/buildings/mud_house.glb", 14.5f, 30.2f, yaw = -18f)
+                placeSingle(eng, scn, loader, "models/buildings/brick_house.glb", 24.5f, -31.8f, yaw = 0f)
+                placeSingle(eng, scn, loader, "models/buildings/tea_stall.glb", 8.2f, -30.2f, yaw = 0f)
+                placeSingle(eng, scn, loader, "models/buildings/market_stall.glb", 15.2f, -30.2f, yaw = 0f)
+                placeSingle(eng, scn, loader, "models/buildings/mosque.glb", -0.5f, -34.8f, yaw = 0f)
+                placeSingle(eng, scn, loader, "models/buildings/school.glb", -17.8f, -32.2f, yaw = 0f)
+            }
+            SceneLoadStage.FARMLAND -> {
+                // Interactive farmland plot beds, pooled crop growth stages, and selection highlight frame (15 GLBs)
+                farmPlotRenderer = FarmPlotRenderer(eng, scn, loader).also { fpr ->
+                    fpr.setRaining(weather == WeatherType.RAINY)
+                    pendingPlots?.let { fpr.syncPlots(it) }
+                }
+            }
+            SceneLoadStage.FOLIAGE -> {
+                // Field & environment props plus bushes and bamboo groves (5 GLBs)
+                placeInstanced(eng, scn, loader, lod, "models/environment/paddy_field.glb", VillageLayout.paddyFieldPlacements, cast = false, receive = true)
+                placeInstanced(eng, scn, loader, lod, "models/environment/bamboo_fence.glb", VillageLayout.fencePlacements, cast = true, receive = true, lodTier = LodTier.MEDIUM_PROP, shadowLod = true)
+                placeInstanced(eng, scn, loader, lod, "models/environment/signpost.glb", VillageLayout.signpostPlacements, cast = true, receive = true, lodTier = LodTier.FINE_PROP)
+                placeInstanced(eng, scn, loader, lod, "models/vegetation/bush.glb", VillageLayout.bushes, cast = false, receive = true, lodTier = LodTier.BUSH)
+                placeInstanced(eng, scn, loader, lod, "models/trees/bamboo_grove.glb", VillageLayout.bambooGroves, shadowLod = true)
+            }
+            SceneLoadStage.TREES -> {
+                // Native Bangladeshi instanced canopy trees (4 GLBs)
+                placeInstanced(eng, scn, loader, lod, "models/trees/coconut_tree.glb", VillageLayout.coconutTrees, shadowLod = true)
+                placeInstanced(eng, scn, loader, lod, "models/trees/betel_nut_tree.glb", VillageLayout.betelNutTrees, shadowLod = true)
+                placeInstanced(eng, scn, loader, lod, "models/trees/banana_tree.glb", VillageLayout.bananaTrees, shadowLod = true)
+                placeInstanced(eng, scn, loader, lod, "models/trees/shade_tree.glb", VillageLayout.shadeTrees, shadowLod = true)
+            }
+            SceneLoadStage.ANIMALS -> {
+                // Pooled roaming poultry, cows, and swimming pond fish (4 GLBs)
+                animalAndFishRenderer = AnimalAndFishRenderer(eng, scn, loader).also { afr ->
+                    pendingAnimals?.let { afr.syncAnimals(it) }
+                }
+            }
+            SceneLoadStage.DRESSING -> {
+                // Rural dressing props, bobbing dingi boats, hanging lantern posts, and dusk-to-dawn window glow (8 GLBs)
+                val initialLodProfile = VillageLodPolicy.profileFor(graphicsQuality)
+                val initialMainHouseLevel = pendingBuildings
+                    ?.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }
+                    ?.upgradeLevel
+                    ?: 1
+                dressingRenderer = VillageDressingRenderer(eng, scn, loader, lod).also { dr ->
+                    dr.applyLodProfile(initialLodProfile)
+                    dr.setMainHouseLevel(initialMainHouseLevel)
+                    dr.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
+                }
+            }
+            SceneLoadStage.CHARACTERS -> {
+                // Rain streak overlay, playable villager, and 5 villager NPCs (7 GLBs)
+                rainAsset = loader.loadSingle("models/environment/rain_sheet.glb", scn)?.also {
+                    configureAssetShadows(eng, it, cast = false, receive = false)
+                    scn.removeEntities(it.entities)
+                    rainVisible = false
+                }
+                loader.loadSingle("models/characters/player_villager.glb", scn)?.let { playerAsset ->
+                    configureAssetShadows(eng, playerAsset, cast = true, receive = true)
+                    characterAnimator = CharacterAnimator(eng, playerAsset).also { anim ->
+                        if (!hasAppliedSave) {
+                            characterController.teleport(
+                                VillageConstants.SPAWN_X,
+                                VillageConstants.SPAWN_Y,
+                                VillageConstants.SPAWN_Z,
+                                VillageConstants.SPAWN_YAW_DEGREES,
+                            )
                         }
-                    }
-                    if (matName.contains("mud_path") || matName.contains("courtyard") ||
-                        matName.contains("brick_road") || matName.contains("furrow_soil")
-                    ) {
-                        wettableMaterials.add(mi)
-                    }
-                }
-            }
-        }
-
-        fun placeSingle(path: String, x: Float, z: Float, y: Float? = null, yaw: Float = 0f, scale: Float = 1f, cast: Boolean = true, receive: Boolean = true): FilamentAsset? {
-            val asset = loader.loadSingle(path, scn) ?: return null
-            val py = y ?: VillageTerrainMath.terrainHeight(x, z)
-            val ti = tm.getInstance(asset.root)
-            if (ti != 0) tm.setTransform(ti, Matrix4Util.trsYaw(x, py, z, yaw, scale, matScratch))
-            configureAssetShadows(asset, cast, receive)
-            return asset
-        }
-
-        fun placeInstanced(
-            path: String,
-            placements: List<ModelPlacement>,
-            cast: Boolean = true,
-            receive: Boolean = true,
-            lodTier: LodTier? = null,
-            shadowLod: Boolean = false,
-        ) {
-            if (placements.isEmpty()) return
-            val (asset, instances) = loader.loadInstanced(path, placements.size, scn) ?: return
-            placements.forEachIndexed { idx, p ->
-                val inst = instances.getOrNull(idx) ?: return@forEachIndexed
-                val py = VillageTerrainMath.terrainHeight(p.x, p.z) + p.yOffset
-                val ti = tm.getInstance(inst.root)
-                if (ti != 0) tm.setTransform(ti, Matrix4Util.trsYaw(p.x, py, p.z, p.yawDegrees, p.scale, matScratch))
-                for (entity in inst.entities) {
-                    val ri = rm.getInstance(entity)
-                    if (ri != 0) {
-                        rm.setCastShadows(ri, cast)
-                        rm.setReceiveShadows(ri, receive)
+                        characterController.resolveAgainstColliders(activeColliders)
+                        anim.update(
+                            characterController.posX,
+                            characterController.posY,
+                            characterController.posZ,
+                            characterController.yawDegrees,
+                            com.example.engine.character.CharacterAnimState(0f, 0f, true, 0f, 0f),
+                        )
                     }
                 }
-                if (lodTier != null) lod.registerCullable(p.x, p.z, inst.entities, lodTier)
-                if (shadowLod && cast) lod.registerShadowCaster(p.x, p.z, inst.entities)
+                npcController.resetToHome()
+                val lodProfile = VillageLodPolicy.profileFor(graphicsQuality)
+                npcRenderer = NpcRenderer(eng, scn, loader).also { nr ->
+                    nr.syncFromController(
+                        controller = npcController,
+                        cameraX = characterController.posX,
+                        cameraZ = characterController.posZ,
+                        frameTick = frameTick,
+                        lodProfile = lodProfile,
+                        forceAll = true,
+                    )
+                }
             }
-            configureAssetShadows(asset, cast, receive, instances)
-        }
-
-        // Core terrain, roads, water, bridge, ghat
-        placeSingle("models/environment/village_terrain.glb", 0f, 0f, y = 0f, cast = false, receive = true)
-        placeSingle("models/environment/village_roads.glb", 0f, 0f, y = 0f, cast = false, receive = true)
-        placeSingle("models/environment/village_water.glb", 0f, 0f, y = 0f, cast = false, receive = false)
-        placeSingle("models/environment/pond_ghat.glb", VillageTerrainMath.GHAT_X, VillageTerrainMath.GHAT_Z, y = 0.0f)
-        placeSingle("models/environment/bamboo_bridge.glb", VillageTerrainMath.BRIDGE_CENTER_X, VillageTerrainMath.BRIDGE_CENTER_Z, y = 0.04f)
-
-        // Upgradeable hero house & shelter sites (Main House, Chicken Shelter, Cow Shed)
-        buildingRenderer = BuildingRenderer(eng, scn, loader).also { br ->
-            pendingBuildings?.let { br.syncBuildings(it) }
-        }
-        placeSingle("models/buildings/outdoor_kitchen.glb", -10.8f, 24.5f, yaw = 14f)
-        placeSingle("models/buildings/mud_house.glb", -20.2f, 26.5f, yaw = 10f)
-        placeSingle("models/buildings/mud_house.glb", 14.5f, 30.2f, yaw = -18f)
-        placeSingle("models/buildings/brick_house.glb", 24.5f, -31.8f, yaw = 0f)
-        placeSingle("models/buildings/tea_stall.glb", 8.2f, -30.2f, yaw = 0f)
-        placeSingle("models/buildings/market_stall.glb", 15.2f, -30.2f, yaw = 0f)
-        placeSingle("models/buildings/mosque.glb", -0.5f, -34.8f, yaw = 0f)
-        placeSingle("models/buildings/school.glb", -17.8f, -32.2f, yaw = 0f)
-
-        // Interactive farmland plot beds, pooled crop growth stages, and selection highlight frame
-        farmPlotRenderer = FarmPlotRenderer(eng, scn, loader).also { fpr ->
-            fpr.setRaining(weather == WeatherType.RAINY)
-            pendingPlots?.let { fpr.syncPlots(it) }
-        }
-        // Pooled roaming poultry, cows, and swimming pond fish
-        animalAndFishRenderer = AnimalAndFishRenderer(eng, scn, loader).also { afr ->
-            pendingAnimals?.let { afr.syncAnimals(it) }
-        }
-        placeInstanced("models/environment/paddy_field.glb", VillageLayout.paddyFieldPlacements, cast = false, receive = true)
-        placeInstanced("models/environment/bamboo_fence.glb", VillageLayout.fencePlacements, cast = true, receive = true, lodTier = LodTier.MEDIUM_PROP, shadowLod = true)
-        placeInstanced("models/environment/signpost.glb", VillageLayout.signpostPlacements, cast = true, receive = true, lodTier = LodTier.FINE_PROP)
-
-        // Native Bangladeshi instanced trees & vegetation (silhouettes always stay visible; distant shadows scale with LOD)
-        placeInstanced("models/trees/coconut_tree.glb", VillageLayout.coconutTrees, shadowLod = true)
-        placeInstanced("models/trees/betel_nut_tree.glb", VillageLayout.betelNutTrees, shadowLod = true)
-        placeInstanced("models/trees/banana_tree.glb", VillageLayout.bananaTrees, shadowLod = true)
-        placeInstanced("models/trees/shade_tree.glb", VillageLayout.shadeTrees, shadowLod = true)
-        placeInstanced("models/trees/bamboo_grove.glb", VillageLayout.bambooGroves, shadowLod = true)
-        placeInstanced("models/vegetation/bush.glb", VillageLayout.bushes, cast = false, receive = true, lodTier = LodTier.BUSH)
-
-        // Rural dressing props, bobbing dingi boats, hanging lantern posts, and dusk-to-dawn window glow
-        val initialLodProfile = VillageLodPolicy.profileFor(graphicsQuality)
-        val initialMainHouseLevel = pendingBuildings
-            ?.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }
-            ?.upgradeLevel
-            ?: 1
-        dressingRenderer = VillageDressingRenderer(eng, scn, loader, lod).also { dr ->
-            dr.applyLodProfile(initialLodProfile)
-            dr.setMainHouseLevel(initialMainHouseLevel)
-            dr.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
-        }
-
-        // Lightweight rain streak overlay (hidden until WeatherType.RAINY)
-        rainAsset = loader.loadSingle("models/environment/rain_sheet.glb", scn)?.also {
-            configureAssetShadows(it, cast = false, receive = false)
-            scn.removeEntities(it.entities)
-            rainVisible = false
-        }
-
-        // Playable articulated villager character
-        loader.loadSingle("models/characters/player_villager.glb", scn)?.let { playerAsset ->
-            configureAssetShadows(playerAsset, cast = true, receive = true)
-            characterAnimator = CharacterAnimator(eng, playerAsset).also { anim ->
-                characterController.teleport(
-                    VillageConstants.SPAWN_X,
-                    VillageConstants.SPAWN_Y,
-                    VillageConstants.SPAWN_Z,
-                    VillageConstants.SPAWN_YAW_DEGREES,
-                )
-                anim.update(
-                    characterController.posX,
-                    characterController.posY,
-                    characterController.posZ,
-                    characterController.yawDegrees,
-                    com.example.engine.character.CharacterAnimState(0f, 0f, true, 0f, 0f),
-                )
+            SceneLoadStage.FINALIZING -> {
+                pendingBuildings?.let { buildings ->
+                    activeColliders = VillageLayout.activeCollidersFor(buildings)
+                    buildingRenderer?.syncBuildings(buildings)
+                    val mainHouseLevel = buildings.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }?.upgradeLevel ?: 1
+                    dressingRenderer?.setMainHouseLevel(mainHouseLevel)
+                    characterController.resolveAgainstColliders(activeColliders)
+                }
+                pendingPlots?.let { plots ->
+                    farmPlotRenderer?.setRaining(weather == WeatherType.RAINY)
+                    farmPlotRenderer?.syncPlots(plots)
+                }
+                pendingAnimals?.let { animals ->
+                    animalAndFishRenderer?.syncAnimals(animals)
+                }
+                lastAppliedWetness = -1f
+                applyGraphicsQuality(graphicsQuality)
+                loader.releaseStagingMemory()
+                isSceneLoaded = true
+                lastFrameNanos = 0L
+                stepSimulation(1f / 60f)
+                renderFrame(frameTimeNanos)
             }
         }
 
-        // 5 distinct villager NPCs (2 stationary shopkeepers + 3 strolling neighbors)
-        npcController.resetToHome()
-        npcRenderer = NpcRenderer(eng, scn, loader).also { nr ->
-            nr.syncFromController(
-                controller = npcController,
-                cameraX = VillageConstants.SPAWN_X,
-                cameraZ = VillageConstants.SPAWN_Z,
-                frameTick = 0,
-                lodProfile = initialLodProfile,
-                forceAll = true,
-            )
+        if (destroyed.get()) return
+        onLoadProgress(progress, stage)
+        if (stage == SceneLoadStage.FINALIZING) {
+            onReady()
+            emitHudSnapshot()
         }
-        lod.update(0f, VillageConstants.SPAWN_X, VillageConstants.SPAWN_Z, graphicsQuality, force = true)
-
-        loader.releaseStagingMemory()
     }
 
     private fun pickNextWeather(): WeatherType {
@@ -952,13 +1140,20 @@ class FilamentVillageEngine(
     }
 
     fun destroy() {
-        if (isDestroyed) return
-        isDestroyed = true
+        if (!destroyed.compareAndSet(false, true)) return
         isResumed = false
+        ioScope.cancel()
         choreographer.removeFrameCallback(this)
-        val eng = engine ?: return
+        mainHandler.removeCallbacksAndMessages(null)
+        val eng = engine ?: run {
+            runCatching { displayHelper?.detach() }
+            displayHelper = null
+            runCatching { uiHelper.detach() }
+            return
+        }
         val scn = scene
         runCatching { displayHelper?.detach() }
+        displayHelper = null
         runCatching { uiHelper.detach() }
         wettableMaterials.clear()
         if (scn != null) {
@@ -1007,13 +1202,43 @@ class FilamentVillageEngine(
 
     companion object {
         private const val TAG = "FilamentVillageEngine"
-        private val nativeInitialized = AtomicBoolean(false)
+        private const val GLES_3_0_VERSION = 0x00030000
+        private val nativeInitLock = Any()
+        @Volatile
+        private var nativeInitialized = false
+
+        /**
+         * Ordered 10-stage Main-Thread upload schedule executed one stage per Choreographer frame
+         * after background I/O prefetch completes at 0.25f.
+         */
+        val LOAD_STAGES: List<Pair<SceneLoadStage, Float>> = listOf(
+            SceneLoadStage.TERRAIN to 0.33f,
+            SceneLoadStage.HOMESTEAD to 0.42f,
+            SceneLoadStage.BUILDINGS to 0.50f,
+            SceneLoadStage.FARMLAND to 0.60f,
+            SceneLoadStage.FOLIAGE to 0.68f,
+            SceneLoadStage.TREES to 0.76f,
+            SceneLoadStage.ANIMALS to 0.84f,
+            SceneLoadStage.DRESSING to 0.90f,
+            SceneLoadStage.CHARACTERS to 0.96f,
+            SceneLoadStage.FINALIZING to 1.00f,
+        )
+
+        fun hasOpenGlEs3(context: Context): Boolean {
+            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                ?: return true
+            val reqVersion = activityManager.deviceConfigurationInfo?.reqGlEsVersion ?: return true
+            return reqVersion == 0 || reqVersion >= GLES_3_0_VERSION
+        }
 
         fun ensureNativeInit() {
-            if (nativeInitialized.compareAndSet(false, true)) {
+            if (nativeInitialized) return
+            synchronized(nativeInitLock) {
+                if (nativeInitialized) return
                 Filament.init()
                 Gltfio.init()
                 Utils.init()
+                nativeInitialized = true
             }
         }
     }

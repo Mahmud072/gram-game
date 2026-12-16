@@ -91,6 +91,20 @@ data class InteractableZone(
     val npcId: String? = null,
 )
 
+enum class SceneLoadStage {
+    PREPARING,
+    TERRAIN,
+    HOMESTEAD,
+    BUILDINGS,
+    FARMLAND,
+    FOLIAGE,
+    TREES,
+    ANIMALS,
+    DRESSING,
+    CHARACTERS,
+    FINALIZING,
+}
+
 enum class OverlayScreen {
     MAIN_MENU,
     PLAYING,
@@ -188,8 +202,13 @@ sealed interface UiToast {
 
 data class GameUiState(
     val isInitialized: Boolean = false,
+    val startupError: String? = null,
     val isRendererReady: Boolean = false,
+    val rendererLoadProgress: Float = 0f,
+    val rendererLoadStage: SceneLoadStage = SceneLoadStage.PREPARING,
     val rendererError: String? = null,
+    val rendererUnsupportedGles: Boolean = false,
+    val rendererRetryNonce: Int = 0,
     val overlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val previousOverlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val hasActiveSave: Boolean = false,

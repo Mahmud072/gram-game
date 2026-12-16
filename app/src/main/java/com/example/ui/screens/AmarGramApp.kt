@@ -1,19 +1,43 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,14 +46,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.WeatherType
 import com.example.domain.BuildingIds
 import com.example.domain.ItemIds
 import com.example.domain.NpcIds
 import com.example.domain.OverlayScreen
+import com.example.domain.SceneLoadStage
+import com.example.domain.formatNumberLocalized
 import com.example.engine.render.VillageSurfaceView
 import com.example.ui.i18n.ProvideAppLocale
 import com.example.ui.theme.AmarGramTheme
@@ -49,19 +83,54 @@ fun AmarGramApp(viewModel: GameViewModel) {
     }
 
     AmarGramTheme {
-        ProvideAppLocale(language = state.language) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Single persistent live 3D Filament surface beneath every overlay
-                VillageSurfaceView(
-                    viewModel = viewModel,
-                    isReady = state.isRendererReady,
-                    rendererError = state.rendererError,
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Single persistent live 3D Filament surface mounted outside ProvideAppLocale so
+            // SurfaceView always receives the genuine Activity context rather than a ContextWrapper.
+            VillageSurfaceView(
+                viewModel = viewModel,
+                retryNonce = state.rendererRetryNonce,
+                rendererError = state.rendererError,
+            )
 
-                // Back button during active gameplay opens Pause instead of exiting abruptly
-                if (state.overlay == OverlayScreen.PLAYING) {
-                    BackHandler(onBack = viewModel::openPause)
-                }
+            ProvideAppLocale(language = state.language) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    val startupError = state.startupError
+                    val rendererError = state.rendererError
+                    when {
+                        startupError != null -> FullScreenStartupErrorOverlay(
+                            title = stringResource(R.string.startup_error_title),
+                            primaryMessage = stringResource(R.string.startup_error_save_safe),
+                            secondaryDetail = startupError,
+                            overlayTestTag = "startup_error_overlay",
+                            retryTestTag = "startup_error_retry_button",
+                            onRetry = viewModel::retryStartupInitialization,
+                        )
+                        rendererError != null -> FullScreenStartupErrorOverlay(
+                            title = stringResource(R.string.renderer_error_title),
+                            primaryMessage = if (state.rendererUnsupportedGles) {
+                                stringResource(R.string.renderer_error_gles3)
+                            } else {
+                                stringResource(R.string.renderer_error_hint)
+                            },
+                            secondaryDetail = if (state.rendererUnsupportedGles) {
+                                stringResource(R.string.renderer_error_hint)
+                            } else {
+                                rendererError
+                            },
+                            overlayTestTag = "renderer_error_overlay",
+                            retryTestTag = "renderer_error_retry_button",
+                            onRetry = viewModel::retryRenderer,
+                        )
+                        !state.isRendererReady -> VillageLoadingOverlay(
+                            progress = state.rendererLoadProgress,
+                            stage = state.rendererLoadStage,
+                            isBengali = isBengali,
+                        )
+                        else -> {
+                            // Back button during active gameplay opens Pause instead of exiting abruptly
+                            if (state.overlay == OverlayScreen.PLAYING) {
+                                BackHandler(onBack = viewModel::openPause)
+                            }
 
                 when (state.overlay) {
                     OverlayScreen.MAIN_MENU -> MainMenuOverlay(
@@ -268,7 +337,237 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         }
                     }
                 }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun VillageLoadingOverlay(
+    progress: Float,
+    stage: SceneLoadStage,
+    isBengali: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 160),
+        label = "village_load_progress",
+    )
+    val percent = (clamped * 100f).toInt().coerceIn(0, 100)
+    val colors = MaterialTheme.colorScheme
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        colors.background,
+                        colors.surfaceContainerHigh,
+                        colors.background,
+                    ),
+                ),
+            )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 32.dp, vertical = 24.dp)
+            .testTag("village_loading_overlay"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = colors.primaryContainer.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.45f)),
+            ) {
+                Text(
+                    text = stringResource(R.string.menu_milestone_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.app_title_bangla),
+                style = MaterialTheme.typography.displayLarge,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.app_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(28.dp))
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .testTag("village_loading_progress"),
+                color = colors.tertiary,
+                trackColor = colors.surfaceVariant,
+                strokeCap = StrokeCap.Round,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(stageLabelRes(stage)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "${formatNumberLocalized(percent, isBengali)}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.tertiary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullScreenStartupErrorOverlay(
+    title: String,
+    primaryMessage: String,
+    secondaryDetail: String?,
+    overlayTestTag: String,
+    retryTestTag: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        colors.background,
+                        colors.surfaceContainerHigh,
+                        colors.background,
+                    ),
+                ),
+            )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(24.dp)
+            .testTag(overlayTestTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = colors.surfaceContainerHigh,
+            border = BorderStroke(1.dp, colors.outline),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.error.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, colors.error.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = stringResource(R.string.cd_error),
+                            tint = colors.error,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = primaryMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                if (!secondaryDetail.isNullOrBlank()) {
+                    Text(
+                        text = secondaryDetail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 260.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag(retryTestTag),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_retry),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@StringRes
+private fun stageLabelRes(stage: SceneLoadStage): Int = when (stage) {
+    SceneLoadStage.PREPARING -> R.string.load_stage_preparing
+    SceneLoadStage.TERRAIN -> R.string.load_stage_terrain
+    SceneLoadStage.HOMESTEAD -> R.string.load_stage_homestead
+    SceneLoadStage.BUILDINGS -> R.string.load_stage_buildings
+    SceneLoadStage.FARMLAND -> R.string.load_stage_farmland
+    SceneLoadStage.FOLIAGE -> R.string.load_stage_foliage
+    SceneLoadStage.TREES -> R.string.load_stage_trees
+    SceneLoadStage.ANIMALS -> R.string.load_stage_animals
+    SceneLoadStage.DRESSING -> R.string.load_stage_dressing
+    SceneLoadStage.CHARACTERS -> R.string.load_stage_characters
+    SceneLoadStage.FINALIZING -> R.string.load_stage_finalizing
 }

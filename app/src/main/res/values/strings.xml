@@ -513,4 +513,22 @@
     <string name="npc_tip_ctx_build_coop">Ready for chickens and ducks? Gather bamboo and tin from the Rural Bazar and visit the poultry site to build your coop.</string>
     <string name="npc_tip_ctx_build_cowshed">Your coop is already up! Next, gather bamboo, bricks, and tin sheets to build the cow shed for fresh daily milk.</string>
     <string name="npc_tip_ctx_upgrade_house">With both shelters running well, inspect your main home door to upgrade your family house all the way to a sturdy brick home.</string>
+
+    <!-- Staged 3D loading & startup recovery -->
+    <string name="load_stage_preparing">Preparing village files…</string>
+    <string name="load_stage_terrain">Shaping land, pond, and canal…</string>
+    <string name="load_stage_homestead">Building your homestead…</string>
+    <string name="load_stage_buildings">Placing village houses and bazar…</string>
+    <string name="load_stage_farmland">Preparing farmland and crops…</string>
+    <string name="load_stage_foliage">Planting paddy fields and bamboo…</string>
+    <string name="load_stage_trees">Growing coconut and shade trees…</string>
+    <string name="load_stage_animals">Bringing poultry, cows, and fish…</string>
+    <string name="load_stage_dressing">Arranging boats and lanterns…</string>
+    <string name="load_stage_characters">Welcoming neighbors…</string>
+    <string name="load_stage_finalizing">Finishing final touches…</string>
+    <string name="action_retry">Try Again</string>
+    <string name="renderer_error_gles3">This device does not support OpenGL ES 3.0, which is required to render the 3D village.</string>
+    <string name="renderer_error_hint">Please close other heavy apps or restart your device and try again.</string>
+    <string name="startup_error_title">Could not open local save data</string>
+    <string name="startup_error_save_safe">Your existing saved progress has not been deleted or reset. Please tap Try Again to reload safely.</string>
 </resources>

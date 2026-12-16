@@ -14,7 +14,7 @@ import com.example.ui.screens.AmarGramApp
 import com.example.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
-    private val gameViewModel: GameViewModel by viewModels()
+    private val gameViewModel: GameViewModel by viewModels { GameViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

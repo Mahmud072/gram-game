@@ -513,4 +513,22 @@
     <string name="npc_tip_ctx_build_coop">মুরগি ও হাঁস পালতে চাও? গ্রামীণ বাজার থেকে বাঁশ ও টিন নিয়ে নির্ধারিত জায়গায় মুরগির ঘর তৈরি করো।</string>
     <string name="npc_tip_ctx_build_cowshed">মুরগির ঘর তো হয়েই গেছে! এবার বাঁশ, ইট ও টিন জমিয়ে গোয়ালঘর বানাও—প্রতিদিন তাজা দুধ পাবে।</string>
     <string name="npc_tip_ctx_upgrade_house">দুটো পশুর ঘরই যখন ভালো চলছে, এবার মূল বাড়ির দরজায় গিয়ে ধীরে ধীরে তোমার ঘরটাকে মজবুত পাকা বাড়িতে উন্নত করো।</string>
+
+    <!-- Staged 3D loading & startup recovery -->
+    <string name="load_stage_preparing">গ্রামের ফাইল প্রস্তুত হচ্ছে…</string>
+    <string name="load_stage_terrain">ভূমি, পুকুর ও খাল তৈরি হচ্ছে…</string>
+    <string name="load_stage_homestead">বসতবাড়ি ও খামার ঘর বসছে…</string>
+    <string name="load_stage_buildings">গ্রামের বাড়িঘর ও বাজার সাজছে…</string>
+    <string name="load_stage_farmland">ফসলি জমি ও চারা প্রস্তুত হচ্ছে…</string>
+    <string name="load_stage_foliage">ধানক্ষেত ও বাঁশঝাড় লাগানো হচ্ছে…</string>
+    <string name="load_stage_trees">নারকেল ও ছায়াগাছ বসানো হচ্ছে…</string>
+    <string name="load_stage_animals">হাঁস-মুরগি, গরু ও মাছ আসছে…</string>
+    <string name="load_stage_dressing">নৌকা ও লণ্ঠন সাজানো হচ্ছে…</string>
+    <string name="load_stage_characters">গ্রামবাসীরা এগিয়ে আসছে…</string>
+    <string name="load_stage_finalizing">শেষ মুহূর্তের প্রস্তুতি চলছে…</string>
+    <string name="action_retry">আবার চেষ্টা করুন</string>
+    <string name="renderer_error_gles3">এই ডিভাইসে OpenGL ES 3.0 সাপোর্ট নেই, যা ৩ডি গ্রাম দেখানোর জন্য প্রয়োজন।</string>
+    <string name="renderer_error_hint">অন্য ভারী অ্যাপ বন্ধ করে অথবা ফোন রিস্টার্ট দিয়ে আবার চেষ্টা করুন।</string>
+    <string name="startup_error_title">লোকাল সেভ ডেটা খোলা যায়নি</string>
+    <string name="startup_error_save_safe">আপনার পুরোনো সেভ করা অগ্রগতি মুছে ফেলা বা রিসেট করা হয়নি। নিরাপদে পুনরায় লোড করতে আবার চেষ্টা করুন।</string>
 </resources>

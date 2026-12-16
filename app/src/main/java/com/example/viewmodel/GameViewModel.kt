@@ -1,8 +1,12 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.audio.AudioCue
 import com.example.audio.AudioDuckMode
 import com.example.audio.VillageAudioManager
@@ -38,14 +42,18 @@ import com.example.domain.NpcCatalog
 import com.example.domain.OverlayScreen
 import com.example.domain.PlotQuickAction
 import com.example.domain.SaveStatePayload
+import com.example.domain.SceneLoadStage
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.UiToast
 import com.example.domain.VillageConstants
 import com.example.engine.input.TouchInputState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -89,40 +97,13 @@ class GameViewModel(
     private var hasDirtyProvider: (() -> Boolean)? = null
     private var markSavedCallback: (() -> Unit)? = null
     private var lastObservedWeather: WeatherType = WeatherType.SUNNY
+    private var lastLoadedSnapshot: LoadedSaveSnapshot? = null
+    private var initJob: Job? = null
+    private var dbObserversJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            val initialSettings = repository.ensureInitialized()
-            inputState.sensitivity = initialSettings.controlSensitivity
-            audioManager.updateVolumes(initialSettings.musicVolume, initialSettings.sfxVolume)
-            val existingSave = repository.loadActiveSave()
-            _uiState.update {
-                it.copy(
-                    isInitialized = true,
-                    settings = initialSettings,
-                    hasActiveSave = existingSave != null,
-                    moneyTaka = existingSave?.player?.moneyTaka ?: VillageConstants.STARTING_MONEY_TAKA,
-                    energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
-                )
-            }
-            if (existingSave != null) {
-                lastObservedWeather = existingSave.world.weather
-                dispatchEngine(EngineCommand.LoadSnapshot(existingSave, enterGameplay = false))
-            } else {
-                dispatchEngine(EngineCommand.ApplyGraphics(initialSettings.graphicsQuality))
-                dispatchEngine(EngineCommand.SetCameraMode(initialSettings.cameraMode, animate = false))
-                dispatchEngine(EngineCommand.SetThirdPersonDistance(initialSettings.thirdPersonDistance))
-            }
-            dispatchEngine(EngineCommand.EnterMenuOrbit)
-        }
-
-        viewModelScope.launch {
-            repository.settingsFlow.collectLatest { settings ->
-                inputState.sensitivity = settings.controlSensitivity
-                audioManager.updateVolumes(settings.musicVolume, settings.sfxVolume)
-                _uiState.update { it.copy(settings = settings) }
-            }
-        }
+        loadInitialState()
+        startDatabaseObservers()
 
         viewModelScope.launch {
             _uiState.map { it.overlay }.distinctUntilChanged().collectLatest { overlay ->
@@ -140,64 +121,6 @@ class GameViewModel(
                     OverlayScreen.NPC_DIALOGUE -> AudioDuckMode.OVERLAY
                 }
                 audioManager.setDuckMode(duck)
-            }
-        }
-
-        viewModelScope.launch {
-            repository.hasActiveSaveFlow.collectLatest { hasSave ->
-                _uiState.update { it.copy(hasActiveSave = hasSave) }
-            }
-        }
-
-        viewModelScope.launch {
-            repository.playerFlow.collectLatest { player ->
-                if (player != null) {
-                    _uiState.update {
-                        it.copy(
-                            moneyTaka = player.moneyTaka,
-                            energyCondition = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
-                        )
-                    }
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            repository.inventoryFlow.collectLatest { items ->
-                _uiState.update { it.copy(inventory = items) }
-            }
-        }
-
-        viewModelScope.launch {
-            repository.cropPlotsFlow.collectLatest { plots ->
-                _uiState.update { it.copy(cropPlots = plots) }
-                dispatchEngine(EngineCommand.SyncCropPlots(plots))
-            }
-        }
-
-        viewModelScope.launch {
-            repository.buildingsFlow.collectLatest { buildings ->
-                _uiState.update { it.copy(buildings = buildings) }
-                dispatchEngine(EngineCommand.SyncBuildings(buildings))
-            }
-        }
-
-        viewModelScope.launch {
-            repository.animalsFlow.collectLatest { animals ->
-                _uiState.update { it.copy(animals = animals) }
-                dispatchEngine(EngineCommand.SyncAnimals(animals))
-            }
-        }
-
-        viewModelScope.launch {
-            repository.missionsFlow.collectLatest { missions ->
-                _uiState.update { it.copy(missions = missions) }
-            }
-        }
-
-        viewModelScope.launch {
-            repository.recentTransactionsFlow.collectLatest { txs ->
-                _uiState.update { it.copy(recentTransactions = txs) }
             }
         }
 
@@ -224,6 +147,142 @@ class GameViewModel(
         }
     }
 
+    private fun loadInitialState() {
+        initJob?.cancel()
+        initJob = viewModelScope.launch {
+            try {
+                val initialSettings = repository.ensureInitialized()
+                inputState.sensitivity = initialSettings.controlSensitivity
+                audioManager.updateVolumes(initialSettings.musicVolume, initialSettings.sfxVolume)
+                val existingSave = repository.loadActiveSave()
+                lastLoadedSnapshot = existingSave
+                _uiState.update {
+                    it.copy(
+                        isInitialized = true,
+                        startupError = null,
+                        settings = initialSettings,
+                        hasActiveSave = existingSave != null,
+                        moneyTaka = existingSave?.player?.moneyTaka ?: VillageConstants.STARTING_MONEY_TAKA,
+                        energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
+                    )
+                }
+                if (existingSave != null) {
+                    lastObservedWeather = existingSave.world.weather
+                    dispatchEngine(EngineCommand.LoadSnapshot(existingSave, enterGameplay = false))
+                } else {
+                    dispatchEngine(EngineCommand.ApplyGraphics(initialSettings.graphicsQuality))
+                    dispatchEngine(EngineCommand.SetCameraMode(initialSettings.cameraMode, animate = false))
+                    dispatchEngine(EngineCommand.SetThirdPersonDistance(initialSettings.thirdPersonDistance))
+                }
+                dispatchEngine(EngineCommand.EnterMenuOrbit)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                reportDatabaseStartupError("initial load", t)
+            }
+        }
+    }
+
+    private fun startDatabaseObservers() {
+        dbObserversJob?.cancel()
+        dbObserversJob = viewModelScope.launch {
+            launch {
+                repository.settingsFlow
+                    .catch { reportDatabaseStartupError("settingsFlow", it) }
+                    .collectLatest { settings ->
+                        inputState.sensitivity = settings.controlSensitivity
+                        audioManager.updateVolumes(settings.musicVolume, settings.sfxVolume)
+                        _uiState.update { it.copy(settings = settings) }
+                    }
+            }
+            launch {
+                repository.hasActiveSaveFlow
+                    .catch { reportDatabaseStartupError("hasActiveSaveFlow", it) }
+                    .collectLatest { hasSave ->
+                        _uiState.update { it.copy(hasActiveSave = hasSave) }
+                    }
+            }
+            launch {
+                repository.playerFlow
+                    .catch { reportDatabaseStartupError("playerFlow", it) }
+                    .collectLatest { player ->
+                        if (player != null) {
+                            _uiState.update {
+                                it.copy(
+                                    moneyTaka = player.moneyTaka,
+                                    energyCondition = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
+                                )
+                            }
+                        }
+                    }
+            }
+            launch {
+                repository.inventoryFlow
+                    .catch { reportDatabaseStartupError("inventoryFlow", it) }
+                    .collectLatest { items ->
+                        _uiState.update { it.copy(inventory = items) }
+                    }
+            }
+            launch {
+                repository.cropPlotsFlow
+                    .catch { reportDatabaseStartupError("cropPlotsFlow", it) }
+                    .collectLatest { plots ->
+                        _uiState.update { it.copy(cropPlots = plots) }
+                        dispatchEngine(EngineCommand.SyncCropPlots(plots))
+                    }
+            }
+            launch {
+                repository.buildingsFlow
+                    .catch { reportDatabaseStartupError("buildingsFlow", it) }
+                    .collectLatest { buildings ->
+                        _uiState.update { it.copy(buildings = buildings) }
+                        dispatchEngine(EngineCommand.SyncBuildings(buildings))
+                    }
+            }
+            launch {
+                repository.animalsFlow
+                    .catch { reportDatabaseStartupError("animalsFlow", it) }
+                    .collectLatest { animals ->
+                        _uiState.update { it.copy(animals = animals) }
+                        dispatchEngine(EngineCommand.SyncAnimals(animals))
+                    }
+            }
+            launch {
+                repository.missionsFlow
+                    .catch { reportDatabaseStartupError("missionsFlow", it) }
+                    .collectLatest { missions ->
+                        _uiState.update { it.copy(missions = missions) }
+                    }
+            }
+            launch {
+                repository.recentTransactionsFlow
+                    .catch { reportDatabaseStartupError("recentTransactionsFlow", it) }
+                    .collectLatest { txs ->
+                        _uiState.update { it.copy(recentTransactions = txs) }
+                    }
+            }
+        }
+    }
+
+    private fun reportDatabaseStartupError(source: String, throwable: Throwable) {
+        Log.e(TAG, "Non-destructive database error during $source", throwable)
+        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
+        _uiState.update { state ->
+            if (state.startupError == null) {
+                state.copy(startupError = detail)
+            } else {
+                state
+            }
+        }
+    }
+
+    fun retryStartupInitialization() {
+        if (_uiState.value.startupError == null && _uiState.value.isInitialized) return
+        _uiState.update { it.copy(startupError = null) }
+        startDatabaseObservers()
+        loadInitialState()
+    }
+
     fun bindEngine(
         onCommand: (EngineCommand) -> Unit,
         capturePayload: () -> SaveStatePayload?,
@@ -234,12 +293,38 @@ class GameViewModel(
         capturePayloadProvider = capturePayload
         hasDirtyProvider = hasDirty
         markSavedCallback = markSaved
+        var replayedSnapshot = false
         if (pendingCommands.isNotEmpty()) {
             val copy = pendingCommands.toList()
             pendingCommands.clear()
-            copy.forEach(onCommand)
+            for (cmd in copy) {
+                if (cmd is EngineCommand.LoadSnapshot) replayedSnapshot = true
+                onCommand(cmd)
+            }
         }
         val snapshot = _uiState.value
+        if (snapshot.isInitialized && !replayedSnapshot) {
+            onCommand(EngineCommand.ApplyGraphics(snapshot.settings.graphicsQuality))
+            onCommand(EngineCommand.SetCameraMode(snapshot.settings.cameraMode, animate = false))
+            onCommand(EngineCommand.SetThirdPersonDistance(snapshot.settings.thirdPersonDistance))
+            val saved = lastLoadedSnapshot
+            if (saved != null) {
+                onCommand(
+                    EngineCommand.LoadSnapshot(
+                        snapshot = saved.copy(settings = snapshot.settings),
+                        enterGameplay = snapshot.overlay != OverlayScreen.MAIN_MENU,
+                    )
+                )
+            }
+            when (snapshot.overlay) {
+                OverlayScreen.MAIN_MENU -> onCommand(EngineCommand.EnterMenuOrbit)
+                OverlayScreen.PLAYING -> onCommand(EngineCommand.SetPaused(false))
+                else -> onCommand(EngineCommand.SetPaused(true))
+            }
+            if (snapshot.overlay == OverlayScreen.NPC_DIALOGUE) {
+                snapshot.activeNpcId?.let { onCommand(EngineCommand.SetActiveTalkNpc(it)) }
+            }
+        }
         if (snapshot.cropPlots.isNotEmpty()) {
             onCommand(EngineCommand.SyncCropPlots(snapshot.cropPlots))
         }
@@ -256,12 +341,50 @@ class GameViewModel(
         markSavedCallback = null
     }
 
-    fun onRendererReady() {
-        _uiState.update { it.copy(isRendererReady = true, rendererError = null) }
+    fun onRendererLoadProgress(progress: Float, stage: SceneLoadStage) {
+        val clamped = progress.coerceIn(0f, 1f)
+        _uiState.update { state ->
+            if (state.isRendererReady || state.rendererError != null) {
+                state
+            } else {
+                state.copy(rendererLoadProgress = clamped, rendererLoadStage = stage)
+            }
+        }
     }
 
-    fun onRendererError(message: String) {
-        _uiState.update { it.copy(isRendererReady = false, rendererError = message) }
+    fun onRendererReady() {
+        _uiState.update {
+            it.copy(
+                isRendererReady = true,
+                rendererLoadProgress = 1f,
+                rendererLoadStage = SceneLoadStage.FINALIZING,
+                rendererError = null,
+                rendererUnsupportedGles = false,
+            )
+        }
+    }
+
+    fun onRendererError(message: String, unsupportedGles: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                isRendererReady = false,
+                rendererError = message,
+                rendererUnsupportedGles = unsupportedGles,
+            )
+        }
+    }
+
+    fun retryRenderer() {
+        _uiState.update {
+            it.copy(
+                isRendererReady = false,
+                rendererLoadProgress = 0f,
+                rendererLoadStage = SceneLoadStage.PREPARING,
+                rendererError = null,
+                rendererUnsupportedGles = false,
+                rendererRetryNonce = it.rendererRetryNonce + 1,
+            )
+        }
     }
 
     fun onHudSnapshot(snapshot: SimulationHudSnapshot) {
@@ -768,6 +891,7 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         viewModelScope.launch {
             val snapshot = repository.loadActiveSave() ?: return@launch
+            lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
@@ -803,6 +927,7 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         viewModelScope.launch {
             val snapshot = repository.startNewGame()
+            lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
@@ -1107,6 +1232,24 @@ class GameViewModel(
         val payload = capturePayloadProvider?.invoke() ?: return
         val saved = repository.saveProgress(payload)
         if (saved) {
+            lastLoadedSnapshot = lastLoadedSnapshot?.let { existing ->
+                existing.copy(
+                    player = existing.player.copy(
+                        posX = payload.posX,
+                        posY = payload.posY,
+                        posZ = payload.posZ,
+                        yawDegrees = payload.yawDegrees,
+                    ),
+                    world = existing.world.copy(
+                        currentDay = payload.currentDay,
+                        timeOfDayMinutes = payload.timeOfDayMinutes,
+                        weather = payload.weather,
+                        weatherDurationLeftMinutes = payload.weatherDurationLeftMinutes,
+                        totalElapsedGameMinutes = payload.totalElapsedGameMinutes,
+                    ),
+                    settings = _uiState.value.settings,
+                )
+            }
             markSavedCallback?.invoke()
             if (showToast) emitToast(UiToast.Saved)
         }
@@ -1128,5 +1271,31 @@ class GameViewModel(
     override fun onCleared() {
         super.onCleared()
         audioManager.release()
+    }
+
+    companion object {
+        private const val TAG = "GameViewModel"
+
+        /**
+         * Reflection-free factory safe under R8/ProGuard and Activity recreation.
+         * Reuses the process-wide [AmarGramDatabase] singleton without creating duplicate instances.
+         */
+        val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+                require(modelClass.isAssignableFrom(GameViewModel::class.java)) {
+                    "Unsupported ViewModel class: ${modelClass.name}"
+                }
+                val application = checkNotNull(
+                    extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                ) {
+                    "AndroidViewModelFactory.APPLICATION_KEY is missing from CreationExtras"
+                }
+                return GameViewModel(
+                    application = application,
+                    repository = GameRepository(AmarGramDatabase.getInstance(application)),
+                ) as T
+            }
+        }
     }
 }

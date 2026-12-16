@@ -12,7 +12,7 @@
 ## 1. Automated Build & Verification Results
 
 ### 1.1 Android Build (`compile_applet`)
-- **Status:** **PASSED** (`Build succeeded - the applet is compiled`, passed on attempt 2 after resolving the two API-signature mismatches listed below)
+- **Status:** **PASSED** (`Build succeeded - the applet is compiled` — passed on attempt 1 after the startup crash fix, staged loading, and retry overlay update)
 - **Verified artifacts & packaging:**
   - Debug APK (`versionCode = 5`, `versionName = "0.4.0-m4"`) compiled cleanly with all 63 `.glb` models, bundled textures, and 17 `.ogg` audio clips.
   - Room schema v3 (`1.json`, `2.json`, `3.json`) remained untouched with no schema bump required.
@@ -23,8 +23,17 @@
   3. Updated `BuildingEntity` constructor calls in `Milestone4VillageLifeTest.kt` to pass `Float` `worldX` and `worldZ` arguments matching `GameEntities.kt`.
   4. *(Prior Milestone 4.0 draft check: removed a duplicate `about_description` entry in `values/strings.xml` before final parity verification.)*
 
-### 1.2 Local JVM & Robolectric Unit Tests (`:app:testDebugUnitTest`)
-- **Status:** **PASSED** — **35 / 35 tests passed** (0 failed, 0 errors, 0 skipped, `BUILD SUCCESSFUL in 24s`)
+### 1.2 Startup Crash Fix & Staged 3D Loading Summary (2026-12-16)
+- **Confirmed P0 root cause (`javap` bytecode audit):** `GameViewModel`'s primary constructor used a Kotlin default parameter `(Application, GameRepository = ...)` without a generated `GameViewModel(Application)` bytecode overload, so `MainActivity`'s `by viewModels()` fell through `SavedStateViewModelFactory` → `AndroidViewModelFactory.create(Class, Application)` and threw `NoSuchMethodException` / `RuntimeException("Cannot create an instance of class com.example.viewmodel.GameViewModel")` on cold launch.
+- **Applied fixes (preserving Room Schema v3, existing saves, signing config, manifest, and all gameplay systems):**
+  - Added a reflection-free `GameViewModel.Factory` (reading `AndroidViewModelFactory.APPLICATION_KEY` from `CreationExtras` and sharing `AmarGramDatabase.getInstance(application)`) and wired `by viewModels { GameViewModel.Factory }` in `MainActivity`.
+  - Wrapped `GameViewModel` initial DB load and all 9 Room `Flow` observers with non-destructive `try/catch` / `.catch` routing to `startupError` (never deleting or resetting local saves) plus `retryStartupInitialization()`; cached `lastLoadedSnapshot` and replayed full engine state on `bindEngine()` after retry or Activity recreation.
+  - Hardened `FilamentVillageEngine` with an OpenGL ES 3.0 pre-check (`hasOpenGlEs3`), `synchronized` `ensureNativeInit()`, immediate reverse-order cleanup on partial init/callback/frame failures, null-safe `surfaceView.display` and `DisplayHelper(appContext)`, guarded `UiHelper.RendererCallback` and `renderFrame`, reusable `fogColorScratch`, and `hasAppliedSave` guard so saved player positions are never overwritten by default spawn.
+  - Replaced synchronous `AndroidView.factory` loading with cancellable `Dispatchers.IO` direct-`ByteBuffer` prefetch (`VillageAssetLoader.prefetchOnIo`, 62 unique `.glb` + textures, zero Filament JNI calls off Main Thread) followed by a 10-stage per-frame `Choreographer` Main-Thread upload (`0.33f → 1.00f`) covering all 65 GLB load calls.
+  - Removed the duplicate manual `onResume()` after `lifecycle.addObserver(observer)` in `VillageSurfaceView`, added `retryNonce` engine/surface recreation, moved `VillageSurfaceView` outside `ProvideAppLocale` in `AmarGramApp` so it receives the genuine Activity context, and added localized full-screen `startupError` + Retry, `rendererError` + Retry (hiding `MainMenuOverlay` and gameplay overlays), and staged loading progress overlays.
+
+### 1.3 Local JVM & Robolectric Unit Tests (`:app:testDebugUnitTest`)
+- **Status:** **PASSED** — **40 / 40 tests passed** (0 failed, 0 errors, 0 skipped, `BUILD SUCCESSFUL in 36s`)
 - **Command used** (using Google's Maven Central mirror to avoid `repo1.maven.org` HTTP `429` rate limits while resolving Robolectric's SDK 36 runtime jar):
   ```bash
   ./gradlew :app:testDebugUnitTest \
@@ -32,31 +41,32 @@
     -ProbolectricRepoId=mavenCentral
   ```
 - **Test suite breakdown (verified from `app/build/test-results/testDebugUnitTest/*.xml`):**
-  - `com.example.Milestone4VillageLifeTest` (Robolectric SDK 36) — **6 / 6 passed** (`1.096s`)
+  - `com.example.StartupAndViewModelTest` (Robolectric SDK 36) — **5 / 5 passed** (`7.212s`)
+    - `gameViewModelFactoryCreatesSingleInstanceAndSharesDatabaseSingleton` (verifies `GameViewModel.Factory` returns the same instance in one `ViewModelStore`, shares the `AmarGramDatabase.getInstance` singleton, and rejects invalid classes or missing `APPLICATION_KEY`)
+    - `mainActivityLaunchesAndRecreatesWithoutCrashKeepingSameViewModel` (runs `Robolectric.buildActivity(MainActivity::class.java).setup()` and `recreate()`, asserting no crash and `assertSame` `GameViewModel` across recreation)
+    - `mainActivityHandlesMissingNativeFilamentGracefullyAndSupportsRetry` (confirms missing native Filament libraries on JVM set `rendererError` without crashing, and `retryRenderer()` resets progress/stage/flags, increments `rendererRetryNonce`, and retries safely on recomposition)
+    - `startupDatabaseFailureSetsStartupErrorWithoutCrashingOrDeletingData` (seeds a real on-disk Room DB at Day 7 / `(9.5, -4.25)`, closes it to force startup query failure, confirms `startupError` is set without crashing, and reopens the file to confirm all saved progress remains intact)
+    - `stagedLoadingPlanAndPrefetchManifestAreMonotonicAndComplete` (verifies 10 distinct strictly increasing `LOAD_STAGES` from `> 0.25f` to `1.0f`, all 62 unique GLB paths exist in `assets/`, `prefetchOnIo` returns 62 direct GLB buffers and textures with monotonic progress, and `isCancelled = { true }` aborts cleanly)
+  - `com.example.Milestone4VillageLifeTest` (Robolectric SDK 36) — **6 / 6 passed** (`1.875s`)
     - `allThirteenMilestone4GlbsExistWithValidBinaryHeaders` (loads all 13 new Milestone 4 `.glb` assets and verifies `glTF` magic, v2 header, and exact byte length, plus PNG signatures for `tex_straw_albedo.png` and `tex_terracotta_albedo.png`)
     - `npcSimulationKeepsShopkeepersStationaryAndWalkersClearOfObstacles` (simulates 180s at `dt = 0.05s` across dry and rainy ticks with fully upgraded buildings; confirms 2 stationary shopkeepers never drift, 3 walking villagers stay finite/in-bounds/out of deep water/clear of colliders and cover `> 10m`, `findNearestWalkingNpcId` resolves properly, and active conversation freezes stride while turning smoothly toward the player)
     - `npcDialogueCoversAllPeriodsWeatherStoriesAndContextTips` (verifies EN/BN non-blank names, roles, greetings across all `DayPeriod`s and `SUNNY`/`RAINY` weather, 3 wrapping micro-stories per NPC, priority ordering of live progress-aware context tips over the 2 evergreen tips per NPC, and stall-linked NPC lookups for `tea_stall` and `market_stall`)
     - `lodPolicyIsMonotonicAndHysteresisPreventsBoundaryFlicker` (verifies monotonic `LOW < MEDIUM < HIGH` cutoffs, point-light budgets `0 / 3 / 5`, `HIGH`-only bloom, far clip, shadow-caster cutoff, animation-throttle distance, `±3m` visibility hysteresis band, and alternate-frame distant animation throttling)
     - `nightLightingPlannerRampsSmoothlyAndRespectsWeather` (verifies midday zero glow, midnight full glow, monotonic dusk ramp and dawn fade, cloudy/rainy twilight warmth boost, and gently bounded candle flicker)
     - `dressingPropCollidersStayClearOfSpawnPlotsBridgeAndBoatsFloatOverWater` (verifies all prop colliders have `blocksCamera = false`, stay clear of player spawn, all 8 crop plots, and the bamboo bridge; confirms both dingi boats float over water with the pond boat outside the `0.56` fish swim radius; confirms 8 uniquely prioritized lantern posts, 11 fixed glowing windows, and 2 Main House windows per level `1..3`)
-  - `com.example.AudioSystemTest` (Robolectric SDK 36) — **5 / 5 passed** (`0.474s`)
-  - `com.example.Milestone3HomesteadTest` (Robolectric SDK 36) — **7 / 7 passed** (`0.935s`)
-  - `com.example.Milestone2FarmingAndMarketTest` (Robolectric SDK 36) — **6 / 6 passed** (`0.714s`) *(including non-destructive v1 → v2 → v3 migration chain)*
-  - `com.example.VillageMathAndCameraTest` (JVM) — **5 / 5 passed** (`0.028s`)
-  - `com.example.AmarGramDatabaseTest` (Robolectric SDK 36) — **4 / 4 passed** (`11.562s`)
-  - `com.example.ExampleRobolectricTest` (Robolectric SDK 36) — **1 / 1 passed** (`0.051s`)
-  - `com.example.ExampleUnitTest` (JVM) — **1 / 1 passed** (`0.001s`)
+  - `com.example.AudioSystemTest` (Robolectric SDK 36) — **5 / 5 passed** (`1.244s`)
+  - `com.example.Milestone3HomesteadTest` (Robolectric SDK 36) — **7 / 7 passed** (`2.222s`)
+  - `com.example.Milestone2FarmingAndMarketTest` (Robolectric SDK 36) — **6 / 6 passed** (`1.54s`) *(including non-destructive v1 → v2 → v3 migration chain)*
+  - `com.example.VillageMathAndCameraTest` (JVM) — **5 / 5 passed** (`0.036s`)
+  - `com.example.AmarGramDatabaseTest` (Robolectric SDK 36) — **4 / 4 passed** (`14.257s`)
+  - `com.example.ExampleRobolectricTest` (Robolectric SDK 36) — **1 / 1 passed** (`0.094s`)
+  - `com.example.ExampleUnitTest` (JVM) — **1 / 1 passed** (`0.002s`)
 
-### 1.3 Static, Localization & Asset Checks
-- **3D model & texture check (`python3 tools/generate_milestone4_assets.py` + `app/src/main/assets/`):**
-  - Validated **63** starter binary glTF 2.0 `.glb` files (**3681.7 KB** generator total; **3698 KB** on disk via `du -sk`, **0** missing textures) — 50 existing Milestone 1–3 `.glb`s untouched plus **13** new Milestone 4 `.glb`s:
-    - **5 villager NPCs:** `npc_tea_keeper.glb` (`474` tris, `45.6 KB`), `npc_shopkeeper.glb` (`492` tris, `46.8 KB`), `npc_farmer.glb` (`552` tris, `53.3 KB`), `npc_villager_elder.glb` (`474` tris, `44.8 KB`), `npc_villager_woman.glb` (`556` tris, `49.3 KB`).
-    - **8 props, boats & night-lighting meshes:** `dingi_boat.glb` (`120` tris, `16.3 KB`), `haystack.glb` (`162` tris, `15.1 KB`), `clay_pots.glb` (`320` tris, `18.9 KB`), `tube_well.glb` (`162` tris, `17.7 KB`), `wooden_bench.glb` (`120` tris, `14.3 KB`), `market_baskets.glb` (`381` tris, `25.4 KB`), `lantern_post.glb` (`257` tris, `20.6 KB`), `window_glow.glb` (`2` tris, `1.4 KB`).
-  - **2 new starter PBR textures:** `tex_straw_albedo.png` and `tex_terracotta_albedo.png` (PNG signatures validated in unit tests).
+### 1.4 Static, Localization & Asset Checks
+- **3D model & texture check (unchanged from Milestone 4):** **63** starter binary glTF 2.0 `.glb` files (**3681.7 KB** generator total; **3698 KB** on disk; 62 loaded at startup via `STAGE_PREFETCH_GLB_PATHS` across 65 load calls; **0** missing textures) plus **32** texture files under `app/src/main/assets/textures/`.
 - **Audio asset check (unchanged from Milestone 3.1):** **17 / 17** Ogg Vorbis `.ogg` files (**516.6 KB** payload total; **523 KB** on disk via `du -sk`, `44.1 kHz`, 5 stereo looping ambience tracks + 12 mono one-shot SFX) plus `README.txt`.
-- **Localization parity (`grep` + sorted key `diff`):** **449** unique `<string>` entries in `values/strings.xml` and **449** matching unique entries in `values-bn/strings.xml` (`KEYS_MATCH`, **0** duplicates, **0** key mismatches; 88 new Milestone 4 strings added plus 4 updated).
-- **Stale string grep (`0.3.1|০.৩.১|Milestone 3 ·|মাইলস্টোন ৩ ·|arrive in Milestone 4|মাইলস্টোন ৪-এ যুক্ত হবে`):** **0** matches remaining.
-- **Offline & storage constraint grep (`app/src/main/java`):** Confirmed **0** occurrences of `SharedPreferences`, `DataStore`, `com.google.firebase`, `Firebase`, `supabase`, `GEMINI_API_KEY`, or `fallbackToDestructiveMigration`.
+- **Localization parity (`grep` + sorted key `diff`):** **465** unique `<string>` entries in `values/strings.xml` and **465** matching unique entries in `values-bn/strings.xml` (`KEYS_MATCH`, **0** duplicates, **0** key mismatches; 16 new staged-loading & startup-recovery strings added on top of Milestone 4's 449).
+- **Offline & storage constraint grep (`app/src/main/java`):** Confirmed **0** occurrences of `SharedPreferences`, `preferencesDataStore`, `DataStore`, `com.google.firebase`, `Firebase`, `supabase`, `GEMINI_API_KEY`, or `fallbackToDestructiveMigration`.
 - **Theming grep (`app/src/main/java`):** Confirmed **0** hardcoded `Color(0x...)` literals outside `app/src/main/java/com/example/ui/theme/Color.kt`.
 - **Permissions:** `AndroidManifest.xml` declares **0** `<uses-permission>` tags and keeps `android:allowBackup="false"`.
 
@@ -66,6 +76,11 @@
 
 Because this build environment has **no Android emulator, GPU, speaker/audio hardware, or ADB access**, the following items have **not** been executed, heard, or visually inspected and **must** be verified manually on the streaming emulator or a physical Android phone:
 
+0. **Cold launch, staged loading, resume & recovery (2026-12-16 startup fix):**
+   - Perform a cold launch on the streaming emulator or a physical Android phone and verify the app opens directly into the localized full-screen loading overlay (with no immediate crash) and smoothly advances through the 10 loading stages (`0% → 100%`) before revealing `MainMenuOverlay` over the orbiting 3D village without a blank first frame.
+   - Press Home / switch apps partway through loading and return to verify staged loading pauses cleanly and resumes from the same stage without duplicate audio resume or ANR.
+   - Launch with an existing saved game (including rainy weather and upgraded Main House / shelters / crops / animals) and confirm the player spawns at the exact saved position (not reset to default spawn) with correct wet surfaces and synced 3D objects.
+   - On an OpenGL ES 2.0-only device (or after simulating renderer failure), verify the full-screen error overlay completely hides `MainMenuOverlay`, displays the localized message, and retries cleanly when tapping **Try Again / আবার চেষ্টা করুন**.
 1. **Villager NPCs, outfits & locomotion (Milestone 4):**
    - Inspect all 5 villagers (Karim Chacha, Rahim Mia, Malek Bhai, Shamsul Kaku, Amina Khala) for foot grounding, proportions, distinctive starter outfits, and Amina's reduced saree leg stride (`legStrideScale`).
    - Confirm Karim and Rahim stay cleanly behind the Tea Stall and Rural Bazar counters and glance toward nearby visitors within `±58°` without clipping counters or stealing primary stall interaction focus.
