@@ -20,20 +20,30 @@ import com.example.data.db.CropPlotEntity
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.WeatherType
 import com.example.data.repository.CustomCharacterRepository
+import com.example.data.repository.StartupSafetyGuard
 import com.example.domain.BangladeshSeason
 import com.example.domain.BuildingIds
+import com.example.domain.CharacterActionAnim
 import com.example.domain.CharacterSlotCatalog
 import com.example.domain.CharacterSlotId
 import com.example.domain.FxBurstType
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
+import com.example.domain.ItemIds
+import com.example.domain.LiveFishingEngine
+import com.example.domain.LiveFishingEvent
+import com.example.domain.LiveFishingHudState
+import com.example.domain.LiveFishingPhase
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.NpcCatalog
 import com.example.domain.PhotoFilter
+import com.example.domain.ReticleStatus
 import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
 import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
+import com.example.domain.SubCellFarmingEngine
+import com.example.domain.TargetedSubCell
 import com.example.domain.VillageConstants
 import com.example.engine.atmosphere.AtmosphereController
 import com.example.engine.atmosphere.AtmosphereLighting
@@ -62,7 +72,6 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.Skybox
 import com.google.android.filament.SwapChain
-import com.google.android.filament.Texture
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
@@ -70,7 +79,6 @@ import com.google.android.filament.android.UiHelper
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 import com.google.android.filament.gltfio.Gltfio
-import com.google.android.filament.utils.Utils
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -99,6 +107,11 @@ class FilamentVillageEngine(
     private val onHudUpdated: (SimulationHudSnapshot) -> Unit,
     private val onInteractTriggered: (InteractableZone) -> Unit,
     private val onCustomCharacterLoadFailed: (String) -> Unit = {},
+    private val initialSafeMode: Boolean = false,
+    private val startupGuard: StartupSafetyGuard? = null,
+    private val onStartupHealthy: () -> Unit = {},
+    private val onLiveFishingChanged: (LiveFishingHudState?) -> Unit = {},
+    private val onLiveFishingEvent: (LiveFishingEvent, Boolean) -> Unit = { _, _ -> },
 ) : Choreographer.FrameCallback {
 
     private val appContext = context.applicationContext
@@ -118,11 +131,9 @@ class FilamentVillageEngine(
     private var assetLoader: VillageAssetLoader? = null
 
     private var sunEntity: Int = 0
+    private var sunCastsShadows: Boolean = false
     private var sunHighShadows: Boolean = false
     private var indirectLight: IndirectLight? = null
-    private var indirectLightHasReflections: Boolean = false
-    private var reflectionCubemap: Texture? = null
-    private var reflectionBuildAttempted: Boolean = false
     private var colorGrading: ColorGrading? = null
     private var colorGradingQuality: GraphicsQuality? = null
     private val shScratch = FloatArray(27)
@@ -130,6 +141,7 @@ class FilamentVillageEngine(
     private var hasAppliedSh: Boolean = false
     private var skybox: Skybox? = null
     private var playerAsset: FilamentAsset? = null
+    private var playerAssetVisible: Boolean = true
     private var isPlayerCustomLoaded: Boolean = false
     private var characterAnimator: CharacterAnimator? = null
     private var rainAsset: FilamentAsset? = null
@@ -146,6 +158,8 @@ class FilamentVillageEngine(
     private var dressingRenderer: VillageDressingRenderer? = null
     private var celestialRenderer: CelestialAndSkyRenderer? = null
     private var particleRenderer: VillageParticleRenderer? = null
+    private var heldToolRenderer: HeldToolRenderer? = null
+    private var liveFishingRenderer: LiveFishingRenderer? = null
     private var waterAsset: FilamentAsset? = null
     private var attachedSurfaceRef: WeakReference<SurfaceView>? = null
     private var activeColliders: List<AabbCollider> = VillageLayout.staticColliders
@@ -164,7 +178,6 @@ class FilamentVillageEngine(
     private val swayScratch = FloatArray(2)
 
     private val wettableMaterials = mutableListOf<MaterialInstance>()
-    private val tinMaterials = mutableListOf<MaterialInstance>()
     private var lastAppliedWetness = -1f
 
     private val characterController = CharacterController()
@@ -210,7 +223,15 @@ class FilamentVillageEngine(
     private var isSceneLoaded: Boolean = false
     private var nextLoadStageIndex: Int = 0
     private var hasAppliedSave: Boolean = false
-    private var graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM
+    private var safeModeActive: Boolean = initialSafeMode
+    private var requestedQuality: GraphicsQuality = GraphicsQuality.MEDIUM
+    private var hasReceivedQualitySetting: Boolean = false
+    private var graphicsQuality: GraphicsQuality = GraphicsQuality.LOW
+    private var healthyFramesRendered: Int = 0
+    private var enhancedQualityPromoted: Boolean = false
+    private var enhancedFramesRendered: Int = 0
+    private var startupMarkedHealthy: Boolean = false
+    private var lastBreadcrumbStage: String = "INIT"
     private var activeTalkNpcId: String? = null
     private var lastViewportAspect: Double = 0.0
     private var frameTick: Int = 0
@@ -222,6 +243,13 @@ class FilamentVillageEngine(
     private var lastFps: Int = 0
     private var currentInteractable: InteractableZone? = null
     private var currentNearbyNpcId: String? = null
+    private val liveFishingEngine = LiveFishingEngine()
+    private var selectedToolId: String = ItemIds.TOOL_HAND
+    private var currentTargetedSubCell: TargetedSubCell? = null
+    private var currentCanCastFishingRod: Boolean = false
+    private var lastEmittedFishingPhase: LiveFishingPhase = LiveFishingPhase.IDLE
+    private var fishingHudAccumulator: Float = 0f
+    private var fishingRippleAccumulator: Float = 0f
 
     private val lookScratch = FloatArray(2)
     private val matScratch = FloatArray(16)
@@ -229,10 +257,30 @@ class FilamentVillageEngine(
     private val fogColorScratch = FloatArray(3)
     private val clearScratch = Renderer.ClearOptions()
 
+    private fun recordStage(stage: String) {
+        lastBreadcrumbStage = stage
+        if (!startupMarkedHealthy) {
+            startupGuard?.recordBootStage(stage)
+        }
+    }
+
+    private fun canApplyEnhancedQuality(): Boolean =
+        !safeModeActive &&
+            swapChain != null &&
+            (startupMarkedHealthy || enhancedQualityPromoted || healthyFramesRendered >= BASELINE_FRAMES_BEFORE_ENHANCE)
+
+    private fun markHealthyLocked() {
+        if (startupMarkedHealthy) return
+        startupMarkedHealthy = true
+        startupGuard?.markStartupHealthy()
+        onStartupHealthy()
+    }
+
     fun attach(surfaceView: SurfaceView) {
         if (engine != null || destroyed.get()) return
         if (!hasOpenGlEs3(appContext)) {
             Log.e(TAG, "Device does not report OpenGL ES 3.0 support")
+            startupGuard?.recordCaughtMessage("renderer:gles_check", "OpenGL ES 3.0 is required")
             val shouldReport = errorReported.compareAndSet(false, true)
             destroy()
             if (shouldReport) {
@@ -241,8 +289,10 @@ class FilamentVillageEngine(
             return
         }
         try {
+            recordStage("ATTACH_START")
             onLoadProgress(0.05f, SceneLoadStage.PREPARING)
             ensureNativeInit()
+            recordStage("ENGINE_CREATE")
             val eng = Engine.create()
             engine = eng
             val ren = eng.createRenderer()
@@ -264,11 +314,12 @@ class FilamentVillageEngine(
             attachedSurfaceRef = WeakReference(surfaceView)
             displayHelper = DisplayHelper(appContext)
 
+            // Always start in minimal safe LOW baseline before SwapChain and saved settings arrive.
+            graphicsQuality = GraphicsQuality.LOW
             setupLighting(eng, scn)
             assetLoader = VillageAssetLoader(eng, appContext.assets)
             lodManager = SceneLodManager(eng, scn)
-            GraphicsProfileApplier.apply(graphicsQuality, eng, vw, sunEntity)
-            syncRealisticLightingResources(eng, vw, graphicsQuality)
+            GraphicsProfileApplier.apply(GraphicsQuality.LOW, eng, vw, sunEntity)
             applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
 
             uiHelper.renderCallback = object : UiHelper.RendererCallback {
@@ -279,6 +330,9 @@ class FilamentVillageEngine(
                         swapChain = eng.createSwapChain(surface)
                         surfaceView.display?.let { display ->
                             displayHelper?.attach(ren, display)
+                        }
+                        if (startupMarkedHealthy || enhancedQualityPromoted) {
+                            applyEffectiveGraphicsQuality()
                         }
                     } catch (t: Throwable) {
                         failAndCleanup("onNativeWindowChanged", t)
@@ -314,6 +368,7 @@ class FilamentVillageEngine(
                 }
             }
             uiHelper.attachTo(surfaceView)
+            recordStage("PREFETCH_WAIT")
             startBackgroundPrefetch()
             if (isResumed && (prefetchComplete || isSceneLoaded)) {
                 startLoop()
@@ -342,6 +397,7 @@ class FilamentVillageEngine(
                     if (destroyed.get()) return@post
                     assetLoader?.installPrefetched(prefetched)
                     prefetchComplete = true
+                    recordStage("PREFETCH_DONE")
                     onLoadProgress(0.25f, SceneLoadStage.PREPARING)
                     if (isResumed && !isSceneLoaded) {
                         startLoop()
@@ -361,6 +417,8 @@ class FilamentVillageEngine(
 
     private fun failAndCleanup(stage: String, throwable: Throwable, unsupportedGles: Boolean = false) {
         Log.e(TAG, "Filament 3D engine failure during $stage", throwable)
+        startupGuard?.recordCaughtError("renderer:$stage", throwable)
+        startupGuard?.markCleanPause()
         val shouldReport = errorReported.compareAndSet(false, true)
         destroy()
         if (shouldReport) {
@@ -374,6 +432,9 @@ class FilamentVillageEngine(
         if (destroyed.get()) return
         isResumed = true
         lastFrameNanos = 0L
+        if (!startupMarkedHealthy && engine != null) {
+            startupGuard?.recordBootStage(lastBreadcrumbStage)
+        }
         audioManager.onResume()
         if (engine != null && (prefetchComplete || isSceneLoaded)) {
             startLoop()
@@ -383,8 +444,12 @@ class FilamentVillageEngine(
     fun onPause() {
         isResumed = false
         choreographer.removeFrameCallback(this)
+        cancelLiveFishing()
         input.clearTransient()
         audioManager.pauseAll()
+        if (!startupMarkedHealthy) {
+            startupGuard?.markCleanPause()
+        }
     }
 
     fun setMenuMode() {
@@ -392,6 +457,7 @@ class FilamentVillageEngine(
         isPaused = false
         isPhotoModeActive = false
         isPhotoFrozen = false
+        cancelLiveFishing()
         boatController.reset()
         dressingRenderer?.setPondBoatOverride(active = false)
         cameraController.setBoating(false)
@@ -399,9 +465,14 @@ class FilamentVillageEngine(
         activeTalkNpcId = null
         currentInteractable = null
         currentNearbyNpcId = null
+        currentTargetedSubCell = null
+        currentCanCastFishingRod = false
         input.clearTransient()
         cameraController.setMenuOrbit(true)
         farmPlotRenderer?.setHighlightedPlot(null)
+        farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
+        heldToolRenderer?.hide()
+        liveFishingRenderer?.hideAll()
         emitHudSnapshot()
     }
 
@@ -446,9 +517,83 @@ class FilamentVillageEngine(
         characterController.triggerInteractAnimation()
     }
 
+    fun selectTool(toolId: String) {
+        if (selectedToolId == toolId) return
+        selectedToolId = toolId
+        if (toolId != ItemIds.TOOL_FISHING_ROD && liveFishingEngine.isActive) {
+            cancelLiveFishing()
+        }
+    }
+
+    fun playActionAnimation(
+        anim: CharacterActionAnim,
+        durationSec: Float = 0.36f,
+        targetX: Float? = null,
+        targetZ: Float? = null,
+    ) {
+        if (targetX != null && targetZ != null && !boatController.isBoating) {
+            characterController.faceToward(targetX, targetZ)
+        }
+        characterController.triggerActionAnimation(anim, durationSec)
+    }
+
+    fun updateSubCellReticle(target: TargetedSubCell?, status: ReticleStatus) {
+        farmPlotRenderer?.setSubCellReticle(target, status)
+    }
+
+    fun startLiveFishing(): Boolean {
+        if (!isGameplayActive || isPaused || isPhotoModeActive) return false
+        val px = if (boatController.isBoating) boatController.x else characterController.posX
+        val pz = if (boatController.isBoating) boatController.z else characterController.posZ
+        val yaw = if (boatController.isBoating) boatController.yawDegrees else characterController.yawDegrees
+        val started = liveFishingEngine.startAiming(px, pz, yaw, boatController.isBoating)
+        if (!started) return false
+        selectedToolId = ItemIds.TOOL_FISHING_ROD
+        input.clearTransient()
+        input.isRunToggled = false
+        farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
+        lastEmittedFishingPhase = liveFishingEngine.phase
+        fishingHudAccumulator = 0f
+        onLiveFishingChanged(liveFishingEngine.toHudSnapshot())
+        return true
+    }
+
+    fun setFishingButtonHeld(held: Boolean) {
+        liveFishingEngine.setButtonHeld(held)
+    }
+
+    fun approveFishingCast() {
+        val lr = liveFishingRenderer
+        val tx = lr?.tipX ?: (if (boatController.isBoating) boatController.x else characterController.posX)
+        val ty = lr?.tipY ?: ((if (boatController.isBoating) boatController.seatY else characterController.posY) + 2.2f)
+        val tz = lr?.tipZ ?: (if (boatController.isBoating) boatController.z else characterController.posZ)
+        liveFishingEngine.approveCast(tx, ty, tz)
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, volumeScale = 0.45f, pitchMultiplier = 0.72f)
+        lastEmittedFishingPhase = liveFishingEngine.phase
+        onLiveFishingChanged(liveFishingEngine.toHudSnapshot())
+    }
+
+    fun rejectFishingCast() {
+        liveFishingEngine.rejectCast()
+        lastEmittedFishingPhase = liveFishingEngine.phase
+        onLiveFishingChanged(liveFishingEngine.toHudSnapshot())
+    }
+
+    fun cancelLiveFishing() {
+        val wasActive = liveFishingEngine.isActive || lastEmittedFishingPhase != LiveFishingPhase.IDLE
+        liveFishingEngine.reset()
+        lastEmittedFishingPhase = LiveFishingPhase.IDLE
+        if (wasActive) {
+            onLiveFishingChanged(null)
+        }
+    }
+
     fun setPaused(paused: Boolean) {
         isPaused = paused
-        if (paused) input.clearTransient()
+        if (paused) {
+            cancelLiveFishing()
+            input.clearTransient()
+        }
     }
 
     fun applyLoadedSave(snapshot: LoadedSaveSnapshot, enterGameplay: Boolean) {
@@ -457,9 +602,11 @@ class FilamentVillageEngine(
         weather = snapshot.world.weather
         weatherDurationLeft = snapshot.world.weatherDurationLeftMinutes.coerceAtLeast(15f)
         totalElapsedGameMinutes = snapshot.world.totalElapsedGameMinutes
+        selectedToolId = snapshot.player.selectedToolId.ifBlank { ItemIds.TOOL_HAND }
 
         isPhotoModeActive = false
         isPhotoFrozen = false
+        cancelLiveFishing()
         boatController.reset()
         dressingRenderer?.setPondBoatOverride(active = false)
         cameraController.setBoating(false)
@@ -507,74 +654,91 @@ class FilamentVillageEngine(
     }
 
     fun applyGraphicsQuality(quality: GraphicsQuality) {
-        graphicsQuality = quality
+        requestedQuality = quality
+        hasReceivedQualitySetting = true
+        val target = if (safeModeActive) GraphicsQuality.LOW else quality
+        if (startupMarkedHealthy && !enhancedQualityPromoted && target != GraphicsQuality.LOW && engine != null && !destroyed.get()) {
+            // Re-arm sentinel if saved MEDIUM/HIGH arrived after MAX_WAIT_FOR_SETTINGS_FRAMES.
+            startupMarkedHealthy = false
+            enhancedQualityPromoted = true
+            enhancedFramesRendered = 0
+            recordStage("APPLY_QUALITY_${target.name}")
+        }
+        if (startupMarkedHealthy || enhancedQualityPromoted || target == GraphicsQuality.LOW) {
+            runCatching { applyEffectiveGraphicsQuality() }
+                .onFailure { t ->
+                    Log.e(TAG, "Failed to apply graphics quality $target", t)
+                    startupGuard?.recordCaughtError("renderer:apply_quality_${target.name}", t)
+                }
+        }
+    }
+
+    fun setSafeMode(enabled: Boolean) {
+        if (safeModeActive == enabled) return
+        val wasSafe = safeModeActive
+        safeModeActive = enabled
+        if (wasSafe && !enabled && engine != null && !destroyed.get()) {
+            // Re-arm the startup sentinel while promoting back out of Safe Mode.
+            startupMarkedHealthy = false
+            enhancedQualityPromoted = true
+            enhancedFramesRendered = 0
+            recordStage("EXIT_SAFE_MODE_${requestedQuality.name}")
+        }
+        runCatching { applyEffectiveGraphicsQuality() }
+            .onFailure { t ->
+                Log.e(TAG, "Failed to apply graphics quality after setSafeMode($enabled)", t)
+                startupGuard?.recordCaughtError("renderer:set_safe_mode_$enabled", t)
+            }
+        if (wasSafe && !enabled && isSceneLoaded) {
+            reloadCustomCharactersForNormalMode()
+        }
+    }
+
+    private fun applyEffectiveGraphicsQuality() {
+        val target = when {
+            safeModeActive -> GraphicsQuality.LOW
+            requestedQuality == GraphicsQuality.LOW -> GraphicsQuality.LOW
+            canApplyEnhancedQuality() -> requestedQuality
+            else -> GraphicsQuality.LOW
+        }
+        graphicsQuality = target
         val eng = engine ?: return
         val scn = scene ?: return
         val vw = view ?: return
-        val lod = VillageLodPolicy.profileFor(quality)
-        val wantHighShadows = quality == GraphicsQuality.HIGH
-        if (quality != GraphicsQuality.LOW && wantHighShadows != sunHighShadows) {
-            buildSunLight(eng, scn, quality)
+        val lod = VillageLodPolicy.profileFor(target)
+        val wantShadows = target != GraphicsQuality.LOW
+        val wantHighShadows = target == GraphicsQuality.HIGH
+        if (wantShadows && (wantHighShadows != sunHighShadows || !sunCastsShadows)) {
+            buildSunLight(eng, scn, target)
         }
         if (sunEntity != 0) {
-            GraphicsProfileApplier.apply(quality, eng, vw, sunEntity)
+            GraphicsProfileApplier.apply(target, eng, vw, sunEntity)
         }
-        syncRealisticLightingResources(eng, vw, quality)
+        syncColorGrading(eng, vw, target)
         updateCameraProjection()
         dressingRenderer?.applyLodProfile(lod)
         dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused || isPhotoFrozen, forceLighting = true)
         particleRenderer?.applyLodProfile(lod)
-        lodManager?.update(0f, characterController.posX, characterController.posZ, quality, force = true)
+        lodManager?.update(0f, characterController.posX, characterController.posZ, target, force = true)
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
     }
 
-    private fun syncRealisticLightingResources(eng: Engine, vw: View, quality: GraphicsQuality) {
-        if (quality == GraphicsQuality.LOW) {
+    private fun syncColorGrading(eng: Engine, vw: View, quality: GraphicsQuality) {
+        if (quality == GraphicsQuality.LOW || !canApplyEnhancedQuality()) {
             if (colorGrading != null || colorGradingQuality != GraphicsQuality.LOW) {
                 runCatching { vw.colorGrading = null }
                 colorGrading?.let { runCatching { eng.destroyColorGrading(it) } }
                 colorGrading = null
                 colorGradingQuality = GraphicsQuality.LOW
             }
-            if (reflectionCubemap != null) {
-                // Drop reflection cubemap after detaching indirect light (rebuilt right after in applyAtmosphere)
-                scene?.indirectLight = null
-                indirectLight?.let { runCatching { eng.destroyIndirectLight(it) } }
-                indirectLight = null
-                indirectLightHasReflections = false
-                reflectionCubemap?.let { runCatching { eng.destroyTexture(it) } }
-                reflectionCubemap = null
-                refreshTinMaterialCalibration()
-            }
-            reflectionBuildAttempted = false
             return
         }
-
         if (colorGradingQuality != quality) {
             val nextCg = RealisticLightingController.buildColorGrading(eng, quality)
             runCatching { vw.colorGrading = nextCg }
             colorGrading?.let { if (it !== nextCg) runCatching { eng.destroyColorGrading(it) } }
             colorGrading = nextCg
             colorGradingQuality = quality
-        }
-        if (reflectionCubemap == null && !reflectionBuildAttempted) {
-            reflectionBuildAttempted = true
-            reflectionCubemap = RealisticLightingController.buildPrefilteredReflections(eng)
-            if (reflectionCubemap != null) {
-                refreshTinMaterialCalibration()
-            }
-        }
-    }
-
-    private fun refreshTinMaterialCalibration() {
-        val hasIbl = reflectionCubemap != null
-        val metallic = if (hasIbl) 0.34f else 0.24f
-        val roughness = if (hasIbl) 0.44f else 0.50f
-        for (mi in tinMaterials) {
-            runCatching {
-                mi.setParameter("metallicFactor", metallic)
-                mi.setParameter("roughnessFactor", roughness)
-            }
         }
     }
 
@@ -649,6 +813,7 @@ class FilamentVillageEngine(
             )
             audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.65f, allowPitchJitter = true)
         } else {
+            cancelLiveFishing()
             val shore = boatController.disembark()
             dressingRenderer?.setPondBoatOverride(active = false)
             cameraController.setBoating(false)
@@ -663,6 +828,7 @@ class FilamentVillageEngine(
     fun setPhotoMode(active: Boolean, frozen: Boolean) {
         isPhotoModeActive = active
         isPhotoFrozen = active && frozen
+        if (active) cancelLiveFishing()
         input.clearTransient()
         if (active) {
             val fx = if (boatController.isBoating) boatController.x else characterController.posX
@@ -807,8 +973,9 @@ class FilamentVillageEngine(
         val focusX: Float
         val focusY: Float
         val focusZ: Float
-        val actorYawDegrees: Float
-        val animState: CharacterAnimState
+        var actorYawDegrees: Float
+        var animState: CharacterAnimState
+        val fishingActive = liveFishingEngine.isActive
         if (boatController.isBoating) {
             input.consumeJump()
             if (canSimulate) {
@@ -816,8 +983,8 @@ class FilamentVillageEngine(
                 boatController.step(
                     dtSec = dt,
                     timeSec = visualTimeSec,
-                    moveX = input.moveX,
-                    moveY = input.moveY,
+                    moveX = if (fishingActive) 0f else input.moveX,
+                    moveY = if (fishingActive) 0f else input.moveY,
                     cameraYawRadians = camYawRad,
                     windMultiplier = windMultiplier,
                     onWakeRipple = { rx, rz ->
@@ -843,14 +1010,14 @@ class FilamentVillageEngine(
             focusY = boatController.seatY
             focusZ = boatController.z
             actorYawDegrees = boatController.yawDegrees
-            animState = CharacterAnimState(0f, 0f, true, 0f, 0f)
+            animState = CharacterAnimState(0f, 0f, true, 0f, visualTimeSec, isSittingInBoat = true)
         } else {
             animState = characterController.update(
                 dt = if (frozen) 0f else dt,
                 input = input,
                 cameraYawDegrees = cameraController.yawDegrees,
                 cameraMode = cameraController.mode,
-                canMove = canSimulate,
+                canMove = canSimulate && !fishingActive,
                 colliders = activeColliders,
                 onFootstep = {
                     val cue = when (VillageTerrainMath.surfaceAt(characterController.posX, characterController.posZ)) {
@@ -866,6 +1033,29 @@ class FilamentVillageEngine(
             focusY = characterController.posY
             focusZ = characterController.posZ
             actorYawDegrees = characterController.yawDegrees
+        }
+
+        if (canSimulate && liveFishingEngine.isActive) {
+            stepLiveFishing(dt, focusX, focusZ)
+        }
+        if (liveFishingEngine.isActive) {
+            val aimDeg = Math.toDegrees(liveFishingEngine.aimYawRad.toDouble()).toFloat()
+            actorYawDegrees = aimDeg
+            if (!boatController.isBoating) {
+                characterController.setYawDegrees(aimDeg)
+            }
+            val (fAnim, fProg) = when (liveFishingEngine.phase) {
+                LiveFishingPhase.AIMING -> CharacterActionAnim.ROD_AIM to 0f
+                LiveFishingPhase.CHARGING -> CharacterActionAnim.ROD_CHARGE to liveFishingEngine.chargePower
+                LiveFishingPhase.CASTING -> CharacterActionAnim.ROD_CAST to liveFishingEngine.castProgress
+                LiveFishingPhase.WAITING -> CharacterActionAnim.ROD_WAIT to 0f
+                LiveFishingPhase.BITING -> CharacterActionAnim.ROD_REEL to 0.55f
+                LiveFishingPhase.FIGHTING -> CharacterActionAnim.ROD_REEL to liveFishingEngine.lineTension
+                LiveFishingPhase.CAUGHT -> CharacterActionAnim.ROD_REEL to (1f - liveFishingEngine.caughtArcProgress)
+                LiveFishingPhase.ESCAPED -> CharacterActionAnim.ROD_AIM to 0f
+                LiveFishingPhase.IDLE -> CharacterActionAnim.NONE to 0f
+            }
+            animState = animState.copy(actionAnim = fAnim, actionProgress = fProg)
         }
 
         val pose = cameraController.update(
@@ -888,10 +1078,64 @@ class FilamentVillageEngine(
         )
 
         val animDt = if (frozen) 0f else dt
-        characterAnimator?.let { anim ->
-            anim.setVisible(scn, !pose.hideFullCharacter)
-            if (!pose.hideFullCharacter) {
-                anim.update(focusX, focusY, focusZ, actorYawDegrees, animState, dtSec = animDt)
+        val playerAnim = characterAnimator
+        if (playerAnim != null) {
+            val updated = runCatching {
+                playerAnim.setVisible(scn, !pose.hideFullCharacter)
+                playerAssetVisible = !pose.hideFullCharacter
+                if (!pose.hideFullCharacter) {
+                    playerAnim.update(focusX, focusY, focusZ, actorYawDegrees, animState, dtSec = animDt)
+                }
+            }
+            if (updated.isFailure) {
+                val err = updated.exceptionOrNull()
+                if (err != null) {
+                    Log.e(TAG, "Player animator update failed; switching to static fallback", err)
+                    startupGuard?.recordCaughtError("renderer:player_animator_update", err)
+                }
+                characterAnimator = null
+                syncStaticPlayerTransform(eng, scn, focusX, focusY, focusZ, actorYawDegrees, !pose.hideFullCharacter)
+            }
+        } else {
+            syncStaticPlayerTransform(eng, scn, focusX, focusY, focusZ, actorYawDegrees, !pose.hideFullCharacter)
+        }
+
+        val showHeldTool = isGameplayActive && !isPhotoModeActive && !liveFishingEngine.isActive
+        heldToolRenderer?.let { htr ->
+            runCatching {
+                htr.update(
+                    selectedToolId = selectedToolId,
+                    visible = showHeldTool,
+                    animator = characterAnimator,
+                    hideFullCharacter = pose.hideFullCharacter,
+                    cameraPose = pose,
+                    playerX = focusX,
+                    playerY = focusY,
+                    playerZ = focusZ,
+                    playerYawDeg = actorYawDegrees,
+                    isSittingInBoat = animState.isSittingInBoat,
+                    actionAnim = animState.actionAnim,
+                    actionProgress = animState.actionProgress,
+                    idleTime = visualTimeSec,
+                )
+            }
+        }
+        liveFishingRenderer?.let { lfr ->
+            runCatching {
+                lfr.update(
+                    fishing = liveFishingEngine,
+                    selectedToolId = selectedToolId,
+                    isGameplayActive = isGameplayActive && !isPhotoModeActive,
+                    animator = characterAnimator,
+                    hideFullCharacter = pose.hideFullCharacter,
+                    cameraPose = pose,
+                    playerX = focusX,
+                    playerY = focusY,
+                    playerZ = focusZ,
+                    playerYawDeg = actorYawDegrees,
+                    isSittingInBoat = animState.isSittingInBoat,
+                    timeSec = visualTimeSec,
+                )
             }
         }
 
@@ -985,7 +1229,12 @@ class FilamentVillageEngine(
             )
         }
 
-        if (canSimulate && !boatController.isBoating) {
+        val prevTarget = currentTargetedSubCell
+        val prevCanCast = currentCanCastFishingRod
+        currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive &&
+            LiveFishingEngine.canStartFishing(focusX, focusZ, boatController.isBoating)
+
+        if (canSimulate && !boatController.isBoating && !liveFishingEngine.isActive) {
             val zone = characterController.findNearestInteractable()
             val walkNpcId = npcController.findNearestWalkingNpcId(
                 characterController.posX,
@@ -998,7 +1247,15 @@ class FilamentVillageEngine(
                 walkNpcId != null -> npcInteractZones[walkNpcId]
                 else -> null
             }
+            currentTargetedSubCell = SubCellFarmingEngine.findTargetCell(
+                characterController.posX,
+                characterController.posZ,
+                characterController.yawDegrees,
+            )
             farmPlotRenderer?.setHighlightedPlot(currentInteractable?.plotId)
+            if (currentTargetedSubCell == null) {
+                farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
+            }
             if (input.consumeInteract()) {
                 val target = currentInteractable
                 if (target != null) {
@@ -1009,12 +1266,17 @@ class FilamentVillageEngine(
             }
         } else {
             input.consumeInteract()
+            currentTargetedSubCell = null
+            farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
             if (!isGameplayActive || boatController.isBoating) {
                 currentInteractable = null
                 currentNearbyNpcId = null
                 farmPlotRenderer?.setHighlightedPlot(null)
             }
         }
+        val targetChanged = prevTarget?.plotId != currentTargetedSubCell?.plotId ||
+            prevTarget?.cellIndex != currentTargetedSubCell?.cellIndex ||
+            prevCanCast != currentCanCastFishingRod
 
         fpsFrames += 1
         fpsTimer += dt
@@ -1025,9 +1287,68 @@ class FilamentVillageEngine(
         }
 
         hudEmitAccumulator += dt
-        if (hudEmitAccumulator >= 0.16f) {
+        if (targetChanged || hudEmitAccumulator >= 0.16f) {
             hudEmitAccumulator = 0f
             emitHudSnapshot()
+        }
+    }
+
+    private fun stepLiveFishing(dt: Float, focusX: Float, focusZ: Float) {
+        val event = liveFishingEngine.step(
+            dtRaw = dt,
+            playerX = focusX,
+            playerZ = focusZ,
+            steerX = input.moveX,
+            steerY = input.moveY,
+            isBoating = boatController.isBoating,
+        )
+        when (event) {
+            LiveFishingEvent.NONE -> Unit
+            LiveFishingEvent.SPLASH_LAND -> {
+                particleRenderer?.spawnRipple(liveFishingEngine.bobberX, liveFishingEngine.bobberZ, liveFishingEngine.waterY, maxScale = 1.65f)
+                particleRenderer?.spawnBurst(FxBurstType.SPLASH, liveFishingEngine.bobberX, liveFishingEngine.waterY + 0.08f, liveFishingEngine.bobberZ)
+                audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.65f, pitchMultiplier = 1.15f)
+            }
+            LiveFishingEvent.NIBBLE -> {
+                particleRenderer?.spawnRipple(liveFishingEngine.bobberX, liveFishingEngine.bobberZ, liveFishingEngine.waterY, maxScale = 0.85f)
+                audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.28f, pitchMultiplier = 1.44f)
+                onLiveFishingEvent(event, false)
+            }
+            LiveFishingEvent.BITE -> {
+                particleRenderer?.spawnRipple(liveFishingEngine.bobberX, liveFishingEngine.bobberZ, liveFishingEngine.waterY, maxScale = 1.95f)
+                particleRenderer?.spawnBurst(FxBurstType.SPLASH, liveFishingEngine.bobberX, liveFishingEngine.waterY + 0.10f, liveFishingEngine.bobberZ)
+                audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.88f, pitchMultiplier = 0.88f)
+                onLiveFishingEvent(event, false)
+            }
+            LiveFishingEvent.CAUGHT -> {
+                particleRenderer?.spawnRipple(liveFishingEngine.bobberX, liveFishingEngine.bobberZ, liveFishingEngine.waterY, maxScale = 2.15f)
+                particleRenderer?.spawnBurst(FxBurstType.SPARKLE, liveFishingEngine.bobberX, liveFishingEngine.waterY + 0.35f, liveFishingEngine.bobberZ)
+                audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.78f, pitchMultiplier = 1.24f)
+                onLiveFishingEvent(event, liveFishingEngine.lastCatchPerfect)
+            }
+            LiveFishingEvent.REQUEST_CAST,
+            LiveFishingEvent.ESCAPED_SNAP,
+            LiveFishingEvent.ESCAPED_MISS,
+            LiveFishingEvent.ESCAPED_TIMEOUT -> {
+                onLiveFishingEvent(event, false)
+            }
+        }
+        if (liveFishingEngine.phase == LiveFishingPhase.FIGHTING) {
+            fishingRippleAccumulator += dt
+            if (fishingRippleAccumulator >= 0.42f) {
+                fishingRippleAccumulator = 0f
+                particleRenderer?.spawnRipple(liveFishingEngine.bobberX, liveFishingEngine.bobberZ, liveFishingEngine.waterY, maxScale = 1.25f)
+            }
+        } else {
+            fishingRippleAccumulator = 0f
+        }
+        val phase = liveFishingEngine.phase
+        fishingHudAccumulator += dt
+        val continuousPhase = phase == LiveFishingPhase.CHARGING || phase == LiveFishingPhase.FIGHTING
+        if (phase != lastEmittedFishingPhase || (continuousPhase && fishingHudAccumulator >= 0.06f)) {
+            lastEmittedFishingPhase = phase
+            fishingHudAccumulator = 0f
+            onLiveFishingChanged(liveFishingEngine.toHudSnapshot())
         }
     }
 
@@ -1040,9 +1361,39 @@ class FilamentVillageEngine(
             if (ren.beginFrame(sc, frameTimeNanos)) {
                 ren.render(vw)
                 ren.endFrame()
+                onRenderedFrameSucceeded()
             }
         } catch (t: Throwable) {
             failAndCleanup("renderFrame", t)
+        }
+    }
+
+    private fun onRenderedFrameSucceeded() {
+        if (startupMarkedHealthy) return
+        healthyFramesRendered += 1
+        if (enhancedQualityPromoted) {
+            enhancedFramesRendered += 1
+            if (enhancedFramesRendered >= ENHANCED_FRAMES_BEFORE_HEALTHY - BASELINE_FRAMES_BEFORE_ENHANCE) {
+                markHealthyLocked()
+            }
+            return
+        }
+        if (healthyFramesRendered < BASELINE_FRAMES_BEFORE_ENHANCE) return
+        if (safeModeActive) {
+            markHealthyLocked()
+            return
+        }
+        if (hasReceivedQualitySetting) {
+            if (requestedQuality != GraphicsQuality.LOW) {
+                enhancedQualityPromoted = true
+                enhancedFramesRendered = 0
+                recordStage("APPLY_QUALITY_${requestedQuality.name}")
+                applyEffectiveGraphicsQuality()
+            } else {
+                markHealthyLocked()
+            }
+        } else if (healthyFramesRendered >= MAX_WAIT_FOR_SETTINGS_FRAMES) {
+            markHealthyLocked()
         }
     }
 
@@ -1053,13 +1404,14 @@ class FilamentVillageEngine(
             runCatching { EntityManager.get().destroy(sunEntity) }
             sunEntity = 0
         }
+        sunCastsShadows = quality != GraphicsQuality.LOW
         sunHighShadows = quality == GraphicsQuality.HIGH
         sunEntity = EntityManager.get().create()
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
             .color(1.0f, 0.94f, 0.84f)
             .intensity(96_000f)
             .direction(-0.45f, -0.78f, -0.35f)
-            .castShadows(quality != GraphicsQuality.LOW)
+            .castShadows(sunCastsShadows)
             .shadowOptions(GraphicsProfileApplier.shadowOptionsFor(quality))
             .build(eng, sunEntity)
         scn.addEntity(sunEntity)
@@ -1086,25 +1438,21 @@ class FilamentVillageEngine(
             lm.setColor(sunInst, lighting.sunColorR, lighting.sunColorG, lighting.sunColorB)
             lm.setIntensity(sunInst, lighting.sunIntensityLux)
         }
-        val hasRefl = reflectionCubemap != null
         RealisticLightingController.computeDynamicSh(lighting, shScratch)
         val shouldRebuildIbl = force ||
             indirectLight == null ||
             !hasAppliedSh ||
-            indirectLightHasReflections != hasRefl ||
             RealisticLightingController.maxShDelta(shScratch, lastSh) >= RealisticLightingController.SH_UPDATE_THRESHOLD
         if (shouldRebuildIbl) {
             indirectLight = RealisticLightingController.applyIndirectLight(
                 engine = eng,
                 scene = scn,
                 current = indirectLight,
-                reflectionCubemap = reflectionCubemap,
                 sh = shScratch,
                 intensity = lighting.ambientIntensity,
             )
             shScratch.copyInto(lastSh)
             hasAppliedSh = true
-            indirectLightHasReflections = hasRefl
         } else {
             indirectLight?.intensity = lighting.ambientIntensity
         }
@@ -1193,13 +1541,11 @@ class FilamentVillageEngine(
             for (mi in inst.materialInstances) {
                 val matName = mi.name.orEmpty()
                 if (matName.contains("tin", ignoreCase = true)) {
-                    // Calibrate oxidized zinc roof gleam based on whether runtime sky IBL reflections are active
-                    val hasIbl = reflectionCubemap != null
+                    // Calibrate oxidized zinc roof gleam for SH-only diffuse ambient lighting (no runtime cubemap IBL).
                     runCatching {
-                        mi.setParameter("metallicFactor", if (hasIbl) 0.34f else 0.24f)
-                        mi.setParameter("roughnessFactor", if (hasIbl) 0.44f else 0.50f)
+                        mi.setParameter("metallicFactor", RealisticLightingController.TIN_SH_ONLY_METALLIC)
+                        mi.setParameter("roughnessFactor", RealisticLightingController.TIN_SH_ONLY_ROUGHNESS)
                     }
-                    tinMaterials.add(mi)
                 }
                 if (matName.contains("mud_path") || matName.contains("courtyard") ||
                     matName.contains("brick_road") || matName.contains("furrow_soil")
@@ -1291,6 +1637,7 @@ class FilamentVillageEngine(
         }
         val (stage, progress) = LOAD_STAGES[nextLoadStageIndex]
         nextLoadStageIndex += 1
+        recordStage("STAGE_${stage.name}")
 
         when (stage) {
             SceneLoadStage.PREPARING -> Unit
@@ -1379,7 +1726,12 @@ class FilamentVillageEngine(
                     scene = scn,
                     loader = loader,
                     customRepo = customCharacterRepo,
+                    allowCustomModels = { !safeModeActive },
                     onCustomLoadFailed = ::notifyCustomCharacterLoadFailed,
+                    onAnimatorFallback = { npcId, err ->
+                        Log.e(TAG, "NPC animator fallback for $npcId", err)
+                        startupGuard?.recordCaughtError("renderer:npc_animator_$npcId", err)
+                    },
                 ).also { nr ->
                     nr.syncFromController(
                         controller = npcController,
@@ -1391,6 +1743,12 @@ class FilamentVillageEngine(
                         dtSec = 0f,
                     )
                 }
+                heldToolRenderer = runCatching { HeldToolRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "HeldToolRenderer init skipped", it) }
+                    .getOrNull()
+                liveFishingRenderer = runCatching { LiveFishingRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "LiveFishingRenderer init skipped", it) }
+                    .getOrNull()
             }
             SceneLoadStage.FINALIZING -> {
                 pendingBuildings?.let { buildings ->
@@ -1408,10 +1766,11 @@ class FilamentVillageEngine(
                     animalAndFishRenderer?.syncAnimals(animals)
                 }
                 lastAppliedWetness = -1f
-                applyGraphicsQuality(graphicsQuality)
+                applyEffectiveGraphicsQuality()
                 loader.releaseStagingMemory()
                 isSceneLoaded = true
                 lastFrameNanos = 0L
+                recordStage("FIRST_FRAME")
                 stepSimulation(1f / 60f)
                 renderFrame(frameTimeNanos)
             }
@@ -1427,72 +1786,81 @@ class FilamentVillageEngine(
 
     fun reloadCharacterSlot(slotId: String) {
         runOnEngineThread {
-            val eng = engine ?: return@runOnEngineThread
-            val scn = scene ?: return@runOnEngineThread
-            val loader = assetLoader ?: return@runOnEngineThread
-            if (!isSceneLoaded) return@runOnEngineThread
-            if (slotId == CharacterSlotId.PLAYER) {
-                loadPlayerModel(eng, scn, loader, applyInitialSpawn = false)
-            } else {
-                val nr = npcRenderer ?: return@runOnEngineThread
-                nr.reloadSlot(slotId)
-                nr.syncFromController(
-                    controller = npcController,
-                    cameraX = characterController.posX,
-                    cameraZ = characterController.posZ,
-                    frameTick = frameTick,
-                    lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
-                    forceAll = true,
-                    dtSec = 0f,
-                )
+            runCatching {
+                val eng = engine ?: return@runCatching
+                val scn = scene ?: return@runCatching
+                val loader = assetLoader ?: return@runCatching
+                if (!isSceneLoaded) return@runCatching
+                if (slotId == CharacterSlotId.PLAYER) {
+                    loadPlayerModel(eng, scn, loader, applyInitialSpawn = false)
+                } else {
+                    val nr = npcRenderer ?: return@runCatching
+                    nr.reloadSlot(slotId)
+                    nr.syncFromController(
+                        controller = npcController,
+                        cameraX = characterController.posX,
+                        cameraZ = characterController.posZ,
+                        frameTick = frameTick,
+                        lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
+                        forceAll = true,
+                        dtSec = 0f,
+                    )
+                }
+            }.onFailure { t ->
+                Log.e(TAG, "Failed to reload character slot $slotId", t)
+                startupGuard?.recordCaughtError("renderer:reload_slot_$slotId", t)
             }
         }
     }
 
     fun updateCharacterAlignment(slotId: String, yawOffsetDeg: Int, heightMultiplier: Float) {
         runOnEngineThread {
-            if (!isSceneLoaded) return@runOnEngineThread
-            if (slotId == CharacterSlotId.PLAYER) {
-                val asset = playerAsset ?: return@runOnEngineThread
-                val anim = characterAnimator ?: return@runOnEngineThread
-                if (!isPlayerCustomLoaded) return@runOnEngineThread
-                val box = asset.boundingBox
-                val c = box.center
-                val h = box.halfExtent
-                val targetHeight = CharacterSlotCatalog.byId(CharacterSlotId.PLAYER)?.targetHeightMeters
-                    ?: VillageConstants.PLAYER_HEIGHT
-                val norm = CharacterRigNormalizer.computeFromBounds(
-                    centerX = c[0],
-                    centerY = c[1],
-                    centerZ = c[2],
-                    halfX = h[0],
-                    halfY = h[1],
-                    halfZ = h[2],
-                    targetHeightMeters = targetHeight,
-                    heightMultiplier = heightMultiplier,
-                    yawOffsetDeg = yawOffsetDeg.toFloat(),
-                )
-                anim.updateNormalization(norm)
-                anim.update(
-                    characterController.posX,
-                    characterController.posY,
-                    characterController.posZ,
-                    characterController.yawDegrees,
-                    CharacterAnimState(0f, 0f, characterController.isGrounded, 0f, 0f),
-                    dtSec = 0f,
-                )
-            } else {
-                val nr = npcRenderer ?: return@runOnEngineThread
-                nr.updateSlotAlignment(slotId, yawOffsetDeg, heightMultiplier)
-                nr.syncFromController(
-                    controller = npcController,
-                    cameraX = characterController.posX,
-                    cameraZ = characterController.posZ,
-                    frameTick = frameTick,
-                    lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
-                    forceAll = true,
-                    dtSec = 0f,
-                )
+            runCatching {
+                if (!isSceneLoaded) return@runCatching
+                if (slotId == CharacterSlotId.PLAYER) {
+                    val asset = playerAsset ?: return@runCatching
+                    val anim = characterAnimator ?: return@runCatching
+                    if (!isPlayerCustomLoaded) return@runCatching
+                    val box = asset.boundingBox
+                    val c = box.center
+                    val h = box.halfExtent
+                    val targetHeight = CharacterSlotCatalog.byId(CharacterSlotId.PLAYER)?.targetHeightMeters
+                        ?: VillageConstants.PLAYER_HEIGHT
+                    val norm = CharacterRigNormalizer.computeFromBounds(
+                        centerX = c[0],
+                        centerY = c[1],
+                        centerZ = c[2],
+                        halfX = h[0],
+                        halfY = h[1],
+                        halfZ = h[2],
+                        targetHeightMeters = targetHeight,
+                        heightMultiplier = heightMultiplier,
+                        yawOffsetDeg = yawOffsetDeg.toFloat(),
+                    )
+                    anim.updateNormalization(norm)
+                    anim.update(
+                        characterController.posX,
+                        characterController.posY,
+                        characterController.posZ,
+                        characterController.yawDegrees,
+                        CharacterAnimState(0f, 0f, characterController.isGrounded, 0f, 0f),
+                        dtSec = 0f,
+                    )
+                } else {
+                    val nr = npcRenderer ?: return@runCatching
+                    nr.updateSlotAlignment(slotId, yawOffsetDeg, heightMultiplier)
+                    nr.syncFromController(
+                        controller = npcController,
+                        cameraX = characterController.posX,
+                        cameraZ = characterController.posZ,
+                        frameTick = frameTick,
+                        lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
+                        forceAll = true,
+                        dtSec = 0f,
+                    )
+                }
+            }.onFailure { t ->
+                Log.w(TAG, "Failed to update character alignment for $slotId", t)
             }
         }
     }
@@ -1507,25 +1875,80 @@ class FilamentVillageEngine(
             loader.unloadAsset(old, scn)
             playerAsset = null
         }
+        playerAssetVisible = true
         characterAnimator = null
         isPlayerCustomLoaded = false
 
-        var loaded: FilamentAsset? = null
-        var loadedCustom = false
-        val customFile = customCharacterRepo.fileForSlot(CharacterSlotId.PLAYER)
+        if (applyInitialSpawn) {
+            if (!hasAppliedSave) {
+                characterController.teleport(
+                    VillageConstants.SPAWN_X,
+                    VillageConstants.SPAWN_Y,
+                    VillageConstants.SPAWN_Z,
+                    VillageConstants.SPAWN_YAW_DEGREES,
+                )
+            }
+            characterController.resolveAgainstColliders(activeColliders)
+        }
+        val hideFull = isGameplayActive &&
+            !isPhotoModeActive &&
+            cameraController.mode == CameraMode.FIRST_PERSON
+
+        val customFile = if (safeModeActive) null else customCharacterRepo.fileForSlot(CharacterSlotId.PLAYER)
         if (customFile != null) {
-            loaded = loader.loadSingleFromFile(customFile, scn)
-            if (loaded != null) {
-                loadedCustom = true
+            val customAsset = loader.loadSingleFromFile(customFile, scn)
+            if (customAsset != null) {
+                val customAnim = runCatching { bindPlayerAsset(eng, scn, customAsset, loadedCustom = true, hideFull = hideFull) }
+                if (customAnim.isSuccess) {
+                    playerAsset = customAsset
+                    playerAssetVisible = !hideFull
+                    isPlayerCustomLoaded = true
+                    characterAnimator = customAnim.getOrNull()
+                    return
+                } else {
+                    Log.e(TAG, "Custom player rig setup failed; falling back to starter", customAnim.exceptionOrNull())
+                    loader.unloadAsset(customAsset, scn)
+                    notifyCustomCharacterLoadFailed(CharacterSlotId.PLAYER)
+                }
             } else {
                 notifyCustomCharacterLoadFailed(CharacterSlotId.PLAYER)
             }
         }
-        if (loaded == null) {
-            loaded = loader.loadSingle("models/characters/player_villager.glb", scn)
-        }
-        val asset = loaded ?: return
 
+        val starterAsset = runCatching { loader.loadSingle("models/characters/player_villager.glb", scn) }
+            .onFailure { t -> Log.e(TAG, "Failed to load bundled player model", t) }
+            .getOrNull()
+            ?: return
+
+        configurePlayerShadows(eng, starterAsset)
+        playerAsset = starterAsset
+        playerAssetVisible = true
+        isPlayerCustomLoaded = false
+
+        val starterAnim = runCatching { bindPlayerAsset(eng, scn, starterAsset, loadedCustom = false, hideFull = hideFull) }
+        if (starterAnim.isSuccess) {
+            playerAssetVisible = !hideFull
+            characterAnimator = starterAnim.getOrNull()
+        } else {
+            val err = starterAnim.exceptionOrNull()
+            if (err != null) {
+                Log.e(TAG, "Starter player animator failed; using static fallback", err)
+                startupGuard?.recordCaughtError("renderer:player_animator", err)
+            }
+            characterAnimator = null
+            syncStaticPlayerTransform(
+                eng = eng,
+                scn = scn,
+                posX = characterController.posX,
+                posY = characterController.posY,
+                posZ = characterController.posZ,
+                yawDegrees = characterController.yawDegrees,
+                visible = !hideFull,
+            )
+        }
+    }
+
+    private fun configurePlayerShadows(eng: Engine, asset: FilamentAsset) {
         val rm = eng.renderableManager
         for (entity in asset.renderableEntities) {
             val ri = rm.getInstance(entity)
@@ -1534,14 +1957,23 @@ class FilamentVillageEngine(
                 rm.setReceiveShadows(ri, true)
             }
         }
+    }
 
+    private fun bindPlayerAsset(
+        eng: Engine,
+        scn: Scene,
+        asset: FilamentAsset,
+        loadedCustom: Boolean,
+        hideFull: Boolean,
+    ): CharacterAnimator {
+        configurePlayerShadows(eng, asset)
         val norm = if (loadedCustom) {
             val override = customCharacterRepo.overrideForSlot(CharacterSlotId.PLAYER)
-            val targetHeight = CharacterSlotCatalog.byId(CharacterSlotId.PLAYER)?.targetHeightMeters
-                ?: VillageConstants.PLAYER_HEIGHT
             val box = asset.boundingBox
             val c = box.center
             val h = box.halfExtent
+            val targetHeight = CharacterSlotCatalog.byId(CharacterSlotId.PLAYER)?.targetHeightMeters
+                ?: VillageConstants.PLAYER_HEIGHT
             CharacterRigNormalizer.computeFromBounds(
                 centerX = c[0],
                 centerY = c[1],
@@ -1556,39 +1988,85 @@ class FilamentVillageEngine(
         } else {
             RigNormalization.IDENTITY
         }
-
-        playerAsset = asset
-        isPlayerCustomLoaded = loadedCustom
-        characterAnimator = CharacterAnimator(
+        val anim = CharacterAnimator(
             engine = eng,
             asset = asset,
             normalization = norm,
             allowHumanoidFallback = loadedCustom,
-        ).also { anim ->
-            if (applyInitialSpawn) {
-                if (!hasAppliedSave) {
-                    characterController.teleport(
-                        VillageConstants.SPAWN_X,
-                        VillageConstants.SPAWN_Y,
-                        VillageConstants.SPAWN_Z,
-                        VillageConstants.SPAWN_YAW_DEGREES,
+        )
+        anim.setVisible(scn, !hideFull)
+        if (!hideFull) {
+            anim.update(
+                characterController.posX,
+                characterController.posY,
+                characterController.posZ,
+                characterController.yawDegrees,
+                CharacterAnimState(0f, 0f, characterController.isGrounded, 0f, 0f),
+                dtSec = 0f,
+            )
+        }
+        return anim
+    }
+
+    private fun syncStaticPlayerTransform(
+        eng: Engine,
+        scn: Scene,
+        posX: Float,
+        posY: Float,
+        posZ: Float,
+        yawDegrees: Float,
+        visible: Boolean,
+    ) {
+        val asset = playerAsset ?: return
+        if (visible != playerAssetVisible) {
+            runCatching {
+                if (visible) scn.addEntities(asset.entities) else scn.removeEntities(asset.entities)
+            }
+            playerAssetVisible = visible
+        }
+        if (visible) {
+            val rootInst = eng.transformManager.getInstance(asset.root)
+            if (rootInst != 0) {
+                eng.transformManager.setTransform(
+                    rootInst,
+                    Matrix4Util.trsYaw(posX, posY, posZ, yawDegrees, 1f, matScratch),
+                )
+            }
+        }
+    }
+
+    private fun reloadCustomCharactersForNormalMode() {
+        runOnEngineThread {
+            runCatching {
+                val eng = engine ?: return@runCatching
+                val scn = scene ?: return@runCatching
+                val loader = assetLoader ?: return@runCatching
+                if (!isSceneLoaded || safeModeActive) return@runCatching
+                if (customCharacterRepo.fileForSlot(CharacterSlotId.PLAYER) != null) {
+                    loadPlayerModel(eng, scn, loader, applyInitialSpawn = false)
+                }
+                val nr = npcRenderer ?: return@runCatching
+                var anyNpcReloaded = false
+                for (npc in NpcCatalog.allNpcs) {
+                    if (customCharacterRepo.fileForSlot(npc.id) != null) {
+                        nr.reloadSlot(npc.id)
+                        anyNpcReloaded = true
+                    }
+                }
+                if (anyNpcReloaded) {
+                    nr.syncFromController(
+                        controller = npcController,
+                        cameraX = characterController.posX,
+                        cameraZ = characterController.posZ,
+                        frameTick = frameTick,
+                        lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
+                        forceAll = true,
+                        dtSec = 0f,
                     )
                 }
-                characterController.resolveAgainstColliders(activeColliders)
-            }
-            val hideFull = isGameplayActive &&
-                !isPhotoModeActive &&
-                cameraController.mode == CameraMode.FIRST_PERSON
-            anim.setVisible(scn, !hideFull)
-            if (!hideFull) {
-                anim.update(
-                    characterController.posX,
-                    characterController.posY,
-                    characterController.posZ,
-                    characterController.yawDegrees,
-                    CharacterAnimState(0f, 0f, characterController.isGrounded, 0f, 0f),
-                    dtSec = 0f,
-                )
+            }.onFailure { t ->
+                Log.e(TAG, "Failed to reload custom characters for normal mode", t)
+                startupGuard?.recordCaughtError("renderer:reload_custom_normal", t)
             }
         }
     }
@@ -1639,6 +2117,8 @@ class FilamentVillageEngine(
                 isBoating = boatController.isBoating,
                 activeCameraMode = cameraController.mode,
                 fpsEstimate = lastFps,
+                targetedSubCell = currentTargetedSubCell,
+                canCastFishingRod = currentCanCastFishingRod,
             )
         )
     }
@@ -1649,6 +2129,9 @@ class FilamentVillageEngine(
         ioScope.cancel()
         choreographer.removeFrameCallback(this)
         mainHandler.removeCallbacksAndMessages(null)
+        if (!startupMarkedHealthy) {
+            startupGuard?.markCleanPause()
+        }
         val eng = engine ?: run {
             runCatching { displayHelper?.detach() }
             displayHelper = null
@@ -1663,12 +2146,12 @@ class FilamentVillageEngine(
         swayNodes.clear()
         waterAsset = null
         wettableMaterials.clear()
-        tinMaterials.clear()
         playerAsset = null
+        playerAssetVisible = true
         isPlayerCustomLoaded = false
         hasAppliedSh = false
-        indirectLightHasReflections = false
-        reflectionBuildAttempted = false
+        sunCastsShadows = false
+        sunHighShadows = false
         colorGradingQuality = null
         if (scn != null) {
             runCatching { celestialRenderer?.destroy() }
@@ -1690,6 +2173,9 @@ class FilamentVillageEngine(
         buildingRenderer = null
         animalAndFishRenderer = null
         characterAnimator = null
+        heldToolRenderer = null
+        liveFishingRenderer = null
+        liveFishingEngine.reset()
         rainAsset = null
         if (sunEntity != 0) {
             runCatching { eng.destroyEntity(sunEntity) }
@@ -1698,8 +2184,6 @@ class FilamentVillageEngine(
         }
         indirectLight?.let { runCatching { eng.destroyIndirectLight(it) } }
         indirectLight = null
-        reflectionCubemap?.let { runCatching { eng.destroyTexture(it) } }
-        reflectionCubemap = null
         skybox?.let { runCatching { eng.destroySkybox(it) } }
         skybox = null
         camera?.let { cam ->
@@ -1726,6 +2210,9 @@ class FilamentVillageEngine(
     companion object {
         private const val TAG = "FilamentVillageEngine"
         private const val GLES_3_0_VERSION = 0x00030000
+        const val BASELINE_FRAMES_BEFORE_ENHANCE = 3
+        const val ENHANCED_FRAMES_BEFORE_HEALTHY = 5
+        private const val MAX_WAIT_FOR_SETTINGS_FRAMES = 30
         private val nativeInitLock = Any()
         @Volatile
         private var nativeInitialized = false
@@ -1760,7 +2247,6 @@ class FilamentVillageEngine(
                 if (nativeInitialized) return
                 Filament.init()
                 Gltfio.init()
-                Utils.init()
                 nativeInitialized = true
             }
         }

@@ -89,7 +89,7 @@ object GraphicsProfileApplier {
 
     fun shadowOptionsFor(quality: GraphicsQuality): LightManager.ShadowOptions =
         LightManager.ShadowOptions().apply {
-            mapSize = if (quality == GraphicsQuality.HIGH) 1536 else 1024
+            mapSize = if (quality == GraphicsQuality.HIGH) 2048 else 1024
             shadowCascades = if (quality == GraphicsQuality.HIGH) 3 else 2
             shadowFar = if (quality == GraphicsQuality.HIGH) 60f else 44f
             shadowNearHint = 1f

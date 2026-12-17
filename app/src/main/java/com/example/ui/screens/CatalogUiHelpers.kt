@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Egg
 import androidx.compose.material.icons.filled.Grass
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Roofing
 import androidx.compose.material.icons.filled.SetMeal
@@ -46,6 +48,8 @@ fun itemNameRes(itemId: String): Int = when (itemId) {
     ItemIds.TOOL_WATERING_CAN -> R.string.item_tool_watering_can
     ItemIds.TOOL_STEEL_HOE -> R.string.item_tool_steel_hoe
     ItemIds.TOOL_LARGE_WATERING_CAN -> R.string.item_tool_large_watering_can
+    ItemIds.TOOL_SICKLE -> R.string.item_tool_sickle
+    ItemIds.TOOL_FISHING_ROD -> R.string.item_tool_fishing_rod
     ItemIds.SEED_RICE -> R.string.item_seed_rice
     ItemIds.SEED_POTATO -> R.string.item_seed_potato
     ItemIds.SEED_TOMATO -> R.string.item_seed_tomato
@@ -101,6 +105,8 @@ fun itemHintRes(itemId: String): Int? = when (itemId) {
     ItemIds.TOOL_WATERING_CAN -> R.string.hint_tool_watering_can
     ItemIds.TOOL_STEEL_HOE -> R.string.hint_tool_steel_hoe
     ItemIds.TOOL_LARGE_WATERING_CAN -> R.string.hint_tool_large_watering_can
+    ItemIds.TOOL_SICKLE -> R.string.hint_tool_sickle
+    ItemIds.TOOL_FISHING_ROD -> R.string.hint_tool_fishing_rod
     ItemIds.SEED_RICE -> R.string.hint_seed_rice
     ItemIds.SEED_POTATO -> R.string.hint_seed_potato
     ItemIds.SEED_TOMATO -> R.string.hint_seed_tomato
@@ -124,6 +130,8 @@ fun itemHintRes(itemId: String): Int? = when (itemId) {
 fun itemIcon(itemId: String, category: ItemCategory): ImageVector = when (itemId) {
     ItemIds.TOOL_HOE, ItemIds.TOOL_STEEL_HOE -> Icons.Default.Agriculture
     ItemIds.TOOL_WATERING_CAN, ItemIds.TOOL_LARGE_WATERING_CAN -> Icons.Default.WaterDrop
+    ItemIds.TOOL_SICKLE -> Icons.Default.ContentCut
+    ItemIds.TOOL_FISHING_ROD -> Icons.Default.Phishing
     ItemIds.SEED_RICE, ItemIds.CROP_RICE -> Icons.Default.Grass
     ItemIds.SEED_POTATO, ItemIds.CROP_POTATO -> Icons.Default.Spa
     ItemIds.SEED_TOMATO, ItemIds.CROP_TOMATO -> Icons.Default.LocalFlorist
@@ -436,5 +444,13 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
         R.string.toast_custom_char_fallback,
         stringResource(CharacterSlotCatalog.byId(toast.slotId)?.labelRes ?: R.string.slot_player_name),
     )
+    UiToast.CrashReportCopied -> stringResource(R.string.toast_crash_report_copied)
+    UiToast.CrashReportCleared -> stringResource(R.string.toast_crash_report_cleared)
+    UiToast.SafeModeExited -> stringResource(R.string.toast_safe_mode_exited)
+    UiToast.PlotRidged -> stringResource(R.string.toast_plot_ridged)
+    UiToast.PotatoRidgeBonus -> stringResource(R.string.toast_potato_ridge_bonus)
+    UiToast.NeedWaterToFish -> stringResource(R.string.toast_need_water_to_fish)
+    UiToast.LineSnapped -> stringResource(R.string.toast_line_snapped)
+    UiToast.BiteMissed -> stringResource(R.string.toast_bite_missed)
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
 }

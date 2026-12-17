@@ -79,4 +79,69 @@ object Matrix4Util {
         }
         return out
     }
+
+    fun isFiniteMatrix(m: FloatArray?): Boolean {
+        if (m == null || m.size < 16) return false
+        for (i in 0 until 16) {
+            if (!m[i].isFinite()) return false
+        }
+        return true
+    }
+
+    /**
+     * Builds a right-handed column-major matrix mapping a unit +Y cylinder (y in 0..1)
+     * from point A to point B with uniform radial thickness scale [radiusScale].
+     * Returns false and writes a zero-scale matrix if the segment is degenerate or non-finite.
+     */
+    fun trsSegment(
+        ax: Float,
+        ay: Float,
+        az: Float,
+        bx: Float,
+        by: Float,
+        bz: Float,
+        radiusScale: Float = 1f,
+        out: FloatArray = FloatArray(16),
+    ): Boolean {
+        val dx = bx - ax
+        val dy = by - ay
+        val dz = bz - az
+        val lenSq = dx * dx + dy * dy + dz * dz
+        if (!lenSq.isFinite() || lenSq < 1e-8f || !radiusScale.isFinite()) {
+            for (i in 0 until 15) out[i] = 0f
+            out[15] = 1f
+            return false
+        }
+        val len = kotlin.math.sqrt(lenSq)
+        val uyx = dx / len
+        val uyy = dy / len
+        val uyz = dz / len
+
+        val refX: Float
+        val refY: Float
+        val refZ: Float
+        if (kotlin.math.abs(uyy) < 0.92f) {
+            refX = 0f; refY = 1f; refZ = 0f
+        } else {
+            refX = 1f; refY = 0f; refZ = 0f
+        }
+        // ux = normalize(uy x ref)
+        var uxx = uyy * refZ - uyz * refY
+        var uxy = uyz * refX - uyx * refZ
+        var uxz = uyx * refY - uyy * refX
+        val uxLen = kotlin.math.sqrt(uxx * uxx + uxy * uxy + uxz * uxz).coerceAtLeast(1e-6f)
+        uxx /= uxLen; uxy /= uxLen; uxz /= uxLen
+
+        // uz = ux x uy (guarantees det([ux, uy, uz]) == +1)
+        val uzx = uxy * uyz - uxz * uyy
+        val uzy = uxz * uyx - uxx * uyz
+        val uzz = uxx * uyy - uxy * uyx
+
+        val r = radiusScale.coerceAtLeast(0.01f)
+        out[0] = uxx * r; out[1] = uxy * r; out[2] = uxz * r; out[3] = 0f
+        out[4] = dx; out[5] = dy; out[6] = dz; out[7] = 0f
+        out[8] = uzx * r; out[9] = uzy * r; out[10] = uzz * r; out[11] = 0f
+        out[12] = ax; out[13] = ay; out[14] = az; out[15] = 1f
+        return true
+    }
 }

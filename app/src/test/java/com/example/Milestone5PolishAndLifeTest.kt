@@ -137,7 +137,7 @@ class Milestone5PolishAndLifeTest {
                 .allowMainThreadQueries()
                 .build()
             try {
-                assertEquals(4, AmarGramDatabase.SCHEMA_VERSION)
+                assertEquals(5, AmarGramDatabase.SCHEMA_VERSION)
                 val migratedRepo = GameRepository(migratedDb, ioDispatcher = Dispatchers.Unconfined)
                 val loaded = migratedRepo.loadActiveSave()
                 assertNotNull(loaded)
@@ -405,7 +405,7 @@ class Milestone5PolishAndLifeTest {
 
     @Test
     fun milestone5GlbsAndUpgradedTexturesHaveValidHeadersAndPrefetchCountIs70() {
-        assertEquals(70, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(96, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         val newGlbs = listOf(
             "models/environment/sky_sun.glb",
             "models/environment/sky_moon.glb",

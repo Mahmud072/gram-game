@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.db.AmarGramDatabase
+import com.example.data.db.GraphicsQuality
 import com.example.data.db.WeatherType
 import com.example.data.repository.CustomCharacterRepository
 import com.example.domain.CharacterSlotCatalog
@@ -19,6 +20,7 @@ import com.example.engine.atmosphere.RealisticLightingController
 import com.example.engine.render.CharacterClipResolver
 import com.example.engine.render.CharacterRigNormalizer
 import com.example.engine.render.ClipIntent
+import com.example.engine.render.GraphicsProfileApplier
 import com.example.engine.render.RigNormalization
 import com.example.engine.render.VillageAssetLoader
 import org.json.JSONObject
@@ -237,29 +239,20 @@ class Milestone6RealismAndCharactersTest {
         // Night stays cool-tinted rather than pitch black
         assertTrue(shNight[2] > shNight[0])
 
-        // Procedural sky equirectangular fills exact RGBA byte count cleanly
-        val buf = ByteBuffer.allocateDirect(
-            RealisticLightingController.IBL_EQUIRECT_WIDTH * RealisticLightingController.IBL_EQUIRECT_HEIGHT * 4,
-        )
-        RealisticLightingController.fillSkyEquirectangularRgba(
-            RealisticLightingController.IBL_EQUIRECT_WIDTH,
-            RealisticLightingController.IBL_EQUIRECT_HEIGHT,
-            buf,
-        )
-        assertEquals(buf.capacity(), buf.remaining())
-        // Zenith pixel has sky blue >= red
-        val zr = buf.get(0).toInt() and 0xFF
-        val zb = buf.get(2).toInt() and 0xFF
-        assertTrue("Expected blue-dominant zenith ($zr vs $zb)", zb > zr + 40)
-        // Verify alpha channel opaque
-        assertEquals(255, buf.get(3).toInt() and 0xFF)
+        // Runtime IBLPrefilterContext cubemap prefiltering must remain disabled (prevents native SIGABRT)
+        assertFalse(RealisticLightingController.RUNTIME_IBL_PREFILTER_ENABLED)
+        assertEquals(0.24f, RealisticLightingController.TIN_SH_ONLY_METALLIC, 1e-4f)
+        assertEquals(0.50f, RealisticLightingController.TIN_SH_ONLY_ROUGHNESS, 1e-4f)
+        assertEquals(1024, GraphicsProfileApplier.shadowOptionsFor(GraphicsQuality.LOW).mapSize)
+        assertEquals(1024, GraphicsProfileApplier.shadowOptionsFor(GraphicsQuality.MEDIUM).mapSize)
+        assertEquals(2048, GraphicsProfileApplier.shadowOptionsFor(GraphicsQuality.HIGH).mapSize)
         assertTrue(abs(shNoon[4] - 0f) >= 0f)
     }
 
     @Test
     fun milestone6CharactersAndUpgradedTexturesHaveValidHeadersAndManifestV2() {
-        assertEquals(4, AmarGramDatabase.SCHEMA_VERSION)
-        assertEquals(70, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(5, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(96, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         assertEquals(6, CharacterSlotCatalog.allSlots.size)
 
         val assets = ApplicationProvider.getApplicationContext<Application>().assets

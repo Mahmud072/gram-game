@@ -77,10 +77,44 @@ object DatabaseMigrations {
     }
 
     /**
+     * Explicit, non-destructive schema migration from v4 (Milestone 5-6) to v5 (Milestone 7).
+     * Adds 6-bit (3x2) sub-cell farming masks to crop_plots with clean backfill of legacy rows,
+     * pre-stages phase 2/3 player well/rest counters so later minor releases need no extra DB bump,
+     * and inserts the free starter sickle and bamboo fishing rod without altering existing saves.
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `crop_plots` ADD COLUMN `tilledMask` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `crop_plots` ADD COLUMN `ridgedMask` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `crop_plots` ADD COLUMN `plantedMask` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `crop_plots` ADD COLUMN `wateredMask` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `crop_plots` ADD COLUMN `fertilizedMask` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE `crop_plots` SET `tilledMask` = 63 WHERE `soilPrepared` = 1 OR `cropType` IS NOT NULL")
+            db.execSQL("UPDATE `crop_plots` SET `plantedMask` = 63 WHERE `cropType` IS NOT NULL")
+            db.execSQL("UPDATE `crop_plots` SET `wateredMask` = 63 WHERE `isWatered` = 1")
+            db.execSQL("UPDATE `crop_plots` SET `fertilizedMask` = 63 WHERE `isFertilized` = 1")
+            db.execSQL("UPDATE `crop_plots` SET `ridgedMask` = 63 WHERE `cropType` = 'POTATO'")
+
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `wateringCanFreshCharges` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `lastWellRefreshDay` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `lastMosqueRestDay` INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL(
+                "INSERT OR IGNORE INTO `inventory` (`itemId`, `itemNameKey`, `quantity`, `category`, `unitSellPrice`) " +
+                    "VALUES ('tool_sickle', 'item_tool_sickle', 1, 'TOOL', 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `inventory` (`itemId`, `itemNameKey`, `quantity`, `category`, `unitSellPrice`) " +
+                    "VALUES ('tool_fishing_rod', 'item_tool_fishing_rod', 1, 'TOOL', 0)"
+            )
+        }
+    }
+
+    /**
      * Explicit, non-destructive schema migration registry.
      * Destructive migration fallback is intentionally forbidden so player saves are never lost.
      */
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
 
 @Database(
@@ -114,7 +148,7 @@ abstract class AmarGramDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "amar_gram_offline.db"
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
 
         @Volatile
         private var instance: AmarGramDatabase? = null

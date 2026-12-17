@@ -45,6 +45,11 @@ fun VillageSurfaceView(
             onHudUpdated = viewModel::onHudSnapshot,
             onInteractTriggered = viewModel::onInteractTriggered,
             onCustomCharacterLoadFailed = viewModel::onCustomCharacterLoadFailed,
+            initialSafeMode = viewModel.uiState.value.isSafeMode,
+            startupGuard = viewModel.startupGuard,
+            onStartupHealthy = viewModel::onRendererStartupHealthy,
+            onLiveFishingChanged = viewModel::onLiveFishingHudChanged,
+            onLiveFishingEvent = viewModel::onLiveFishingEvent,
         )
     }
 
@@ -56,6 +61,7 @@ fun VillageSurfaceView(
                     EngineCommand.EnterMenuOrbit -> villageEngine.setMenuMode()
                     is EngineCommand.SetPaused -> villageEngine.setPaused(cmd.paused)
                     is EngineCommand.ApplyGraphics -> villageEngine.applyGraphicsQuality(cmd.quality)
+                    is EngineCommand.SetSafeMode -> villageEngine.setSafeMode(cmd.enabled)
                     is EngineCommand.SetCameraMode -> villageEngine.setCameraMode(cmd.mode, cmd.animate)
                     is EngineCommand.SetThirdPersonDistance -> villageEngine.setThirdPersonDistance(cmd.distance)
                     EngineCommand.RestUntilMorning -> villageEngine.restUntilMorning()
@@ -75,6 +81,23 @@ fun VillageSurfaceView(
                         cmd.yawOffsetDeg,
                         cmd.heightMultiplier,
                     )
+                    is EngineCommand.SelectTool -> villageEngine.selectTool(cmd.toolId)
+                    is EngineCommand.PlayActionAnim -> villageEngine.playActionAnimation(
+                        cmd.anim,
+                        cmd.durationSec,
+                        cmd.targetX,
+                        cmd.targetZ,
+                    )
+                    is EngineCommand.UpdateSubCellReticle -> villageEngine.updateSubCellReticle(cmd.target, cmd.status)
+                    EngineCommand.StartLiveFishing -> {
+                        if (!villageEngine.startLiveFishing()) {
+                            viewModel.onLiveFishingStartRejected()
+                        }
+                    }
+                    is EngineCommand.SetFishingButtonHeld -> villageEngine.setFishingButtonHeld(cmd.held)
+                    EngineCommand.ApproveFishingCast -> villageEngine.approveFishingCast()
+                    EngineCommand.RejectFishingCast -> villageEngine.rejectFishingCast()
+                    EngineCommand.CancelLiveFishing -> villageEngine.cancelLiveFishing()
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

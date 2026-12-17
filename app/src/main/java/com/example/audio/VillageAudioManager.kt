@@ -184,6 +184,7 @@ class VillageAudioManager(
         cue: AudioCue,
         volumeScale: Float = 1f,
         allowPitchJitter: Boolean = defaultPitchJitterFor(cue),
+        pitchMultiplier: Float = 1.0f,
     ) {
         if (isReleased) return
         val baseVol = if (cue.channel == AudioChannel.MUSIC_AMBIENCE) musicVolume else sfxVolume
@@ -205,7 +206,9 @@ class VillageAudioManager(
         val pool = soundPool ?: return
         val soundId = soundIds[cue] ?: return
         if (!loadedSoundIds.contains(soundId)) return
-        val rate = if (allowPitchJitter) nextPitchRate() else 1.0f
+        val baseRate = if (allowPitchJitter) nextPitchRate() else 1.0f
+        val safePitch = if (pitchMultiplier.isFinite() && pitchMultiplier > 0f) pitchMultiplier else 1.0f
+        val rate = (baseRate * safePitch).coerceIn(0.5f, 2.0f)
         runCatching {
             pool.play(soundId, finalVol, finalVol, 1, 0, rate)
         }

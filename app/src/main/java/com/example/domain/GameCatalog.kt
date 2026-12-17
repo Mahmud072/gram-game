@@ -12,6 +12,8 @@ object ItemIds {
     const val TOOL_WATERING_CAN = "tool_watering_can"
     const val TOOL_STEEL_HOE = "tool_steel_hoe"
     const val TOOL_LARGE_WATERING_CAN = "tool_large_watering_can"
+    const val TOOL_SICKLE = "tool_sickle"
+    const val TOOL_FISHING_ROD = "tool_fishing_rod"
 
     const val SEED_RICE = "seed_rice"
     const val SEED_POTATO = "seed_potato"
@@ -70,6 +72,10 @@ object FarmingBalance {
     const val ENERGY_FERTILIZE = 2
     const val ENERGY_HARVEST = 4
     const val ENERGY_UPROOT = 2
+    const val ENERGY_RIDGE_BASE = 4
+    const val ENERGY_RIDGE_UPGRADED = 2
+    const val POTATO_RIDGE_BONUS_YIELD = 1
+    const val SUB_CELL_COUNT = 6
 
     const val TEA_PRICE_TAKA = 10L
     const val TEA_ENERGY_RESTORE = 35
@@ -77,8 +83,22 @@ object FarmingBalance {
     fun tillEnergyCost(hasSteelHoe: Boolean): Int =
         if (hasSteelHoe) ENERGY_TILL_UPGRADED else ENERGY_TILL_BASE
 
+    fun ridgeEnergyCost(hasSteelHoe: Boolean): Int =
+        if (hasSteelHoe) ENERGY_RIDGE_UPGRADED else ENERGY_RIDGE_BASE
+
     fun waterEnergyCost(hasLargeCan: Boolean): Int =
         if (hasLargeCan) ENERGY_WATER_UPGRADED else ENERGY_WATER_BASE
+
+    /**
+     * Exact telescoping split of a whole-plot energy cost across 6 sub-cells (0..5).
+     * Summing over alreadyDoneCount = 0..5 always equals totalCost precisely.
+     */
+    fun subCellEnergyDelta(totalCost: Int, alreadyDoneCount: Int): Int {
+        if (totalCost <= 0 || alreadyDoneCount !in 0 until SUB_CELL_COUNT) return 0
+        val prev = (alreadyDoneCount * totalCost + (SUB_CELL_COUNT - 1)) / SUB_CELL_COUNT
+        val next = ((alreadyDoneCount + 1) * totalCost + (SUB_CELL_COUNT - 1)) / SUB_CELL_COUNT
+        return (next - prev).coerceAtLeast(0)
+    }
 }
 
 data class ItemDefinition(
@@ -111,6 +131,8 @@ object GameCatalog {
         ItemDefinition(ItemIds.TOOL_WATERING_CAN, "item_tool_watering_can", ItemCategory.TOOL, buyPrice = null, sellPrice = 0L, maxOwned = 1),
         ItemDefinition(ItemIds.TOOL_STEEL_HOE, "item_tool_steel_hoe", ItemCategory.TOOL, buyPrice = 320L, sellPrice = 0L, maxOwned = 1),
         ItemDefinition(ItemIds.TOOL_LARGE_WATERING_CAN, "item_tool_large_watering_can", ItemCategory.TOOL, buyPrice = 280L, sellPrice = 0L, maxOwned = 1),
+        ItemDefinition(ItemIds.TOOL_SICKLE, "item_tool_sickle", ItemCategory.TOOL, buyPrice = null, sellPrice = 0L, maxOwned = 1),
+        ItemDefinition(ItemIds.TOOL_FISHING_ROD, "item_tool_fishing_rod", ItemCategory.TOOL, buyPrice = null, sellPrice = 0L, maxOwned = 1),
 
         // Seeds
         ItemDefinition(ItemIds.SEED_POTATO, "item_seed_potato", ItemCategory.SEED, buyPrice = 30L, sellPrice = 15L),

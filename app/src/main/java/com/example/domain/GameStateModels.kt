@@ -145,6 +145,47 @@ data class SaveStatePayload(
     val totalElapsedGameMinutes: Double,
 )
 
+enum class CharacterActionAnim {
+    NONE,
+    HOE_CHOP,
+    RIDGE_PULL,
+    SEED_SOW,
+    WATER_POUR,
+    FERTILIZE,
+    SICKLE_SWEEP,
+    ROD_AIM,
+    ROD_CHARGE,
+    ROD_CAST,
+    ROD_WAIT,
+    ROD_REEL,
+    CROUCH,
+    WAVE,
+}
+
+enum class ReticleStatus {
+    HIDDEN,
+    VALID,
+    HARVEST,
+    MUTED,
+}
+
+data class TargetedSubCell(
+    val plotId: Int,
+    val cellIndex: Int,
+    val worldX: Float,
+    val worldY: Float,
+    val worldZ: Float,
+)
+
+data class LiveFishingHudState(
+    val phase: LiveFishingPhase,
+    val chargePower: Float = 0f,
+    val catchProgress: Float = 0f,
+    val lineTension: Float = 0f,
+    val isFishSurging: Boolean = false,
+    val hasValidTarget: Boolean = true,
+)
+
 data class SimulationHudSnapshot(
     val posX: Float = VillageConstants.SPAWN_X,
     val posY: Float = VillageConstants.SPAWN_Y,
@@ -162,6 +203,8 @@ data class SimulationHudSnapshot(
     val isBoating: Boolean = false,
     val activeCameraMode: CameraMode = CameraMode.THIRD_PERSON,
     val fpsEstimate: Int = 0,
+    val targetedSubCell: TargetedSubCell? = null,
+    val canCastFishingRod: Boolean = false,
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
 }
@@ -278,6 +321,14 @@ sealed interface UiToast {
     data class CustomCharacterReset(val slotId: String) : UiToast
     data class CustomCharacterError(val reason: GlbErrorReason) : UiToast
     data class CustomCharacterRenderFallback(val slotId: String) : UiToast
+    data object CrashReportCopied : UiToast
+    data object CrashReportCleared : UiToast
+    data object SafeModeExited : UiToast
+    data object PlotRidged : UiToast
+    data object PotatoRidgeBonus : UiToast
+    data object NeedWaterToFish : UiToast
+    data object LineSnapped : UiToast
+    data object BiteMissed : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -290,6 +341,11 @@ data class GameUiState(
     val rendererError: String? = null,
     val rendererUnsupportedGles: Boolean = false,
     val rendererRetryNonce: Int = 0,
+    val isSafeMode: Boolean = false,
+    val requiresRecoveryGate: Boolean = false,
+    val consecutiveStartupFailures: Int = 0,
+    val lastCrashReport: String? = null,
+    val showCrashBannerOnMenu: Boolean = false,
     val overlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val previousOverlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val hasActiveSave: Boolean = false,
@@ -316,6 +372,9 @@ data class GameUiState(
     val morningSummary: MorningSummaryState? = null,
     val photoMode: PhotoModeState = PhotoModeState(),
     val fishingState: FishingMiniGameState? = null,
+    val liveFishing: LiveFishingHudState? = null,
+    val selectedToolId: String = ItemIds.TOOL_HAND,
+    val selectedSeedCrop: CropType = CropType.RICE,
     val lastGiftFeedback: GiftFeedbackState? = null,
     val customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     val importingCharacterSlotId: String? = null,
@@ -365,6 +424,9 @@ sealed interface FarmActionResult {
         val harvestedCrop: CropType? = null,
         val harvestedQuantity: Int = 0,
         val completedMissionIds: List<String> = emptyList(),
+        val isPlotCompleted: Boolean = true,
+        val ridgeBonusApplied: Boolean = false,
+        val completedCellCount: Int = SubCellFarmingEngine.CELL_COUNT,
     ) : FarmActionResult
 
     data class InsufficientEnergy(val available: Int, val required: Int) : FarmActionResult

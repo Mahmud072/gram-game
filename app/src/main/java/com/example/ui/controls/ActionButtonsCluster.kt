@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,18 +36,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.CameraMode
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Composable
 fun ActionButtonsCluster(
@@ -64,6 +79,10 @@ fun ActionButtonsCluster(
     isBoating: Boolean = false,
     onCastRod: (() -> Unit)? = null,
     onStepAshore: (() -> Unit)? = null,
+    interactIcon: ImageVector = Icons.Default.TouchApp,
+    holdRepeatInteract: Boolean = false,
+    onInteractRepeat: (() -> Unit)? = null,
+    onInteractRelease: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier,
@@ -113,32 +132,99 @@ fun ActionButtonsCluster(
                             }
                         }
                     }
-                    Button(
-                        onClick = onInteract,
-                        modifier = Modifier
-                            .height(50.dp)
-                            .testTag("interact_button"),
-                        shape = RoundedCornerShape(25.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiary,
+                    if (holdRepeatInteract) {
+                        val currentOnInteract by rememberUpdatedState(onInteract)
+                        val currentOnRepeat by rememberUpdatedState(onInteractRepeat)
+                        val currentOnRelease by rememberUpdatedState(onInteractRelease)
+                        DisposableEffect(Unit) {
+                            onDispose { currentOnRelease?.invoke() }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .height(50.dp)
+                                .testTag("interact_button")
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = interactLabel
+                                    onClick {
+                                        currentOnInteract()
+                                        currentOnRelease?.invoke()
+                                        true
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    coroutineScope {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            down.consume()
+                                            currentOnInteract()
+                                            val repeatJob = launch {
+                                                while (isActive) {
+                                                    delay(340L)
+                                                    (currentOnRepeat ?: currentOnInteract)()
+                                                }
+                                            }
+                                            try {
+                                                waitForUpOrCancellation()
+                                            } finally {
+                                                repeatJob.cancel()
+                                                currentOnRelease?.invoke()
+                                            }
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(25.dp),
+                            color = MaterialTheme.colorScheme.tertiary,
                             contentColor = MaterialTheme.colorScheme.onTertiary,
-                        ),
-                        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.45f)),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.TouchApp,
-                            contentDescription = stringResource(R.string.cd_interact),
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = interactLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = interactIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = interactLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = onInteract,
+                            modifier = Modifier
+                                .height(50.dp)
+                                .testTag("interact_button"),
+                            shape = RoundedCornerShape(25.dp),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ),
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.45f)),
+                        ) {
+                            Icon(
+                                imageVector = interactIcon,
+                                contentDescription = stringResource(R.string.cd_interact),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = interactLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -221,7 +307,7 @@ fun ActionButtonsCluster(
                             containerColor = MaterialTheme.colorScheme.tertiary,
                             contentColor = MaterialTheme.colorScheme.onTertiary,
                         ),
-                        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.45f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.45f)),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Phishing,

@@ -32,13 +32,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -99,20 +104,42 @@ fun AmarGramApp(viewModel: GameViewModel) {
     }
 
     AmarGramTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
             // Single persistent live 3D Filament surface mounted outside ProvideAppLocale so
             // SurfaceView always receives the genuine Activity context rather than a ContextWrapper.
-            VillageSurfaceView(
-                viewModel = viewModel,
-                retryNonce = state.rendererRetryNonce,
-                rendererError = state.rendererError,
-            )
+            // Blocked until the user chooses Safe Mode or Normal Mode when the recovery gate is active.
+            if (!state.requiresRecoveryGate) {
+                VillageSurfaceView(
+                    viewModel = viewModel,
+                    retryNonce = state.rendererRetryNonce,
+                    rendererError = state.rendererError,
+                )
+            }
 
             ProvideAppLocale(language = state.language) {
+                val localizedContext = LocalContext.current
+                val clipboardLabel = stringResource(R.string.safety_clipboard_label)
+                val copyReport: (String?) -> Unit = { report ->
+                    if (!report.isNullOrBlank() && copyCrashReportToClipboard(localizedContext, clipboardLabel, report)) {
+                        viewModel.onCrashReportCopied()
+                    }
+                }
                 Box(modifier = Modifier.fillMaxSize()) {
                     val startupError = state.startupError
                     val rendererError = state.rendererError
                     when {
+                        state.requiresRecoveryGate -> StartupRecoveryGateOverlay(
+                            crashReport = state.lastCrashReport,
+                            failureCount = state.consecutiveStartupFailures,
+                            isBengali = isBengali,
+                            onCopyReport = { copyReport(state.lastCrashReport) },
+                            onOpenSafeMode = { viewModel.launchFromRecoveryGate(safeMode = true) },
+                            onTryNormalMode = { viewModel.launchFromRecoveryGate(safeMode = false) },
+                        )
                         startupError != null -> FullScreenStartupErrorOverlay(
                             title = stringResource(R.string.startup_error_title),
                             primaryMessage = stringResource(R.string.startup_error_save_safe),
@@ -120,6 +147,8 @@ fun AmarGramApp(viewModel: GameViewModel) {
                             overlayTestTag = "startup_error_overlay",
                             retryTestTag = "startup_error_retry_button",
                             onRetry = viewModel::retryStartupInitialization,
+                            copyTestTag = "startup_error_copy_report_button",
+                            onCopyReport = { copyReport(state.lastCrashReport ?: startupError) },
                         )
                         rendererError != null -> FullScreenStartupErrorOverlay(
                             title = stringResource(R.string.renderer_error_title),
@@ -136,15 +165,24 @@ fun AmarGramApp(viewModel: GameViewModel) {
                             overlayTestTag = "renderer_error_overlay",
                             retryTestTag = "renderer_error_retry_button",
                             onRetry = viewModel::retryRenderer,
+                            safeModeTestTag = "renderer_error_safe_mode_button",
+                            onTrySafeMode = if (!state.rendererUnsupportedGles && !state.isSafeMode) {
+                                viewModel::retryRendererInSafeMode
+                            } else {
+                                null
+                            },
+                            copyTestTag = "renderer_error_copy_report_button",
+                            onCopyReport = { copyReport(state.lastCrashReport ?: rendererError) },
                         )
                         !state.isRendererReady -> VillageLoadingOverlay(
                             progress = state.rendererLoadProgress,
                             stage = state.rendererLoadStage,
                             isBengali = isBengali,
+                            isSafeMode = state.isSafeMode,
                         )
                         else -> {
                             // Back button during active gameplay opens Pause instead of exiting abruptly
-                            if (state.overlay == OverlayScreen.PLAYING) {
+                            if (state.overlay == OverlayScreen.PLAYING && state.liveFishing == null) {
                                 BackHandler(onBack = viewModel::openPause)
                             }
 
@@ -152,6 +190,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     OverlayScreen.MAIN_MENU -> MainMenuOverlay(
                         hasActiveSave = state.hasActiveSave,
                         language = state.language,
+                        isSafeMode = state.isSafeMode,
                         onContinue = viewModel::onContinueClicked,
                         onNewGame = viewModel::onNewGameClicked,
                         onSettings = viewModel::openSettings,
@@ -181,6 +220,19 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onOpenPhotoMode = viewModel::openPhotoMode,
                         onCastRod = viewModel::startRodFishing,
                         onStepAshore = viewModel::disembarkPondBoat,
+                        inventory = state.inventory,
+                        selectedToolId = state.selectedToolId,
+                        selectedSeedCrop = state.selectedSeedCrop,
+                        hasSteelHoe = state.hasSteelHoe,
+                        hasLargeWateringCan = state.hasLargeWateringCan,
+                        liveFishing = state.liveFishing,
+                        onSelectTool = viewModel::selectTool,
+                        onCycleSeedCrop = viewModel::cycleSeedCrop,
+                        onUseFarmTool = { viewModel.useFarmTool(isRepeat = false) },
+                        onUseFarmToolRepeat = { viewModel.useFarmTool(isRepeat = true) },
+                        onReleaseFarmTool = viewModel::releaseFarmTool,
+                        onFishingButtonHeld = viewModel::setFishingButtonHeld,
+                        onCancelLiveFishing = viewModel::cancelLiveFishing,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -208,6 +260,11 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onRotateCustomCharacter = viewModel::rotateCustomCharacter,
                         onAdjustCustomCharacterHeight = viewModel::adjustCustomCharacterHeight,
                         onResetCustomCharacter = viewModel::resetCustomCharacter,
+                        isSafeMode = state.isSafeMode,
+                        lastCrashReport = state.lastCrashReport,
+                        onExitSafeMode = viewModel::exitSafeMode,
+                        onCopyCrashReport = { copyReport(state.lastCrashReport) },
+                        onClearCrashReport = viewModel::clearCrashReport,
                         onClose = viewModel::closeSecondaryOverlay,
                     )
                     OverlayScreen.ABOUT -> AboutOverlay(
@@ -376,6 +433,20 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     )
                 }
 
+                val crashBannerReport = state.lastCrashReport
+                if (state.overlay == OverlayScreen.MAIN_MENU &&
+                    state.showCrashBannerOnMenu &&
+                    !crashBannerReport.isNullOrBlank()
+                ) {
+                    MenuCrashReportBanner(
+                        crashReport = crashBannerReport,
+                        isSafeMode = state.isSafeMode,
+                        onCopyReport = { copyReport(crashBannerReport) },
+                        onExitSafeMode = viewModel::exitSafeMode,
+                        onDismiss = viewModel::dismissCrashBanner,
+                    )
+                }
+
                 if (state.showNewGameConfirm) {
                     ConfirmNewGameDialog(
                         onConfirm = viewModel::confirmStartNewGame,
@@ -383,8 +454,6 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     )
                 }
 
-                // Non-intrusive top-center status toast positioned below the top HUD pill during gameplay
-                val toastTopPadding = if (state.overlay == OverlayScreen.PLAYING) 66.dp else 10.dp
                 val popupTopOffsetDp = if (state.toast != null) {
                     if (state.overlay == OverlayScreen.PLAYING) 108 else 52
                 } else {
@@ -394,30 +463,37 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     popups = state.floatingPopups,
                     topOffsetDp = popupTopOffsetDp,
                 )
-                AnimatedVisibility(
-                    visible = state.toast != null,
-                    enter = fadeIn() + slideInVertically { -it },
-                    exit = fadeOut() + slideOutVertically { -it },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = toastTopPadding),
-                ) {
-                    state.toast?.let { toast ->
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)),
-                        ) {
-                            Text(
-                                text = formatToastMessage(toast, isBengali),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
                         }
                     }
-                }
+
+                    // Non-intrusive top-center status toast visible on all screens including recovery/error overlays
+                    val toastTopPadding = if (state.isRendererReady && state.overlay == OverlayScreen.PLAYING) {
+                        66.dp
+                    } else {
+                        10.dp
+                    }
+                    AnimatedVisibility(
+                        visible = state.toast != null,
+                        enter = fadeIn() + slideInVertically { -it },
+                        exit = fadeOut() + slideOutVertically { -it },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(top = toastTopPadding),
+                    ) {
+                        state.toast?.let { toast ->
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)),
+                            ) {
+                                Text(
+                                    text = formatToastMessage(toast, isBengali),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -431,6 +507,7 @@ private fun VillageLoadingOverlay(
     progress: Float,
     stage: SceneLoadStage,
     isBengali: Boolean,
+    isSafeMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
@@ -476,6 +553,32 @@ private fun VillageLoadingOverlay(
                     color = colors.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                 )
+            }
+            if (isSafeMode) {
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = colors.tertiaryContainer,
+                    border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.65f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = colors.onTertiaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.safety_loading_safe_mode),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onTertiaryContainer,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             Text(
@@ -536,6 +639,10 @@ private fun FullScreenStartupErrorOverlay(
     retryTestTag: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    safeModeTestTag: String? = null,
+    onTrySafeMode: (() -> Unit)? = null,
+    copyTestTag: String? = null,
+    onCopyReport: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(
@@ -551,14 +658,14 @@ private fun FullScreenStartupErrorOverlay(
                 ),
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp)
+            .padding(20.dp)
             .testTag(overlayTestTag),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 460.dp),
+                .widthIn(max = 520.dp),
             shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainerHigh,
             border = BorderStroke(1.dp, colors.outline),
@@ -632,6 +739,64 @@ private fun FullScreenStartupErrorOverlay(
                         text = stringResource(R.string.action_retry),
                         style = MaterialTheme.typography.labelLarge,
                     )
+                }
+                if (onTrySafeMode != null || onCopyReport != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (onTrySafeMode != null) {
+                            OutlinedButton(
+                                onClick = onTrySafeMode,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .then(
+                                        if (safeModeTestTag != null) Modifier.testTag(safeModeTestTag) else Modifier,
+                                    ),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.7f)),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.safety_try_safe_mode),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        if (onCopyReport != null) {
+                            FilledTonalButton(
+                                onClick = onCopyReport,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .then(
+                                        if (copyTestTag != null) Modifier.testTag(copyTestTag) else Modifier,
+                                    ),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.safety_copy_report),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

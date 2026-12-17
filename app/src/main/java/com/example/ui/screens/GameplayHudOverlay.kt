@@ -25,11 +25,14 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
@@ -39,8 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,23 +56,35 @@ import com.example.data.db.BuildingEntity
 import com.example.data.db.CameraMode
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.CropPlotEntity
+import com.example.data.db.CropType
+import com.example.data.db.InventoryEntity
 import com.example.data.db.WeatherType
 import com.example.domain.AnimalZones
 import com.example.domain.BuildingIds
 import com.example.domain.CropGrowthEngine
 import com.example.domain.DayPeriod
 import com.example.domain.FarmingBalance
+import com.example.domain.GameCatalog
 import com.example.domain.InteractableType
+import com.example.domain.ItemIds
+import com.example.domain.LiveFishingHudState
+import com.example.domain.LiveFishingPhase
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PlotQuickAction
 import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
+import com.example.domain.SubCellAction
+import com.example.domain.SubCellFarmingEngine
 import com.example.domain.formatGameClock
 import com.example.domain.formatNumberLocalized
 import com.example.engine.input.TouchInputState
 import com.example.ui.controls.ActionButtonsCluster
 import com.example.ui.controls.CameraLookPad
+import com.example.ui.controls.LiveFishingHudOverlay
+import com.example.ui.controls.ToolbeltBar
 import com.example.ui.controls.VirtualJoystick
+import com.example.ui.controls.farmSubCellActionIcon
+import com.example.ui.controls.farmSubCellActionLabel
 
 @Composable
 fun GameplayHudOverlay(
@@ -96,6 +111,19 @@ fun GameplayHudOverlay(
     onOpenPhotoMode: () -> Unit = {},
     onCastRod: () -> Unit = {},
     onStepAshore: () -> Unit = {},
+    inventory: List<InventoryEntity> = emptyList(),
+    selectedToolId: String = ItemIds.TOOL_HAND,
+    selectedSeedCrop: CropType = CropType.RICE,
+    hasSteelHoe: Boolean = false,
+    hasLargeWateringCan: Boolean = false,
+    liveFishing: LiveFishingHudState? = null,
+    onSelectTool: (String) -> Unit = {},
+    onCycleSeedCrop: () -> Unit = {},
+    onUseFarmTool: () -> Unit = {},
+    onUseFarmToolRepeat: () -> Unit = {},
+    onReleaseFarmTool: () -> Unit = {},
+    onFishingButtonHeld: (Boolean) -> Unit = {},
+    onCancelLiveFishing: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val clampedEnergy = energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
@@ -120,7 +148,7 @@ fun GameplayHudOverlay(
                     .align(Alignment.Center)
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.72f)),
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
             )
         }
 
@@ -131,7 +159,8 @@ fun GameplayHudOverlay(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            // Top bar laid out as a single responsive row so status pill and right buttons never collide
+            // Top bar laid out as a single responsive row (hidden during live 3D fishing to keep the water unobstructed)
+            if (liveFishing == null) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -447,15 +476,44 @@ fun GameplayHudOverlay(
                     }
                 }
             }
+            }
 
-            // Bottom-left: Virtual Joystick
+            // Bottom-left: Virtual Joystick (kept mounted during live fishing so steering remains responsive in AIMING)
+            val dimJoystick = liveFishing != null && liveFishing.phase != LiveFishingPhase.AIMING
             VirtualJoystick(
                 inputState = inputState,
                 contentDescriptionText = stringResource(R.string.cd_joystick),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 8.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, bottom = 6.dp)
+                    .alpha(if (dimJoystick) 0.28f else 1f),
             )
+
+            if (liveFishing != null) {
+                LiveFishingHudOverlay(
+                    state = liveFishing,
+                    onButtonHeld = onFishingButtonHeld,
+                    onCancel = onCancelLiveFishing,
+                )
+                return@Box
+            }
+
+            // Bottom-center: 7-slot scrollable toolbelt (hidden while steering the dingi boat)
+            if (!hud.isBoating) {
+                ToolbeltBar(
+                    selectedToolId = selectedToolId,
+                    selectedSeedCrop = selectedSeedCrop,
+                    inventory = inventory,
+                    hasSteelHoe = hasSteelHoe,
+                    hasLargeWateringCan = hasLargeWateringCan,
+                    isBengali = isBengali,
+                    onSelectTool = onSelectTool,
+                    onCycleSeedCrop = onCycleSeedCrop,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 164.dp, end = 150.dp, bottom = 6.dp),
+                )
+            }
 
             // Bottom-right: Jump, Run, Camera Switch, TPS Zoom, Contextual Interact (+ Details chip)
             val nearby = hud.nearbyInteractable
@@ -473,7 +531,86 @@ fun GameplayHudOverlay(
                 it.zoneId == AnimalZones.COW_SHED && it.productionReady
             }
 
+            val targetedCell = hud.targetedSubCell
+            val targetPlot = targetedCell?.let { t -> cropPlots.firstOrNull { it.plotId == t.plotId } }
+            val activeSeedId = GameCatalog.cropFor(selectedSeedCrop).seedItemId
+            val ownedSeedCount = inventory.firstOrNull { it.itemId == activeSeedId }?.quantity ?: 0
+            val ownedFertCount = inventory.firstOrNull { it.itemId == ItemIds.FERTILIZER_COMPOST }?.quantity ?: 0
+            val isFarmToolSelected = selectedToolId != ItemIds.TOOL_HAND &&
+                selectedToolId != ItemIds.TOOL_FISHING_ROD
+            val resolvedFarm = if (
+                targetedCell != null &&
+                targetPlot != null &&
+                !hud.isBoating &&
+                (isFarmToolSelected || selectedToolId == ItemIds.TOOL_HAND)
+            ) {
+                SubCellFarmingEngine.resolveToolAction(
+                    toolId = selectedToolId,
+                    selectedSeed = selectedSeedCrop,
+                    plot = targetPlot,
+                    cellIndex = targetedCell.cellIndex,
+                    hasSeedInBag = ownedSeedCount > 0,
+                    hasFertilizerInBag = ownedFertCount > 0,
+                )
+            } else null
+
+            val directRodCast = selectedToolId == ItemIds.TOOL_FISHING_ROD &&
+                hud.canCastFishingRod &&
+                !hud.isBoating
+            val directFarmAction = resolvedFarm?.action?.takeIf {
+                isFarmToolSelected || (selectedToolId == ItemIds.TOOL_HAND && it == SubCellAction.HARVEST)
+            }
+            val missingSeedOnCell = isFarmToolSelected &&
+                directFarmAction == null &&
+                targetedCell != null &&
+                targetPlot != null &&
+                SubCellFarmingEngine.isSeedTool(selectedToolId) &&
+                ownedSeedCount <= 0 &&
+                targetPlot.cropType == null &&
+                !targetPlot.isReadyToHarvest &&
+                SubCellFarmingEngine.isSet(SubCellFarmingEngine.effectiveTilledMask(targetPlot), targetedCell.cellIndex)
+            val missingFertOnCell = isFarmToolSelected &&
+                directFarmAction == null &&
+                targetedCell != null &&
+                targetPlot != null &&
+                selectedToolId == ItemIds.FERTILIZER_COMPOST &&
+                ownedFertCount <= 0 &&
+                SubCellFarmingEngine.effectiveFertilizedMask(targetPlot) == 0 &&
+                !targetPlot.isReadyToHarvest &&
+                (SubCellFarmingEngine.isSet(SubCellFarmingEngine.effectiveTilledMask(targetPlot), targetedCell.cellIndex) ||
+                    SubCellFarmingEngine.isSet(SubCellFarmingEngine.effectivePlantedMask(targetPlot), targetedCell.cellIndex))
+
+            var primaryIcon = Icons.Default.TouchApp
+            var holdRepeatPrimary = false
+            var primaryAction: () -> Unit = { inputState.requestInteract() }
+
             val interactLabel = when {
+                directRodCast -> {
+                    primaryIcon = Icons.Default.Phishing
+                    primaryAction = onCastRod
+                    stringResource(R.string.boat_action_cast_rod)
+                }
+                directFarmAction != null && resolvedFarm != null -> {
+                    primaryIcon = farmSubCellActionIcon(directFarmAction, resolvedFarm.cropType)
+                    holdRepeatPrimary = true
+                    primaryAction = onUseFarmTool
+                    farmSubCellActionLabel(
+                        action = directFarmAction,
+                        cropType = resolvedFarm.cropType,
+                        completedCount = resolvedFarm.completedCount,
+                        isBengali = isBengali,
+                    )
+                }
+                missingSeedOnCell -> {
+                    primaryIcon = cropIcon(selectedSeedCrop)
+                    primaryAction = onUseFarmTool
+                    stringResource(R.string.plot_seed_none)
+                }
+                missingFertOnCell -> {
+                    primaryIcon = Icons.Default.Eco
+                    primaryAction = onUseFarmTool
+                    stringResource(R.string.farm_cell_no_compost)
+                }
                 nearby == null -> null
                 nearby.type == InteractableType.CROP_PLOT -> {
                     val res = when (nearbyPlot?.let { CropGrowthEngine.nextQuickAction(it) }) {
@@ -516,13 +653,23 @@ fun GameplayHudOverlay(
             var secondaryInteractLabel: String? = null
             var secondaryInteractAction: (() -> Unit)? = null
             var secondaryTestTag = "interact_plot_details_button"
+            val inspectPlotId = if (isFarmToolSelected || directFarmAction != null) {
+                targetedCell?.plotId ?: nearbyPlotId
+            } else {
+                nearbyPlotId
+            }
             when {
-                nearbyPlotId != null -> {
+                directRodCast && nearby?.type == InteractableType.POND_GHAT -> {
+                    secondaryInteractLabel = stringResource(R.string.pond_title)
+                    secondaryInteractAction = onOpenPondDetails
+                    secondaryTestTag = "interact_pond_details_button"
+                }
+                inspectPlotId != null -> {
                     secondaryInteractLabel = stringResource(
                         R.string.interact_plot_details_chip,
-                        formatNumberLocalized(nearbyPlotId, isBengali),
+                        formatNumberLocalized(inspectPlotId, isBengali),
                     )
-                    secondaryInteractAction = { onOpenPlotDetails(nearbyPlotId) }
+                    secondaryInteractAction = { onOpenPlotDetails(inspectPlotId) }
                     secondaryTestTag = "interact_plot_details_button"
                 }
                 nearby?.type == InteractableType.POND_GHAT && pondReady -> {
@@ -552,6 +699,10 @@ fun GameplayHudOverlay(
                 cameraMode = hud.activeCameraMode,
                 isRunning = hud.isRunning,
                 interactLabel = interactLabel,
+                interactIcon = primaryIcon,
+                holdRepeatInteract = holdRepeatPrimary,
+                onInteractRepeat = onUseFarmToolRepeat,
+                onInteractRelease = onReleaseFarmTool,
                 secondaryInteractLabel = secondaryInteractLabel,
                 onSecondaryInteract = secondaryInteractAction,
                 secondaryTestTag = secondaryTestTag,
@@ -562,7 +713,7 @@ fun GameplayHudOverlay(
                 onToggleRun = onToggleRun,
                 onSwitchCamera = onSwitchCamera,
                 onCycleCameraDistance = onCycleCameraDistance,
-                onInteract = { inputState.requestInteract() },
+                onInteract = primaryAction,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 4.dp, bottom = 6.dp),

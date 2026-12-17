@@ -33,7 +33,7 @@ object CropGrowthEngine {
         seasonSpeedMultiplier: Double = 1.0,
     ): PlotEvaluation {
         val safeNow = if (nowGameMinute.isFinite() && nowGameMinute >= 0.0) nowGameMinute else 0.0
-        val hasSoilWork = plot.soilPrepared || plot.cropType != null
+        val hasSoilWork = plot.soilPrepared || plot.cropType != null || (plot.tilledMask and SubCellFarmingEngine.FULL_MASK) != 0
         val evalFrom = when {
             plot.lastEvaluatedGameMinute > 0.0 -> plot.lastEvaluatedGameMinute.coerceAtMost(safeNow)
             plot.cropType != null && plot.plantedAtGameMinute > 0.0 -> plot.plantedAtGameMinute.coerceAtMost(safeNow)
@@ -81,8 +81,18 @@ object CropGrowthEngine {
             newReady = false
         }
 
+        val newWateredMask = when {
+            !nowWatered -> 0
+            becameWateredByRain -> {
+                val baseWork = SubCellFarmingEngine.effectiveTilledMask(plot) or SubCellFarmingEngine.effectivePlantedMask(plot)
+                if (baseWork != 0) baseWork else SubCellFarmingEngine.FULL_MASK
+            }
+            else -> SubCellFarmingEngine.effectiveWateredMask(plot)
+        }
+
         val stateChanged =
             nowWatered != plot.isWatered ||
+                newWateredMask != plot.wateredMask ||
                 newStage != plot.growthStage ||
                 newReady != plot.isReadyToHarvest ||
                 abs(newWaterUntil - plot.wateredUntilGameMinute) >= 15.0 ||
@@ -95,6 +105,7 @@ object CropGrowthEngine {
                 wateredUntilGameMinute = newWaterUntil,
                 lastEvaluatedGameMinute = safeNow,
                 isWatered = nowWatered,
+                wateredMask = newWateredMask,
                 growthStage = newStage,
                 isReadyToHarvest = newReady,
             )

@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 6 · Realism &amp; Characters</string>
+    <string name="menu_milestone_badge">Milestone 7 · Hands-On Farming &amp; Fishing</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.6.0-m6 (Milestone 6 · Realism &amp; Characters)</string>
+    <string name="about_version">Version 0.7.0-m7a (Milestone 7 · Hands-On Farming &amp; Fishing)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">All 71 starter binary .glb meshes (including 6 rebuilt semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
+    <string name="about_assets_note">All 97 starter binary .glb meshes (including 26 new sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -409,8 +409,8 @@
     <string name="mission_upgrade_house_desc">Upgrade your village house to Level 2 or higher.</string>
     <!-- Milestone 4: Graphics profile details -->
     <string name="settings_graphics_low_note">Low: dynamic resolution, shadows off, dynamic sky ambient light, tighter prop distance, emissive night glow (no point lights), and alternate-frame distant animation. Best for smooth performance on entry-level phones.</string>
-    <string name="settings_graphics_medium_note">Medium: balanced resolution with FXAA, AgX filmic color grading, sky reflections, 1024px PCF soft shadows, medium prop distance, and 3 warm night lantern lights. Recommended for most phones.</string>
-    <string name="settings_graphics_high_note">High: native resolution with 2x MSAA, refined ambient occlusion, AgX color grading, sky reflections, subtle vignette, 1536px 3-cascade shadows, full prop distance, 5 warm night lantern lights, and subtle night bloom.</string>
+    <string name="settings_graphics_medium_note">Medium: balanced resolution with FXAA, AgX filmic color grading, dynamic 3-band SH sky ambient lighting, 1024px PCF soft shadows, medium prop distance, and 3 warm night lantern lights. Recommended for most phones.</string>
+    <string name="settings_graphics_high_note">High: native resolution with 2x MSAA, refined ambient occlusion, AgX color grading, dynamic 3-band SH sky ambient lighting, subtle vignette, 2048px 3-cascade shadows, full prop distance, 5 warm night lantern lights, and subtle night bloom.</string>
 
     <!-- Milestone 4: NPC interaction & dialogue UI -->
     <string name="interact_talk_npc">Talk: %1$s</string>
@@ -688,4 +688,75 @@
     <string name="glb_err_invalid_header">Not a valid binary .glb 3D model file.</string>
     <string name="glb_err_unsupported_version">Only glTF 2.0 binary (.glb) files are supported.</string>
     <string name="glb_err_corrupt">The .glb file appears incomplete or damaged.</string>
+
+    <!-- Milestone 6.1: Startup Safety, Safe Mode & Offline Crash Report -->
+    <string name="safety_safe_mode_badge">Safe Mode</string>
+    <string name="safety_normal_mode_badge">Normal Mode</string>
+    <string name="safety_loading_safe_mode">Safe Mode · Low graphics</string>
+    <string name="safety_recovery_title">Amar Gram closed unexpectedly</string>
+    <string name="safety_recovery_body">The app closed during startup %1$s times in a row. Your saved village is still safe on this phone. Open in Safe Mode to start with minimal graphics and built-in villagers.</string>
+    <string name="safety_recovery_hint">Copy the report below and share it so we can fix the exact issue on your phone.</string>
+    <string name="safety_open_safe_mode">Open in Safe Mode</string>
+    <string name="safety_try_normal_mode">Try Normal Mode</string>
+    <string name="safety_try_safe_mode">Try Safe Mode</string>
+    <string name="safety_copy_report">Copy Report</string>
+    <string name="safety_clear_report">Clear Report</string>
+    <string name="safety_exit_safe_mode">Exit Safe Mode</string>
+    <string name="safety_dismiss">Dismiss</string>
+    <string name="safety_banner_title">Opened in Safe Mode</string>
+    <string name="safety_banner_body">The previous session closed unexpectedly, so graphics were safely lowered and custom .glb models are temporarily paused. Your saved village is untouched.</string>
+    <string name="safety_settings_title">Stability &amp; Crash Report</string>
+    <string name="safety_settings_mode_label">Startup Mode</string>
+    <string name="safety_settings_safe_desc">Safe Mode is active: using Low graphics (no shadows, AgX, or bloom) and skipping custom .glb characters. Your saved graphics choice (%1$s) will apply again once you exit Safe Mode.</string>
+    <string name="safety_settings_normal_desc">Running normally with automatic crash protection enabled. If startup fails unexpectedly, Safe Mode turns on automatically without touching your save data.</string>
+    <string name="safety_graphics_safe_mode_override">Safe Mode is currently active — your saved choice will take effect after you exit Safe Mode below.</string>
+    <string name="safety_custom_chars_safe_mode_note">Custom .glb characters are temporarily paused while Safe Mode is active.</string>
+    <string name="safety_report_label">Latest Diagnostic Report (Offline)</string>
+    <string name="safety_report_empty">No crash reports recorded.</string>
+    <string name="safety_clipboard_label">Amar Gram Crash Report</string>
+    <string name="cd_safe_mode">Safe Mode active</string>
+    <string name="toast_crash_report_copied">Crash report copied to clipboard</string>
+    <string name="toast_crash_report_cleared">Crash report cleared</string>
+    <string name="toast_safe_mode_exited">Returned to Normal Mode</string>
+
+    <!-- Milestone 7 Phase 1: Direct Farming, Toolbelt & Live 3D Rod Fishing -->
+    <string name="item_tool_sickle">Harvest Sickle (Kaste)</string>
+    <string name="item_tool_fishing_rod">Bamboo Fishing Rod (Chhip)</string>
+    <string name="hint_tool_sickle">Reaps mature crops row by row right on the farmland.</string>
+    <string name="hint_tool_fishing_rod">Cast live from the pond bank, ghat, canal, or dingi boat.</string>
+    <string name="toast_plot_ridged">Soil ridges built — potatoes here yield +1 bonus!</string>
+    <string name="toast_potato_ridge_bonus">Ridged potato harvest complete (+1 bonus potato!)</string>
+    <string name="toast_need_water_to_fish">Move closer to the pond or canal to cast your rod.</string>
+    <string name="toast_line_snapped">Too much tension — the fishing line snapped!</string>
+    <string name="toast_bite_missed">Too slow — the fish let go of the bait.</string>
+    <string name="toolbelt_seed_cycle_hint">%1$s · Tap to switch</string>
+    <string name="cd_toolbelt_select">Select %1$s</string>
+    <string name="cd_toolbelt_seed_slot">Select or switch seed: %1$s</string>
+    <string name="farm_cell_till">Till %1$s/%2$s</string>
+    <string name="farm_cell_ridge">Ridge %1$s/%2$s</string>
+    <string name="farm_cell_plant">Sow %1$s %2$s/%3$s</string>
+    <string name="farm_cell_water">Water %1$s/%2$s</string>
+    <string name="farm_cell_fertilize">Compost %1$s/%2$s</string>
+    <string name="farm_cell_harvest">Cut %1$s/%2$s</string>
+    <string name="farm_cell_no_compost">No compost</string>
+    <string name="fishing_live_aim">Aim with stick · Hold Cast</string>
+    <string name="fishing_live_aim_water">Aim toward open water</string>
+    <string name="fishing_live_charge">Release to cast!</string>
+    <string name="fishing_live_casting">Casting line…</string>
+    <string name="fishing_live_waiting">Watch the bobber…</string>
+    <string name="fishing_live_bite">BITE! Pull now!</string>
+    <string name="fishing_live_surge">Pulling hard! Ease off!</string>
+    <string name="fishing_live_reel">Hold to reel in!</string>
+    <string name="fishing_live_caught">Caught!</string>
+    <string name="fishing_live_escaped">Got away!</string>
+    <string name="fishing_btn_cast">Cast</string>
+    <string name="fishing_btn_release">Release</string>
+    <string name="fishing_btn_pull">Pull</string>
+    <string name="fishing_btn_reel">Reel</string>
+    <string name="fishing_btn_ease">Ease</string>
+    <string name="fishing_meter_power">Power</string>
+    <string name="fishing_meter_tension">Tension</string>
+    <string name="fishing_meter_catch">Fish</string>
+    <string name="cd_fishing_cancel">Cancel fishing</string>
+    <string name="cd_fishing_action">Fishing rod control: %1$s</string>
 </resources>

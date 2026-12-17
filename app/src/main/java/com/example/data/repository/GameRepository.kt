@@ -142,6 +142,8 @@ class GameRepository(
                     InventoryEntity(ItemIds.TOOL_HAND, "item_tool_hand", 1, ItemCategory.TOOL, 0L),
                     InventoryEntity(ItemIds.TOOL_HOE, "item_tool_hoe", 1, ItemCategory.TOOL, 0L),
                     InventoryEntity(ItemIds.TOOL_WATERING_CAN, "item_tool_watering_can", 1, ItemCategory.TOOL, 0L),
+                    InventoryEntity(ItemIds.TOOL_SICKLE, "item_tool_sickle", 1, ItemCategory.TOOL, 0L),
+                    InventoryEntity(ItemIds.TOOL_FISHING_ROD, "item_tool_fishing_rod", 1, ItemCategory.TOOL, 0L),
                     InventoryEntity(ItemIds.SEED_RICE, "item_seed_rice", 6, ItemCategory.SEED, 12L),
                     InventoryEntity(ItemIds.SEED_POTATO, "item_seed_potato", 3, ItemCategory.SEED, 15L),
                     InventoryEntity(ItemIds.FERTILIZER_COMPOST, "item_fertilizer_compost", 2, ItemCategory.FERTILIZER, 12L),
@@ -225,6 +227,16 @@ class GameRepository(
                     InventoryEntity(ItemIds.TOOL_HOE, "item_tool_hoe", 1, ItemCategory.TOOL, 0L)
                 )
             }
+            if (inventoryDao.getItem(ItemIds.TOOL_SICKLE) == null) {
+                inventoryDao.upsert(
+                    InventoryEntity(ItemIds.TOOL_SICKLE, "item_tool_sickle", 1, ItemCategory.TOOL, 0L)
+                )
+            }
+            if (inventoryDao.getItem(ItemIds.TOOL_FISHING_ROD) == null) {
+                inventoryDao.upsert(
+                    InventoryEntity(ItemIds.TOOL_FISHING_ROD, "item_tool_fishing_rod", 1, ItemCategory.TOOL, 0L)
+                )
+            }
             farming.evaluateAndPersistAllLocked(
                 nowGameMinute = world.totalElapsedGameMinutes,
                 isRaining = world.weather == WeatherType.RAINY,
@@ -277,6 +289,11 @@ class GameRepository(
             }
             true
         }
+    }
+
+    suspend fun updateSelectedTool(toolId: String) = withContext(ioDispatcher) {
+        if (toolId.isBlank() || toolId.length > 48) return@withContext
+        playerDao.updateSelectedTool(toolId)
     }
 
     /**

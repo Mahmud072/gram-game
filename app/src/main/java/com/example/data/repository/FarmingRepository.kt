@@ -13,6 +13,8 @@ import com.example.domain.GrowthSyncResult
 import com.example.domain.ItemIds
 import com.example.domain.MissionIds
 import com.example.domain.SeasonCalendar
+import com.example.domain.SubCellAction
+import com.example.domain.SubCellFarmingEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,6 +102,11 @@ class FarmingRepository(
                     growthProgressMinutes = 0.0,
                     wateredUntilGameMinute = waterUntil,
                     lastEvaluatedGameMinute = safeNow,
+                    tilledMask = SubCellFarmingEngine.FULL_MASK,
+                    ridgedMask = 0,
+                    plantedMask = 0,
+                    wateredMask = if (isRaining) SubCellFarmingEngine.FULL_MASK else 0,
+                    fertilizedMask = 0,
                 )
                 val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
                 playerDao.updateEnergy(newEnergy)
@@ -150,6 +157,9 @@ class FarmingRepository(
                 wateredUntilGameMinute = waterUntil,
                 isWatered = safeNow < waterUntil,
                 lastEvaluatedGameMinute = safeNow,
+                tilledMask = SubCellFarmingEngine.FULL_MASK,
+                plantedMask = SubCellFarmingEngine.FULL_MASK,
+                wateredMask = if (safeNow < waterUntil) SubCellFarmingEngine.FULL_MASK else 0,
             )
             val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
             playerDao.updateEnergy(newEnergy)
@@ -190,6 +200,7 @@ class FarmingRepository(
                     isWatered = true,
                     wateredUntilGameMinute = safeNow + FarmingBalance.WATER_DURATION_MINUTES,
                     lastEvaluatedGameMinute = safeNow,
+                    wateredMask = SubCellFarmingEngine.FULL_MASK,
                 )
                 val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
                 playerDao.updateEnergy(newEnergy)
@@ -236,6 +247,7 @@ class FarmingRepository(
             val updated = evaluated.copy(
                 isFertilized = true,
                 lastEvaluatedGameMinute = safeNow,
+                fertilizedMask = SubCellFarmingEngine.FULL_MASK,
             )
             val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
             playerDao.updateEnergy(newEnergy)
@@ -274,7 +286,11 @@ class FarmingRepository(
             val def = GameCatalog.cropFor(crop)
             val cropItemDef = GameCatalog.findItem(def.cropItemId)
                 ?: return@withTransaction FarmActionResult.InvalidState
-            val yieldQty = def.baseYield + if (evaluated.isFertilized) def.fertilizedBonusYield else 0
+            val ridgeBonus = crop == CropType.POTATO &&
+                (evaluated.ridgedMask and SubCellFarmingEngine.FULL_MASK) == SubCellFarmingEngine.FULL_MASK
+            val yieldQty = def.baseYield +
+                (if (evaluated.isFertilized) def.fertilizedBonusYield else 0) +
+                (if (ridgeBonus) FarmingBalance.POTATO_RIDGE_BONUS_YIELD else 0)
 
             val existing = inventoryDao.getItem(cropItemDef.itemId)
             val newQty = (existing?.quantity ?: 0) + yieldQty
@@ -299,6 +315,11 @@ class FarmingRepository(
                 growthProgressMinutes = 0.0,
                 wateredUntilGameMinute = 0.0,
                 lastEvaluatedGameMinute = safeNow,
+                tilledMask = 0,
+                ridgedMask = 0,
+                plantedMask = 0,
+                wateredMask = 0,
+                fertilizedMask = 0,
             )
             val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
             playerDao.updateEnergy(newEnergy)
@@ -312,6 +333,8 @@ class FarmingRepository(
                 harvestedCrop = crop,
                 harvestedQuantity = yieldQty,
                 completedMissionIds = completed,
+                isPlotCompleted = true,
+                ridgeBonusApplied = ridgeBonus,
             )
         }
     }
@@ -342,6 +365,10 @@ class FarmingRepository(
                     isReadyToHarvest = false,
                     growthProgressMinutes = 0.0,
                     lastEvaluatedGameMinute = safeNow,
+                    tilledMask = SubCellFarmingEngine.FULL_MASK,
+                    plantedMask = 0,
+                    wateredMask = if (rawPlot.isWatered && safeNow < rawPlot.wateredUntilGameMinute) SubCellFarmingEngine.FULL_MASK else 0,
+                    fertilizedMask = 0,
                 )
                 val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
                 playerDao.updateEnergy(newEnergy)
@@ -349,6 +376,306 @@ class FarmingRepository(
                 FarmActionResult.Success(cleared, newEnergy)
             }
         }
+
+    /**
+     * Performs a direct, hands-on 3x2 sub-cell farming action without opening any modal dialog.
+     * Energy splits strictly across all 6 sub-cells (summing to the exact whole-plot cost),
+     * 1 seed packet covers all 6 cells of a plot, 1 compost bag covers all 6 cells, potato ridges
+     * may be formed before or after planting (granting +1 bonus potato when all 6 cells are ridged),
+     * and mature crops harvest row-by-row with proportional integer yield.
+     */
+    suspend fun performSubCellAction(
+        plotId: Int,
+        cellIndex: Int,
+        action: SubCellAction,
+        cropType: CropType? = null,
+        nowGameMinute: Double,
+        isRaining: Boolean,
+    ): FarmActionResult = withContext(ioDispatcher) {
+        if (cellIndex !in 0 until SubCellFarmingEngine.CELL_COUNT) {
+            return@withContext FarmActionResult.InvalidState
+        }
+        database.withTransaction {
+            val player = playerDao.getPlayer() ?: return@withTransaction FarmActionResult.NoActiveSave
+            val world = worldDao.getWorld() ?: return@withTransaction FarmActionResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction FarmActionResult.NoActiveSave
+            val rawPlot = cropPlotDao.getPlot(plotId) ?: return@withTransaction FarmActionResult.InvalidState
+            val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
+            val plot = CropGrowthEngine.evaluatePlot(
+                plot = rawPlot,
+                nowGameMinute = safeNow,
+                isRaining = isRaining,
+                seasonSpeedMultiplier = seasonMultiplier(world.currentDay, rawPlot.cropType),
+            ).plot
+
+            val bit = SubCellFarmingEngine.bitOf(cellIndex)
+            val tilled = SubCellFarmingEngine.effectiveTilledMask(plot)
+            val ridged = SubCellFarmingEngine.effectiveRidgedMask(plot)
+            val planted = SubCellFarmingEngine.effectivePlantedMask(plot)
+            val watered = SubCellFarmingEngine.effectiveWateredMask(plot)
+            val fertilized = SubCellFarmingEngine.effectiveFertilizedMask(plot)
+
+            when (action) {
+                SubCellAction.TILL -> {
+                    if (plot.isReadyToHarvest || (tilled and bit) != 0 || (planted and bit) != 0) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val hasSteelHoe = (inventoryDao.getItem(ItemIds.TOOL_STEEL_HOE)?.quantity ?: 0) > 0
+                    val done = SubCellFarmingEngine.countBits(tilled)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.tillEnergyCost(hasSteelHoe), done)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    val newTilled = tilled or bit
+                    val newWatered = if (isRaining) watered or bit else watered
+                    val waterUntil = if (isRaining) {
+                        maxOf(plot.wateredUntilGameMinute, safeNow + FarmingBalance.WATER_DURATION_MINUTES)
+                    } else plot.wateredUntilGameMinute
+                    val updated = plot.copy(
+                        tilledMask = newTilled,
+                        soilPrepared = newTilled == SubCellFarmingEngine.FULL_MASK,
+                        wateredMask = newWatered,
+                        isWatered = newWatered != 0 && safeNow < waterUntil,
+                        wateredUntilGameMinute = waterUntil,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        isPlotCompleted = newTilled == SubCellFarmingEngine.FULL_MASK,
+                        completedCellCount = SubCellFarmingEngine.countBits(newTilled),
+                    )
+                }
+
+                SubCellAction.RIDGE -> {
+                    if (!SubCellFarmingEngine.canRidgeCell(plot, cellIndex)) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val hasSteelHoe = (inventoryDao.getItem(ItemIds.TOOL_STEEL_HOE)?.quantity ?: 0) > 0
+                    val done = SubCellFarmingEngine.countBits(ridged)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.ridgeEnergyCost(hasSteelHoe), done)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    val newRidged = ridged or bit
+                    val updated = plot.copy(
+                        tilledMask = tilled,
+                        ridgedMask = newRidged,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        isPlotCompleted = newRidged == SubCellFarmingEngine.FULL_MASK,
+                        completedCellCount = SubCellFarmingEngine.countBits(newRidged),
+                    )
+                }
+
+                SubCellAction.PLANT -> {
+                    val crop = cropType ?: return@withTransaction FarmActionResult.InvalidState
+                    if (plot.isReadyToHarvest || (tilled and bit) == 0 || (planted and bit) != 0) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    if (plot.cropType != null && (plot.cropType != crop || plot.growthStage > 0)) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val isFirstCell = plot.cropType == null
+                    val def = GameCatalog.cropFor(crop)
+                    val seedRow = if (isFirstCell) inventoryDao.getItem(def.seedItemId) else null
+                    if (isFirstCell && (seedRow == null || seedRow.quantity < 1)) {
+                        return@withTransaction FarmActionResult.MissingItem(def.seedItemId)
+                    }
+                    val done = SubCellFarmingEngine.countBits(planted)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.ENERGY_PLANT, done)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    if (isFirstCell && seedRow != null) {
+                        consumeOneLocked(seedRow)
+                    }
+                    val newPlanted = planted or bit
+                    val newWatered = if (isRaining) watered or bit else watered
+                    val waterUntil = if (isRaining) {
+                        maxOf(plot.wateredUntilGameMinute, safeNow + FarmingBalance.WATER_DURATION_MINUTES)
+                    } else plot.wateredUntilGameMinute
+                    val updated = plot.copy(
+                        cropType = crop,
+                        plantedAtGameMinute = if (isFirstCell) safeNow else plot.plantedAtGameMinute,
+                        growthStage = 0,
+                        growthProgressMinutes = if (isFirstCell) 0.0 else plot.growthProgressMinutes,
+                        isReadyToHarvest = false,
+                        tilledMask = tilled,
+                        soilPrepared = tilled == SubCellFarmingEngine.FULL_MASK,
+                        plantedMask = newPlanted,
+                        wateredMask = newWatered,
+                        isWatered = newWatered != 0 && safeNow < waterUntil,
+                        wateredUntilGameMinute = waterUntil,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        isPlotCompleted = newPlanted == SubCellFarmingEngine.FULL_MASK,
+                        completedCellCount = SubCellFarmingEngine.countBits(newPlanted),
+                    )
+                }
+
+                SubCellAction.WATER -> {
+                    if (plot.isReadyToHarvest || ((tilled and bit) == 0 && (planted and bit) == 0) || (watered and bit) != 0) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val hasLargeCan = (inventoryDao.getItem(ItemIds.TOOL_LARGE_WATERING_CAN)?.quantity ?: 0) > 0
+                    val done = SubCellFarmingEngine.countBits(watered)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.waterEnergyCost(hasLargeCan), done)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    val newWatered = watered or bit
+                    val waterUntil = maxOf(plot.wateredUntilGameMinute, safeNow + FarmingBalance.WATER_DURATION_MINUTES)
+                    val updated = plot.copy(
+                        tilledMask = tilled,
+                        plantedMask = planted,
+                        wateredMask = newWatered,
+                        isWatered = true,
+                        wateredUntilGameMinute = waterUntil,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        isPlotCompleted = newWatered == (tilled or planted) && newWatered != 0,
+                        completedCellCount = SubCellFarmingEngine.countBits(newWatered),
+                    )
+                }
+
+                SubCellAction.FERTILIZE -> {
+                    if (plot.isReadyToHarvest || ((tilled and bit) == 0 && (planted and bit) == 0) || (fertilized and bit) != 0) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val isFirstCell = fertilized == 0
+                    val fertRow = if (isFirstCell) inventoryDao.getItem(ItemIds.FERTILIZER_COMPOST) else null
+                    if (isFirstCell && (fertRow == null || fertRow.quantity < 1)) {
+                        return@withTransaction FarmActionResult.MissingItem(ItemIds.FERTILIZER_COMPOST)
+                    }
+                    val done = SubCellFarmingEngine.countBits(fertilized)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.ENERGY_FERTILIZE, done)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    if (isFirstCell && fertRow != null) {
+                        consumeOneLocked(fertRow)
+                    }
+                    val newFert = fertilized or bit
+                    val updated = plot.copy(
+                        tilledMask = tilled,
+                        plantedMask = planted,
+                        fertilizedMask = newFert,
+                        isFertilized = true,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        isPlotCompleted = newFert == (tilled or planted) && newFert != 0,
+                        completedCellCount = SubCellFarmingEngine.countBits(newFert),
+                    )
+                }
+
+                SubCellAction.HARVEST -> {
+                    val crop = plot.cropType
+                    if (crop == null || !plot.isReadyToHarvest || (planted and bit) == 0) {
+                        return@withTransaction FarmActionResult.InvalidState
+                    }
+                    val remainingBefore = SubCellFarmingEngine.countBits(planted)
+                    val harvestedSoFar = (SubCellFarmingEngine.CELL_COUNT - remainingBefore).coerceIn(0, 5)
+                    val cost = FarmingBalance.subCellEnergyDelta(FarmingBalance.ENERGY_HARVEST, harvestedSoFar)
+                    if (player.energyCondition < cost) {
+                        return@withTransaction FarmActionResult.InsufficientEnergy(player.energyCondition, cost)
+                    }
+                    val def = GameCatalog.cropFor(crop)
+                    val cropItemDef = GameCatalog.findItem(def.cropItemId)
+                        ?: return@withTransaction FarmActionResult.InvalidState
+                    val ridgeBonus = crop == CropType.POTATO && ridged == SubCellFarmingEngine.FULL_MASK
+                    val totalYield = def.baseYield +
+                        (if (plot.isFertilized) def.fertilizedBonusYield else 0) +
+                        (if (ridgeBonus) FarmingBalance.POTATO_RIDGE_BONUS_YIELD else 0)
+                    val deltaQty = SubCellFarmingEngine.harvestYieldDelta(totalYield, remainingBefore)
+                    if (deltaQty > 0) {
+                        val existing = inventoryDao.getItem(cropItemDef.itemId)
+                        inventoryDao.upsert(
+                            InventoryEntity(
+                                itemId = cropItemDef.itemId,
+                                itemNameKey = cropItemDef.nameKey,
+                                quantity = (existing?.quantity ?: 0) + deltaQty,
+                                category = cropItemDef.category,
+                                unitSellPrice = cropItemDef.sellPrice,
+                            )
+                        )
+                    }
+                    val newPlanted = planted and bit.inv()
+                    val finished = newPlanted == 0
+                    val updated = if (finished) {
+                        plot.copy(
+                            cropType = null,
+                            plantedAtGameMinute = 0.0,
+                            growthStage = 0,
+                            soilPrepared = false,
+                            isWatered = false,
+                            isFertilized = false,
+                            isReadyToHarvest = false,
+                            growthProgressMinutes = 0.0,
+                            wateredUntilGameMinute = 0.0,
+                            lastEvaluatedGameMinute = safeNow,
+                            tilledMask = 0,
+                            ridgedMask = 0,
+                            plantedMask = 0,
+                            wateredMask = 0,
+                            fertilizedMask = 0,
+                        )
+                    } else {
+                        plot.copy(
+                            plantedMask = newPlanted,
+                            tilledMask = tilled,
+                            lastEvaluatedGameMinute = safeNow,
+                        )
+                    }
+                    val newEnergy = (player.energyCondition - cost).coerceAtLeast(0)
+                    playerDao.updateEnergy(newEnergy)
+                    cropPlotDao.upsert(updated)
+                    val completed = if (finished) {
+                        listOfNotNull(
+                            MissionTracker.incrementMissionLocked(database.missionDao(), MissionIds.FIRST_HARVEST, 1)
+                        )
+                    } else emptyList()
+                    FarmActionResult.Success(
+                        plot = updated,
+                        remainingEnergy = newEnergy,
+                        harvestedCrop = crop,
+                        harvestedQuantity = deltaQty,
+                        completedMissionIds = completed,
+                        isPlotCompleted = finished,
+                        ridgeBonusApplied = finished && ridgeBonus,
+                        completedCellCount = SubCellFarmingEngine.CELL_COUNT - SubCellFarmingEngine.countBits(newPlanted),
+                    )
+                }
+            }
+        }
+    }
 
     private suspend fun consumeOneLocked(row: InventoryEntity) {
         val remaining = row.quantity - 1

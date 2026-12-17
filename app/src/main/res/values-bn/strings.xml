@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৬ · বাস্তবতা ও ক্যারেক্টার</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৭ · বাস্তব চাষ ও মাছ ধরা</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">আমার গ্রাম সম্পর্কে</string>
-    <string name="about_version">সংস্করণ ০.৬.০-m6 (মাইলস্টোন ৬ · বাস্তবতা ও ক্যারেক্টার)</string>
+    <string name="about_version">সংস্করণ ০.৭.০-m7a (মাইলস্টোন ৭ · বাস্তব চাষ ও মাছ ধরা)</string>
     <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
     <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
     <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
     <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
-    <string name="about_assets_note">বর্তমান সব ৭১টি স্টার্টার .glb মডেল (নতুন করে গঠিত মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
+    <string name="about_assets_note">বর্তমান সব ৯৭টি স্টার্টার .glb মডেল (নতুন ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
@@ -409,8 +409,8 @@
     <string name="mission_upgrade_house_desc">আপনার গ্রামের বাড়ি স্তর ২ বা তার ওপরে উন্নত করুন।</string>
     <!-- Milestone 4: Graphics profile details -->
     <string name="settings_graphics_low_note">কম: ডাইনামিক রেজোলিউশন, ছায়া বন্ধ, সময়ভিত্তিক আকাশের অ্যাম্বিয়েন্ট আলো, কাছাকাছি প্রপ দূরত্ব, রাতের উজ্জ্বল আভা (পয়েন্ট লাইট ছাড়া) এবং দূরের অ্যানিমেশন এক ফ্রেম পরপর। সাধারণ ফোনে মসৃণ চলার জন্য সেরা।</string>
-    <string name="settings_graphics_medium_note">মাঝারি: FXAA-সহ ভারসাম্যপূর্ণ রেজোলিউশন, AgX ফিল্মিক কালার গ্রেডিং, আকাশের রিফ্লেকশন, ১০২৪ পিক্সেল নরম PCF ছায়া, মাঝারি প্রপ দূরত্ব এবং রাতে ৩টি উষ্ণ হারিকেন পয়েন্ট লাইট। বেশিরভাগ ফোনের জন্য উপযোগী।</string>
-    <string name="settings_graphics_high_note">উচ্চ: ২x MSAA ও পরিমার্জিত অ্যাম্বিয়েন্ট অক্লুশনসহ পূর্ণ রেজোলিউশন, AgX কালার গ্রেডিং, আকাশের রিফ্লেকশন, মৃদু ভিনিয়েট, ১৫৩৬ পিক্সেল ৩-ক্যাসকেড ছায়া, সর্বোচ্চ প্রপ দূরত্ব, রাতে ৫টি উষ্ণ হারিকেন পয়েন্ট লাইট এবং মৃদু নাইট ব্লুম।</string>
+    <string name="settings_graphics_medium_note">মাঝারি: FXAA-সহ ভারসাম্যপূর্ণ রেজোলিউশন, AgX ফিল্মিক কালার গ্রেডিং, ডাইনামিক ৩-ব্যান্ড SH আকাশের অ্যাম্বিয়েন্ট আলো, ১০২৪ পিক্সেল নরম PCF ছায়া, মাঝারি প্রপ দূরত্ব এবং রাতে ৩টি উষ্ণ হারিকেন পয়েন্ট লাইট। বেশিরভাগ ফোনের জন্য উপযোগী।</string>
+    <string name="settings_graphics_high_note">উচ্চ: ২x MSAA ও পরিমার্জিত অ্যাম্বিয়েন্ট অক্লুশনসহ পূর্ণ রেজোলিউশন, AgX কালার গ্রেডিং, ডাইনামিক ৩-ব্যান্ড SH আকাশের অ্যাম্বিয়েন্ট আলো, মৃদু ভিনিয়েট, ২০৪৮ পিক্সেল ৩-ক্যাসকেড ছায়া, সর্বোচ্চ প্রপ দূরত্ব, রাতে ৫টি উষ্ণ হারিকেন পয়েন্ট লাইট এবং মৃদু নাইট ব্লুম।</string>
 
     <!-- Milestone 4: NPC interaction & dialogue UI -->
     <string name="interact_talk_npc">কথা: %1$s</string>
@@ -688,4 +688,75 @@
     <string name="glb_err_invalid_header">এটি বৈধ বাইনারি .glb 3D মডেল ফাইল নয়।</string>
     <string name="glb_err_unsupported_version">শুধু glTF 2.0 বাইনারি (.glb) ফাইল সমর্থিত।</string>
     <string name="glb_err_corrupt">.glb ফাইলটি অসম্পূর্ণ বা ক্ষতিগ্রস্ত মনে হচ্ছে।</string>
+
+    <!-- Milestone 6.1: Startup Safety, Safe Mode & Offline Crash Report -->
+    <string name="safety_safe_mode_badge">সেফ মোড</string>
+    <string name="safety_normal_mode_badge">স্বাভাবিক মোড</string>
+    <string name="safety_loading_safe_mode">সেফ মোড · কম গ্রাফিক্স</string>
+    <string name="safety_recovery_title">আমার গ্রাম হঠাৎ বন্ধ হয়ে গেছে</string>
+    <string name="safety_recovery_body">চালু হওয়ার সময় অ্যাপটি পরপর %1$s বার বন্ধ হয়ে গেছে। আপনার সংরক্ষিত গ্রাম এই ফোনে সম্পূর্ণ নিরাপদ আছে। কম গ্রাফিক্স ও বিল্ট-ইন ক্যারেক্টার নিয়ে খুলতে সেফ মোড চালু করুন।</string>
+    <string name="safety_recovery_hint">আপনার ফোনের ঠিক কোন ধাপে সমস্যা হয়েছে তা সমাধান করতে নিচের রিপোর্টটি কপি করে পাঠান।</string>
+    <string name="safety_open_safe_mode">সেফ মোডে খুলুন</string>
+    <string name="safety_try_normal_mode">স্বাভাবিক মোডে চেষ্টা করুন</string>
+    <string name="safety_try_safe_mode">সেফ মোডে চেষ্টা করুন</string>
+    <string name="safety_copy_report">রিপোর্ট কপি করুন</string>
+    <string name="safety_clear_report">রিপোর্ট মুছুন</string>
+    <string name="safety_exit_safe_mode">সেফ মোড বন্ধ করুন</string>
+    <string name="safety_dismiss">বন্ধ করুন</string>
+    <string name="safety_banner_title">সেফ মোডে চালু হয়েছে</string>
+    <string name="safety_banner_body">আগের বার অ্যাপটি হঠাৎ বন্ধ হওয়ায় নিরাপদভাবে গ্রাফিক্স কমানো হয়েছে এবং কাস্টম .glb মডেল সাময়িকভাবে বন্ধ রাখা হয়েছে। আপনার সংরক্ষিত গ্রাম অক্ষত আছে।</string>
+    <string name="safety_settings_title">স্থায়িত্ব ও ক্র্যাশ রিপোর্ট</string>
+    <string name="safety_settings_mode_label">চালুর মোড</string>
+    <string name="safety_settings_safe_desc">সেফ মোড চালু আছে: কম গ্রাফিক্স (ছায়া, AgX ও ব্লুম ছাড়া) চলছে এবং কাস্টম .glb ক্যারেক্টার সাময়িকভাবে বাদ রাখা হয়েছে। সেফ মোড বন্ধ করলে আপনার সংরক্ষিত মান (%1$s) আবার চালু হবে।</string>
+    <string name="safety_settings_normal_desc">স্বয়ংক্রিয় ক্র্যাশ সুরক্ষাসহ স্বাভাবিকভাবে চলছে। চালু হতে সমস্যা হলে আপনার সেভ ডেটা না মুছেই নিজে থেকে সেফ মোড চালু হবে।</string>
+    <string name="safety_graphics_safe_mode_override">বর্তমানে সেফ মোড চালু আছে — নিচে থেকে সেফ মোড বন্ধ করার পর আপনার নির্বাচিত গ্রাফিক্স মান কার্যকর হবে।</string>
+    <string name="safety_custom_chars_safe_mode_note">সেফ মোড চালু থাকা অবস্থায় কাস্টম .glb ক্যারেক্টার সাময়িকভাবে বন্ধ থাকে।</string>
+    <string name="safety_report_label">সর্বশেষ ডায়াগনস্টিক রিপোর্ট (অফলাইন)</string>
+    <string name="safety_report_empty">এখনো কোনো ক্র্যাশ রিপোর্ট জমা হয়নি।</string>
+    <string name="safety_clipboard_label">আমার গ্রাম ক্র্যাশ রিপোর্ট</string>
+    <string name="cd_safe_mode">সেফ মোড চালু আছে</string>
+    <string name="toast_crash_report_copied">ক্র্যাশ রিপোর্ট ক্লিপবোর্ডে কপি হয়েছে</string>
+    <string name="toast_crash_report_cleared">ক্র্যাশ রিপোর্ট মুছে ফেলা হয়েছে</string>
+    <string name="toast_safe_mode_exited">স্বাভাবিক মোডে ফিরে যাওয়া হয়েছে</string>
+
+    <!-- Milestone 7 Phase 1: Direct Farming, Toolbelt & Live 3D Rod Fishing -->
+    <string name="item_tool_sickle">কাস্তে</string>
+    <string name="item_tool_fishing_rod">বাঁশের ছিপ</string>
+    <string name="hint_tool_sickle">জমিতে হাঁটতে হাঁটতে সারি ধরে পাকা ফসল কাটে।</string>
+    <string name="hint_tool_fishing_rod">পুকুরপাড়, ঘাট, খাল বা ডিঙি নৌকা থেকে সরাসরি ছিপ ফেলুন।</string>
+    <string name="toast_plot_ridged">পুরো জমিতে কান্দি বাঁধা শেষ — এখানে আলুতে +১ অতিরিক্ত ফলন!</string>
+    <string name="toast_potato_ridge_bonus">কান্দির আলু তোলা সম্পন্ন (+১ অতিরিক্ত আলু!)</string>
+    <string name="toast_need_water_to_fish">ছিপ ফেলতে পুকুর বা খালের আরেকটু কাছে যান।</string>
+    <string name="toast_line_snapped">বেশি টান পড়েছে — ছিপের সুতা ছিঁড়ে গেছে!</string>
+    <string name="toast_bite_missed">একটু দেরি হয়ে গেছে — মাছ টোপ ছেড়ে দিয়েছে।</string>
+    <string name="toolbelt_seed_cycle_hint">%1$s · বদলাতে চাপুন</string>
+    <string name="cd_toolbelt_select">%1$s নির্বাচন করুন</string>
+    <string name="cd_toolbelt_seed_slot">বীজ নির্বাচন বা বদলান: %1$s</string>
+    <string name="farm_cell_till">চাষ %1$s/%2$s</string>
+    <string name="farm_cell_ridge">কান্দি %1$s/%2$s</string>
+    <string name="farm_cell_plant">%1$s %2$s/%3$s</string>
+    <string name="farm_cell_water">পানি %1$s/%2$s</string>
+    <string name="farm_cell_fertilize">সার %1$s/%2$s</string>
+    <string name="farm_cell_harvest">কাটা %1$s/%2$s</string>
+    <string name="farm_cell_no_compost">সার নেই</string>
+    <string name="fishing_live_aim">জয়স্টিকে লক্ষ্য ঠিক করে ছিপ ধরুন</string>
+    <string name="fishing_live_aim_water">খোলা পানির দিকে ঘোরান</string>
+    <string name="fishing_live_charge">ছাড়লেই ছিপ পড়বে!</string>
+    <string name="fishing_live_casting">ছিপ ফেলা হচ্ছে…</string>
+    <string name="fishing_live_waiting">ফাতনার দিকে নজর রাখুন…</string>
+    <string name="fishing_live_bite">ঠোকর! এখনই টানুন!</string>
+    <string name="fishing_live_surge">জোরে টানছে! একটু ছাড়ুন!</string>
+    <string name="fishing_live_reel">ধরে রেখে সুতা গুটান!</string>
+    <string name="fishing_live_caught">মাছ ধরা পড়েছে!</string>
+    <string name="fishing_live_escaped">মাছ ফসকে গেছে!</string>
+    <string name="fishing_btn_cast">ফেলুন</string>
+    <string name="fishing_btn_release">ছাড়ুন</string>
+    <string name="fishing_btn_pull">টানুন</string>
+    <string name="fishing_btn_reel">গুটান</string>
+    <string name="fishing_btn_ease">ছাড়ুন</string>
+    <string name="fishing_meter_power">জোর</string>
+    <string name="fishing_meter_tension">টান</string>
+    <string name="fishing_meter_catch">মাছ</string>
+    <string name="cd_fishing_cancel">মাছ ধরা বাতিল করুন</string>
+    <string name="cd_fishing_action">ছিপ নিয়ন্ত্রণ: %1$s</string>
 </resources>

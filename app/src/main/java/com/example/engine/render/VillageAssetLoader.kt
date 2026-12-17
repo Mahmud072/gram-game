@@ -210,10 +210,10 @@ class VillageAssetLoader(
         private const val STREAM_CHUNK_BYTES = 16 * 1024
 
         /**
-         * Canonical deduplicated list of the 70 .glb models loaded during staged village startup.
+         * Canonical deduplicated list of the 96 .glb models loaded during staged village startup.
          */
         val STAGE_PREFETCH_GLB_PATHS: List<String> by lazy {
-            buildList(72) {
+            buildList(98) {
                 // Core terrain, water & landmarks (5)
                 add("models/environment/village_terrain.glb")
                 add("models/environment/village_roads.glb")
@@ -245,6 +245,27 @@ class VillageAssetLoader(
                         add("models/farming/crop_${slug}_s$stage.glb")
                     }
                 }
+                // Sub-cell 3x2 direct farming & potato ridge assets (15)
+                add("models/farming/subcell_tilled.glb")
+                add("models/farming/subcell_ridge.glb")
+                add("models/farming/subcell_reticle.glb")
+                for (slug in listOf("rice", "potato", "tomato")) {
+                    for (stage in 0..3) {
+                        add("models/farming/crop_cell_${slug}_s$stage.glb")
+                    }
+                }
+                // Held 3D tools & live bamboo rod fishing assets (11)
+                add("models/tools/tool_hoe.glb")
+                add("models/tools/tool_steel_hoe.glb")
+                add("models/tools/tool_watering_can.glb")
+                add("models/tools/tool_large_watering_can.glb")
+                add("models/tools/tool_seed_pouch.glb")
+                add("models/tools/tool_fertilizer.glb")
+                add("models/tools/tool_sickle.glb")
+                add("models/tools/fishing_rod_seg.glb")
+                add("models/tools/fishing_bobber.glb")
+                add("models/tools/fishing_line_seg.glb")
+                add("models/tools/fishing_aim_ring.glb")
                 // Field & environment props (3)
                 add("models/environment/paddy_field.glb")
                 add("models/environment/bamboo_fence.glb")

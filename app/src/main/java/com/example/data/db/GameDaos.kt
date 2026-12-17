@@ -28,6 +28,9 @@ interface PlayerDao {
     @Query("UPDATE player SET energyCondition = :energy WHERE playerId = 1")
     suspend fun updateEnergy(energy: Int)
 
+    @Query("UPDATE player SET selectedToolId = :toolId WHERE playerId = 1")
+    suspend fun updateSelectedTool(toolId: String)
+
     @Query("DELETE FROM player")
     suspend fun clearAll()
 }

@@ -34,9 +34,11 @@ import com.example.data.repository.NpcGiftResult
 import com.example.data.repository.NpcTalkResult
 import com.example.data.repository.RodFishCatchResult
 import com.example.data.repository.RodFishStartResult
+import com.example.data.repository.StartupSafetyGuard
 import com.example.domain.AnimalZones
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
+import com.example.domain.CharacterActionAnim
 import com.example.domain.CropGrowthEngine
 import com.example.domain.CustomImportResult
 import com.example.domain.DialogueTopic
@@ -55,6 +57,8 @@ import com.example.domain.HapticSignal
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
 import com.example.domain.ItemIds
+import com.example.domain.LiveFishingEvent
+import com.example.domain.LiveFishingHudState
 import com.example.domain.LivestockActionResult
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.MissionClaimResult
@@ -64,10 +68,14 @@ import com.example.domain.OverlayScreen
 import com.example.domain.PhotoFilter
 import com.example.domain.PhotoModeState
 import com.example.domain.PlotQuickAction
+import com.example.domain.ReticleStatus
 import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
 import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
+import com.example.domain.SubCellAction
+import com.example.domain.SubCellFarmingEngine
+import com.example.domain.TargetedSubCell
 import com.example.domain.UiToast
 import com.example.domain.VillageConstants
 import com.example.domain.formatNumberLocalized
@@ -99,6 +107,7 @@ sealed interface EngineCommand {
     data object EnterMenuOrbit : EngineCommand
     data class SetPaused(val paused: Boolean) : EngineCommand
     data class ApplyGraphics(val quality: GraphicsQuality) : EngineCommand
+    data class SetSafeMode(val enabled: Boolean) : EngineCommand
     data class SetCameraMode(val mode: CameraMode, val animate: Boolean) : EngineCommand
     data class SetThirdPersonDistance(val distance: Float) : EngineCommand
     data object RestUntilMorning : EngineCommand
@@ -118,18 +127,41 @@ sealed interface EngineCommand {
         val yawOffsetDeg: Int,
         val heightMultiplier: Float,
     ) : EngineCommand
+    data class SelectTool(val toolId: String) : EngineCommand
+    data class PlayActionAnim(
+        val anim: CharacterActionAnim,
+        val durationSec: Float = 0.36f,
+        val targetX: Float? = null,
+        val targetZ: Float? = null,
+    ) : EngineCommand
+    data class UpdateSubCellReticle(val target: TargetedSubCell?, val status: ReticleStatus) : EngineCommand
+    data object StartLiveFishing : EngineCommand
+    data class SetFishingButtonHeld(val held: Boolean) : EngineCommand
+    data object ApproveFishingCast : EngineCommand
+    data object RejectFishingCast : EngineCommand
+    data object CancelLiveFishing : EngineCommand
 }
 
 class GameViewModel(
     application: Application,
     private val repository: GameRepository = GameRepository(AmarGramDatabase.getInstance(application)),
+    val startupGuard: StartupSafetyGuard = StartupSafetyGuard(application.applicationContext),
 ) : AndroidViewModel(application) {
 
     val inputState = TouchInputState()
     val audioManager = VillageAudioManager(application.applicationContext)
     private val customCharacterRepo = CustomCharacterRepository(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(GameUiState())
+    private val initialSafety = startupGuard.evaluateOnLaunch()
+    private val _uiState = MutableStateFlow(
+        GameUiState(
+            isSafeMode = initialSafety.isSafeMode,
+            requiresRecoveryGate = initialSafety.requiresRecoveryGate,
+            consecutiveStartupFailures = initialSafety.consecutiveFailures,
+            lastCrashReport = initialSafety.lastCrashReport,
+            showCrashBannerOnMenu = initialSafety.showCrashBannerOnMenu,
+        )
+    )
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     private var commandHandler: ((EngineCommand) -> Unit)? = null
@@ -145,6 +177,14 @@ class GameViewModel(
     private var popupSeq: Long = 0L
     private var hapticSeq: Long = 0L
     private val fishingResolved = AtomicBoolean(true)
+    private val farmActionInFlight = AtomicBoolean(false)
+    private val liveFishingCatchGuard = AtomicBoolean(true)
+    private var lockedRepeatFarmAction: SubCellAction? = null
+    private var lastFarmFeedbackMs: Long = 0L
+    private var lastObservedDbToolId: String? = null
+    private var lastReticlePlotId: Int = -1
+    private var lastReticleCellIndex: Int = -1
+    private var lastReticleStatus: ReticleStatus = ReticleStatus.HIDDEN
 
     init {
         loadInitialState()
@@ -206,6 +246,9 @@ class GameViewModel(
                     customCharacterRepo.loadOverrides()
                 }
                 lastLoadedSnapshot = existingSave
+                val initialToolId = existingSave?.player?.selectedToolId?.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
+                val initialSeedCrop = seedCropForTool(initialToolId) ?: CropType.RICE
+                lastObservedDbToolId = existingSave?.player?.selectedToolId
                 _uiState.update {
                     it.copy(
                         isInitialized = true,
@@ -214,6 +257,8 @@ class GameViewModel(
                         hasActiveSave = existingSave != null,
                         moneyTaka = existingSave?.player?.moneyTaka ?: VillageConstants.STARTING_MONEY_TAKA,
                         energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
+                        selectedToolId = initialToolId,
+                        selectedSeedCrop = initialSeedCrop,
                         customCharacters = customOverrides,
                     )
                 }
@@ -258,11 +303,24 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("playerFlow", it) }
                     .collectLatest { player ->
                         if (player != null) {
-                            _uiState.update {
-                                it.copy(
+                            val dbTool = player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
+                            val toolChangedInDb = dbTool != lastObservedDbToolId
+                            if (toolChangedInDb) {
+                                lastObservedDbToolId = dbTool
+                            }
+                            _uiState.update { state ->
+                                val nextTool = if (toolChangedInDb) dbTool else state.selectedToolId
+                                val nextSeed = seedCropForTool(nextTool) ?: state.selectedSeedCrop
+                                state.copy(
                                     moneyTaka = player.moneyTaka,
                                     energyCondition = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
+                                    selectedToolId = nextTool,
+                                    selectedSeedCrop = nextSeed,
                                 )
+                            }
+                            if (toolChangedInDb) {
+                                dispatchEngine(EngineCommand.SelectTool(dbTool))
+                                refreshSubCellReticle(_uiState.value)
                             }
                         }
                     }
@@ -272,6 +330,7 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("inventoryFlow", it) }
                     .collectLatest { items ->
                         _uiState.update { it.copy(inventory = items) }
+                        refreshSubCellReticle(_uiState.value)
                     }
             }
             launch {
@@ -280,6 +339,7 @@ class GameViewModel(
                     .collectLatest { plots ->
                         _uiState.update { it.copy(cropPlots = plots) }
                         dispatchEngine(EngineCommand.SyncCropPlots(plots))
+                        refreshSubCellReticle(_uiState.value)
                     }
             }
             launch {
@@ -324,12 +384,13 @@ class GameViewModel(
 
     private fun reportDatabaseStartupError(source: String, throwable: Throwable) {
         Log.e(TAG, "Non-destructive database error during $source", throwable)
+        val report = startupGuard.recordCaughtError("db:$source", throwable)
         val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
         _uiState.update { state ->
             if (state.startupError == null) {
-                state.copy(startupError = detail)
+                state.copy(startupError = detail, lastCrashReport = report)
             } else {
-                state
+                state.copy(lastCrashReport = report)
             }
         }
     }
@@ -353,6 +414,8 @@ class GameViewModel(
         hasDirtyProvider = hasDirty
         markSavedCallback = markSaved
         capturePhotoProvider = capturePhoto
+        val snapshot = _uiState.value
+        onCommand(EngineCommand.SetSafeMode(snapshot.isSafeMode))
         var replayedSnapshot = false
         if (pendingCommands.isNotEmpty()) {
             val copy = pendingCommands.toList()
@@ -362,7 +425,6 @@ class GameViewModel(
                 onCommand(cmd)
             }
         }
-        val snapshot = _uiState.value
         if (snapshot.isInitialized && !replayedSnapshot) {
             onCommand(EngineCommand.ApplyGraphics(snapshot.settings.graphicsQuality))
             onCommand(EngineCommand.SetCameraMode(snapshot.settings.cameraMode, animate = false))
@@ -396,6 +458,9 @@ class GameViewModel(
             onCommand(EngineCommand.SyncBuildings(snapshot.buildings))
         }
         onCommand(EngineCommand.SyncAnimals(snapshot.animals))
+        onCommand(EngineCommand.SelectTool(snapshot.selectedToolId))
+        resetReticleCache()
+        refreshSubCellReticle(snapshot)
     }
 
     fun unbindEngine() {
@@ -430,11 +495,24 @@ class GameViewModel(
     }
 
     fun onRendererError(message: String, unsupportedGles: Boolean = false) {
+        val report = startupGuard.currentState().lastCrashReport
+            ?: startupGuard.recordCaughtMessage("renderer", message)
         _uiState.update {
             it.copy(
                 isRendererReady = false,
                 rendererError = message,
                 rendererUnsupportedGles = unsupportedGles,
+                lastCrashReport = report,
+            )
+        }
+    }
+
+    fun onRendererStartupHealthy() {
+        val safety = startupGuard.currentState()
+        _uiState.update {
+            it.copy(
+                consecutiveStartupFailures = safety.consecutiveFailures,
+                requiresRecoveryGate = false,
             )
         }
     }
@@ -452,10 +530,89 @@ class GameViewModel(
         }
     }
 
+    fun launchFromRecoveryGate(safeMode: Boolean) {
+        val updated = if (safeMode) {
+            startupGuard.enableSafeMode(keepRecoveryGateDismissed = true)
+        } else {
+            startupGuard.exitSafeMode()
+        }
+        _uiState.update {
+            it.copy(
+                isSafeMode = updated.isSafeMode,
+                requiresRecoveryGate = false,
+                consecutiveStartupFailures = updated.consecutiveFailures,
+                showCrashBannerOnMenu = false,
+                isRendererReady = false,
+                rendererLoadProgress = 0f,
+                rendererLoadStage = SceneLoadStage.PREPARING,
+                rendererError = null,
+                rendererUnsupportedGles = false,
+                rendererRetryNonce = it.rendererRetryNonce + 1,
+            )
+        }
+    }
+
+    fun retryRendererInSafeMode() {
+        val updated = startupGuard.enableSafeMode(keepRecoveryGateDismissed = true)
+        _uiState.update {
+            it.copy(
+                isSafeMode = updated.isSafeMode,
+                requiresRecoveryGate = false,
+                consecutiveStartupFailures = updated.consecutiveFailures,
+                isRendererReady = false,
+                rendererLoadProgress = 0f,
+                rendererLoadStage = SceneLoadStage.PREPARING,
+                rendererError = null,
+                rendererUnsupportedGles = false,
+                rendererRetryNonce = it.rendererRetryNonce + 1,
+            )
+        }
+    }
+
+    fun exitSafeMode() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        val updated = startupGuard.exitSafeMode()
+        _uiState.update {
+            it.copy(
+                isSafeMode = updated.isSafeMode,
+                requiresRecoveryGate = updated.requiresRecoveryGate,
+                consecutiveStartupFailures = updated.consecutiveFailures,
+                showCrashBannerOnMenu = updated.showCrashBannerOnMenu,
+            )
+        }
+        dispatchEngine(EngineCommand.SetSafeMode(false))
+        dispatchEngine(EngineCommand.ApplyGraphics(_uiState.value.settings.graphicsQuality))
+        emitToast(UiToast.SafeModeExited)
+    }
+
+    fun dismissCrashBanner() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        val updated = startupGuard.dismissCrashBanner()
+        _uiState.update { it.copy(showCrashBannerOnMenu = updated.showCrashBannerOnMenu) }
+    }
+
+    fun clearCrashReport() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        val updated = startupGuard.clearCrashReport()
+        _uiState.update {
+            it.copy(
+                lastCrashReport = updated.lastCrashReport,
+                showCrashBannerOnMenu = updated.showCrashBannerOnMenu,
+            )
+        }
+        emitToast(UiToast.CrashReportCleared)
+    }
+
+    fun onCrashReportCopied() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        emitToast(UiToast.CrashReportCopied)
+    }
+
     fun onHudSnapshot(snapshot: SimulationHudSnapshot) {
         val prevWeather = lastObservedWeather
         lastObservedWeather = snapshot.weather
         _uiState.update { it.copy(hud = snapshot) }
+        refreshSubCellReticle(_uiState.value)
         if (prevWeather != WeatherType.RAINY && snapshot.weather == WeatherType.RAINY && _uiState.value.hasActiveSave) {
             viewModelScope.launch {
                 syncGrowthFromEngine(notifyRain = true, notifyReady = true)
@@ -465,6 +622,7 @@ class GameViewModel(
 
     fun onInteractTriggered(zone: InteractableZone) {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.liveFishing != null) return
         when (zone.type) {
             InteractableType.MARKET_STALL -> openMarket()
             InteractableType.KITCHEN -> openKitchen()
@@ -476,7 +634,15 @@ class GameViewModel(
                     PlotQuickAction.TILL -> tillPlot(plotId)
                     PlotQuickAction.WATER -> waterPlot(plotId)
                     PlotQuickAction.HARVEST -> harvestPlot(plotId)
-                    PlotQuickAction.PLANT, PlotQuickAction.INSPECT -> openPlotSheet(plotId)
+                    PlotQuickAction.PLANT -> {
+                        // Equip an available seed tool directly instead of popping a blocking modal
+                        val state = _uiState.value
+                        val preferred = listOf(ItemIds.SEED_RICE, ItemIds.SEED_POTATO, ItemIds.SEED_TOMATO)
+                            .firstOrNull { state.ownedQuantity(it) > 0 }
+                            ?: GameCatalog.cropFor(state.selectedSeedCrop).seedItemId
+                        selectTool(preferred)
+                    }
+                    PlotQuickAction.INSPECT -> openPlotSheet(plotId)
                 }
             }
             InteractableType.POND_GHAT -> {
@@ -520,6 +686,7 @@ class GameViewModel(
 
     fun openPlotSheet(plotId: Int) {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update {
@@ -535,6 +702,7 @@ class GameViewModel(
 
     fun openInventory() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.INVENTORY) }
@@ -542,6 +710,7 @@ class GameViewModel(
 
     fun openMarket() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.MARKET) }
@@ -552,6 +721,7 @@ class GameViewModel(
 
     fun openPondGhat() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.POND_GHAT) }
@@ -562,6 +732,7 @@ class GameViewModel(
 
     fun openAnimalShelter(buildingId: String) {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update {
@@ -577,6 +748,7 @@ class GameViewModel(
 
     fun openMissions() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.MISSIONS) }
@@ -584,6 +756,7 @@ class GameViewModel(
 
     fun openKitchen() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.KITCHEN, activeInteractable = null) }
@@ -653,6 +826,200 @@ class GameViewModel(
         }
         viewModelScope.launch {
             persistCurrentState(showToast = false)
+        }
+    }
+
+    fun selectTool(toolId: String) {
+        val normalized = toolId.ifBlank { ItemIds.TOOL_HAND }
+        val nextSeed = seedCropForTool(normalized)
+        val current = _uiState.value
+        if (current.selectedToolId == normalized && (nextSeed == null || current.selectedSeedCrop == nextSeed)) {
+            return
+        }
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.06f)
+        emitHaptic(HapticKind.LIGHT)
+        lastObservedDbToolId = normalized
+        _uiState.update { state ->
+            state.copy(
+                selectedToolId = normalized,
+                selectedSeedCrop = nextSeed ?: state.selectedSeedCrop,
+            )
+        }
+        dispatchEngine(EngineCommand.SelectTool(normalized))
+        refreshSubCellReticle(_uiState.value)
+        viewModelScope.launch {
+            repository.updateSelectedTool(normalized)
+        }
+    }
+
+    fun cycleSeedCrop() {
+        val nextCrop = when (_uiState.value.selectedSeedCrop) {
+            CropType.RICE -> CropType.POTATO
+            CropType.POTATO -> CropType.TOMATO
+            CropType.TOMATO -> CropType.RICE
+        }
+        selectTool(GameCatalog.cropFor(nextCrop).seedItemId)
+    }
+
+    fun releaseFarmTool() {
+        lockedRepeatFarmAction = null
+    }
+
+    fun useFarmTool(isRepeat: Boolean = false, ridgeMode: Boolean = false) {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null || state.hud.isBoating) {
+            lockedRepeatFarmAction = null
+            return
+        }
+        val target = state.hud.targetedSubCell ?: return
+        val plot = state.cropPlots.firstOrNull { it.plotId == target.plotId } ?: return
+        val seedId = GameCatalog.cropFor(state.selectedSeedCrop).seedItemId
+        val hasSeed = state.ownedQuantity(seedId) > 0
+        val hasFert = state.ownedQuantity(ItemIds.FERTILIZER_COMPOST) > 0
+
+        val resolved = SubCellFarmingEngine.resolveToolAction(
+            toolId = state.selectedToolId,
+            selectedSeed = state.selectedSeedCrop,
+            plot = plot,
+            cellIndex = target.cellIndex,
+            ridgeMode = ridgeMode,
+            hasSeedInBag = hasSeed,
+            hasFertilizerInBag = hasFert,
+        )
+        val action = resolved.action
+        if (action == null) {
+            if (!isRepeat) {
+                val tilled = SubCellFarmingEngine.effectiveTilledMask(plot)
+                val planted = SubCellFarmingEngine.effectivePlantedMask(plot)
+                when {
+                    SubCellFarmingEngine.isSeedTool(state.selectedToolId) &&
+                        !hasSeed &&
+                        plot.cropType == null &&
+                        !plot.isReadyToHarvest &&
+                        SubCellFarmingEngine.isSet(tilled, target.cellIndex) ->
+                        emitThrottledFarmToast(UiToast.MissingItem(seedId))
+                    state.selectedToolId == ItemIds.FERTILIZER_COMPOST &&
+                        !hasFert &&
+                        SubCellFarmingEngine.effectiveFertilizedMask(plot) == 0 &&
+                        !plot.isReadyToHarvest &&
+                        (SubCellFarmingEngine.isSet(tilled, target.cellIndex) ||
+                            SubCellFarmingEngine.isSet(planted, target.cellIndex)) ->
+                        emitThrottledFarmToast(UiToast.MissingItem(ItemIds.FERTILIZER_COMPOST))
+                }
+            }
+            return
+        }
+
+        // Prevent press-and-hold tilling from immediately ridging the same cell before the player steps forward
+        if (isRepeat) {
+            val locked = lockedRepeatFarmAction
+            if (locked != null && action != locked) return
+        } else {
+            lockedRepeatFarmAction = action
+        }
+
+        if (!farmActionInFlight.compareAndSet(false, true)) return
+        val (nowMin, raining) = currentSimClock()
+        val chosenCrop = resolved.cropType
+        val wasFertilized = plot.isFertilized
+
+        viewModelScope.launch {
+            try {
+                when (
+                    val res = repository.farming.performSubCellAction(
+                        plotId = target.plotId,
+                        cellIndex = target.cellIndex,
+                        action = action,
+                        cropType = chosenCrop,
+                        nowGameMinute = nowMin,
+                        isRaining = raining,
+                    )
+                ) {
+                    is FarmActionResult.Success -> {
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                anim = SubCellFarmingEngine.animationFor(action),
+                                durationSec = 0.34f,
+                                targetX = target.worldX,
+                                targetZ = target.worldZ,
+                            )
+                        )
+                        val fx = when (action) {
+                            SubCellAction.WATER -> FxBurstType.SPLASH
+                            SubCellAction.HARVEST -> FxBurstType.SPARKLE
+                            SubCellAction.TILL,
+                            SubCellAction.RIDGE,
+                            SubCellAction.PLANT,
+                            SubCellAction.FERTILIZE -> FxBurstType.DIRT
+                        }
+                        dispatchEngine(
+                            EngineCommand.SpawnFxBurst(
+                                type = fx,
+                                x = target.worldX,
+                                y = target.worldY + 0.08f,
+                                z = target.worldZ,
+                            )
+                        )
+                        val pitch = 0.94f + (res.completedCellCount.coerceIn(1, SubCellFarmingEngine.CELL_COUNT) - 1) * 0.032f
+                        val cue = when (action) {
+                            SubCellAction.WATER -> AudioCue.SFX_FARM_WATER
+                            SubCellAction.HARVEST -> AudioCue.SFX_FARM_HARVEST
+                            SubCellAction.TILL,
+                            SubCellAction.RIDGE,
+                            SubCellAction.PLANT,
+                            SubCellAction.FERTILIZE -> AudioCue.SFX_FARM_DIG
+                        }
+                        audioManager.triggerCue(cue, pitchMultiplier = pitch)
+
+                        val haptic = when {
+                            action == SubCellAction.HARVEST && res.isPlotCompleted -> HapticKind.REWARD
+                            res.isPlotCompleted -> HapticKind.CONFIRM
+                            else -> HapticKind.LIGHT
+                        }
+                        emitHaptic(haptic)
+
+                        val harvestedCrop = res.harvestedCrop
+                        if (action == SubCellAction.HARVEST && harvestedCrop != null && res.harvestedQuantity > 0) {
+                            emitPopup(
+                                labelRes = R.string.popup_plus_item,
+                                arg1 = formatNumberLocalized(res.harvestedQuantity, isBengali()),
+                                arg2 = GameCatalog.cropFor(harvestedCrop).cropItemId,
+                                isGold = res.isPlotCompleted || res.ridgeBonusApplied,
+                            )
+                        }
+
+                        if (res.isPlotCompleted) {
+                            when (action) {
+                                SubCellAction.TILL -> emitToast(UiToast.PlotTilled)
+                                SubCellAction.RIDGE -> emitToast(UiToast.PlotRidged)
+                                SubCellAction.PLANT -> chosenCrop?.let { emitToast(UiToast.PlotPlanted(it)) }
+                                SubCellAction.WATER -> emitToast(UiToast.PlotWatered)
+                                SubCellAction.FERTILIZE -> emitToast(UiToast.PlotFertilized)
+                                SubCellAction.HARVEST -> {
+                                    if (res.ridgeBonusApplied) {
+                                        emitToast(UiToast.PotatoRidgeBonus)
+                                    } else if (harvestedCrop != null) {
+                                        val def = GameCatalog.cropFor(harvestedCrop)
+                                        val totalYield = def.baseYield +
+                                            if (wasFertilized) def.fertilizedBonusYield else 0
+                                        emitToast(UiToast.PlotHarvested(harvestedCrop, totalYield))
+                                    }
+                                }
+                            }
+                        }
+                        celebrateCompletedMissions(res.completedMissionIds)
+                    }
+                    is FarmActionResult.InsufficientEnergy -> {
+                        if (!isRepeat) emitThrottledFarmToast(UiToast.LowEnergy(res.required))
+                    }
+                    is FarmActionResult.MissingItem -> {
+                        if (!isRepeat) emitThrottledFarmToast(UiToast.MissingItem(res.itemId))
+                    }
+                    else -> Unit
+                }
+            } finally {
+                farmActionInFlight.set(false)
+            }
         }
     }
 
@@ -1095,6 +1462,7 @@ class GameViewModel(
     }
 
     fun disembarkPondBoat() {
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetBoating(false))
         _uiState.update { it.copy(hud = it.hud.copy(isBoating = false)) }
@@ -1103,26 +1471,108 @@ class GameViewModel(
     }
 
     fun startRodFishing() {
-        val ov = _uiState.value.overlay
-        if (ov != OverlayScreen.POND_GHAT && ov != OverlayScreen.PLAYING) return
-        viewModelScope.launch {
-            when (val res = repository.villageLife.consumeRodFishingEnergy()) {
-                is RodFishStartResult.Success -> {
-                    fishingResolved.set(false)
-                    audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH)
-                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPLASH))
-                    dispatchEngine(EngineCommand.SetPaused(true))
-                    emitHaptic(HapticKind.LIGHT)
-                    _uiState.update {
-                        it.copy(
-                            overlay = OverlayScreen.FISHING_MINIGAME,
-                            fishingState = FishingMiniGameEngine.initial(),
-                            activeInteractable = null,
-                        )
+        startLiveFishing()
+    }
+
+    fun startLiveFishing() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.POND_GHAT && state.overlay != OverlayScreen.PLAYING) return
+        if (state.liveFishing != null) return
+        if (state.overlay == OverlayScreen.POND_GHAT) {
+            dispatchEngine(EngineCommand.SetPaused(false))
+            _uiState.update { it.copy(overlay = OverlayScreen.PLAYING, activeInteractable = null) }
+        }
+        if (state.selectedToolId != ItemIds.TOOL_FISHING_ROD) {
+            selectTool(ItemIds.TOOL_FISHING_ROD)
+        }
+        liveFishingCatchGuard.set(true)
+        dispatchEngine(EngineCommand.StartLiveFishing)
+    }
+
+    fun setFishingButtonHeld(held: Boolean) {
+        if (_uiState.value.liveFishing == null && held) return
+        dispatchEngine(EngineCommand.SetFishingButtonHeld(held))
+    }
+
+    fun cancelLiveFishing() {
+        if (_uiState.value.liveFishing == null) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        cancelLiveFishingIfActive()
+    }
+
+    fun onLiveFishingHudChanged(state: LiveFishingHudState?) {
+        _uiState.update { current ->
+            if (current.liveFishing == state) current else current.copy(liveFishing = state)
+        }
+        if (state == null) {
+            refreshSubCellReticle(_uiState.value)
+        }
+    }
+
+    fun onLiveFishingStartRejected() {
+        emitToast(UiToast.NeedWaterToFish)
+    }
+
+    fun onLiveFishingEvent(event: LiveFishingEvent, isPerfect: Boolean) {
+        when (event) {
+            LiveFishingEvent.NONE,
+            LiveFishingEvent.SPLASH_LAND -> Unit
+            LiveFishingEvent.REQUEST_CAST -> {
+                viewModelScope.launch {
+                    when (val res = repository.villageLife.consumeRodFishingEnergy()) {
+                        is RodFishStartResult.Success -> {
+                            liveFishingCatchGuard.set(false)
+                            emitHaptic(HapticKind.LIGHT)
+                            dispatchEngine(EngineCommand.ApproveFishingCast)
+                        }
+                        is RodFishStartResult.InsufficientEnergy -> {
+                            dispatchEngine(EngineCommand.RejectFishingCast)
+                            emitToast(UiToast.LowEnergy(res.required))
+                        }
+                        RodFishStartResult.NoActiveSave -> {
+                            dispatchEngine(EngineCommand.RejectFishingCast)
+                            emitToast(UiToast.InvalidAction)
+                        }
                     }
                 }
-                is RodFishStartResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
-                RodFishStartResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+            }
+            LiveFishingEvent.NIBBLE -> emitHaptic(HapticKind.LIGHT)
+            LiveFishingEvent.BITE -> emitHaptic(HapticKind.CONFIRM)
+            LiveFishingEvent.CAUGHT -> {
+                if (!liveFishingCatchGuard.compareAndSet(false, true)) return
+                val day = currentSimDay()
+                viewModelScope.launch {
+                    when (val res = repository.villageLife.awardRodFish(isPerfect, day)) {
+                        is RodFishCatchResult.Success -> {
+                            audioManager.triggerCue(
+                                AudioCue.SFX_FARM_HARVEST,
+                                pitchMultiplier = if (res.isBonus) 1.08f else 1.0f,
+                            )
+                            emitPopup(
+                                labelRes = R.string.popup_plus_item,
+                                arg1 = formatNumberLocalized(res.quantity, isBengali()),
+                                arg2 = ItemIds.FISH_POND,
+                                isGold = res.isBonus,
+                            )
+                            emitHaptic(HapticKind.REWARD)
+                            emitToast(UiToast.RodFishCaught(res.quantity, res.isBonus))
+                            celebrateCompletedMissions(res.completedMissionIds)
+                        }
+                        RodFishCatchResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+                    }
+                }
+            }
+            LiveFishingEvent.ESCAPED_SNAP -> {
+                liveFishingCatchGuard.set(true)
+                emitToast(UiToast.LineSnapped)
+            }
+            LiveFishingEvent.ESCAPED_MISS -> {
+                liveFishingCatchGuard.set(true)
+                emitToast(UiToast.BiteMissed)
+            }
+            LiveFishingEvent.ESCAPED_TIMEOUT -> {
+                liveFishingCatchGuard.set(true)
+                emitToast(UiToast.FishEscaped)
             }
         }
     }
@@ -1173,6 +1623,7 @@ class GameViewModel(
     fun openPhotoMode() {
         val ov = _uiState.value.overlay
         if (ov != OverlayScreen.PLAYING && ov != OverlayScreen.PAUSED) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         val fresh = PhotoModeState()
         dispatchEngine(EngineCommand.SetPaused(false))
@@ -1294,13 +1745,19 @@ class GameViewModel(
             val snapshot = repository.loadActiveSave() ?: return@launch
             lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
+            val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
+            lastObservedDbToolId = snapshot.player.selectedToolId
+            cancelLiveFishingIfActive()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
+            dispatchEngine(EngineCommand.SelectTool(loadedTool))
             _uiState.update {
                 it.copy(
                     overlay = OverlayScreen.PLAYING,
                     moneyTaka = snapshot.player.moneyTaka,
                     energyCondition = snapshot.player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
+                    selectedToolId = loadedTool,
+                    selectedSeedCrop = seedCropForTool(loadedTool) ?: CropType.RICE,
                     showNewGameConfirm = false,
                     activeInteractable = null,
                     selectedPlotId = null,
@@ -1309,9 +1766,12 @@ class GameViewModel(
                     lastGiftFeedback = null,
                     morningSummary = null,
                     fishingState = null,
+                    liveFishing = null,
                     photoMode = PhotoModeState(),
                 )
             }
+            resetReticleCache()
+            refreshSubCellReticle(_uiState.value)
         }
     }
 
@@ -1334,14 +1794,20 @@ class GameViewModel(
             val snapshot = repository.startNewGame()
             lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
+            val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
+            lastObservedDbToolId = snapshot.player.selectedToolId
+            cancelLiveFishingIfActive()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
+            dispatchEngine(EngineCommand.SelectTool(loadedTool))
             _uiState.update {
                 it.copy(
                     overlay = OverlayScreen.PLAYING,
                     hasActiveSave = true,
                     moneyTaka = snapshot.player.moneyTaka,
                     energyCondition = snapshot.player.energyCondition,
+                    selectedToolId = loadedTool,
+                    selectedSeedCrop = seedCropForTool(loadedTool) ?: CropType.RICE,
                     showNewGameConfirm = false,
                     activeInteractable = null,
                     selectedPlotId = null,
@@ -1350,15 +1816,19 @@ class GameViewModel(
                     lastGiftFeedback = null,
                     morningSummary = null,
                     fishingState = null,
+                    liveFishing = null,
                     photoMode = PhotoModeState(),
                 )
             }
+            resetReticleCache()
+            refreshSubCellReticle(_uiState.value)
             emitToast(UiToast.NewGameStarted)
         }
     }
 
     fun openPause() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
         _uiState.update { it.copy(overlay = OverlayScreen.PAUSED) }
@@ -1421,6 +1891,7 @@ class GameViewModel(
             persistCurrentState(showToast = false)
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
             fishingResolved.set(true)
+            cancelLiveFishingIfActive()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.EnterMenuOrbit)
             _uiState.update {
@@ -1433,6 +1904,7 @@ class GameViewModel(
                     lastGiftFeedback = null,
                     morningSummary = null,
                     fishingState = null,
+                    liveFishing = null,
                     photoMode = PhotoModeState(),
                 )
             }
@@ -1694,6 +2166,7 @@ class GameViewModel(
 
     fun onAppBackgrounded() {
         audioManager.pauseAll()
+        cancelLiveFishingIfActive()
         val state = _uiState.value
         val inWorld = state.overlay in setOf(
             OverlayScreen.PLAYING,
@@ -1843,6 +2316,85 @@ class GameViewModel(
         hapticSeq += 1L
         val id = hapticSeq
         _uiState.update { it.copy(hapticSignal = HapticSignal(id, kind)) }
+    }
+
+    private fun cancelLiveFishingIfActive() {
+        liveFishingCatchGuard.set(true)
+        if (_uiState.value.liveFishing != null) {
+            dispatchEngine(EngineCommand.CancelLiveFishing)
+            _uiState.update { it.copy(liveFishing = null) }
+        }
+    }
+
+    private fun resetReticleCache() {
+        lastReticlePlotId = -1
+        lastReticleCellIndex = -1
+        lastReticleStatus = ReticleStatus.HIDDEN
+    }
+
+    private fun refreshSubCellReticle(state: GameUiState) {
+        val target = if (
+            state.overlay == OverlayScreen.PLAYING &&
+            state.liveFishing == null &&
+            !state.hud.isBoating &&
+            state.selectedToolId != ItemIds.TOOL_FISHING_ROD
+        ) {
+            state.hud.targetedSubCell
+        } else null
+
+        val status = if (target != null) {
+            val plot = state.cropPlots.firstOrNull { it.plotId == target.plotId }
+            if (plot == null) {
+                ReticleStatus.HIDDEN
+            } else if (state.selectedToolId == ItemIds.TOOL_HAND) {
+                if (plot.cropType != null &&
+                    plot.isReadyToHarvest &&
+                    SubCellFarmingEngine.isSet(SubCellFarmingEngine.effectivePlantedMask(plot), target.cellIndex)
+                ) {
+                    ReticleStatus.HARVEST
+                } else {
+                    ReticleStatus.HIDDEN
+                }
+            } else {
+                val seedId = GameCatalog.cropFor(state.selectedSeedCrop).seedItemId
+                SubCellFarmingEngine.resolveToolAction(
+                    toolId = state.selectedToolId,
+                    selectedSeed = state.selectedSeedCrop,
+                    plot = plot,
+                    cellIndex = target.cellIndex,
+                    hasSeedInBag = state.ownedQuantity(seedId) > 0,
+                    hasFertilizerInBag = state.ownedQuantity(ItemIds.FERTILIZER_COMPOST) > 0,
+                ).reticleStatus
+            }
+        } else {
+            ReticleStatus.HIDDEN
+        }
+
+        val emitTarget = if (status == ReticleStatus.HIDDEN) null else target
+        val plotId = emitTarget?.plotId ?: -1
+        val cellIdx = emitTarget?.cellIndex ?: -1
+        if (plotId == lastReticlePlotId && cellIdx == lastReticleCellIndex && status == lastReticleStatus) {
+            return
+        }
+        lastReticlePlotId = plotId
+        lastReticleCellIndex = cellIdx
+        lastReticleStatus = status
+        dispatchEngine(EngineCommand.UpdateSubCellReticle(emitTarget, status))
+    }
+
+    private fun seedCropForTool(toolId: String): CropType? = when (toolId) {
+        ItemIds.SEED_RICE -> CropType.RICE
+        ItemIds.SEED_POTATO -> CropType.POTATO
+        ItemIds.SEED_TOMATO -> CropType.TOMATO
+        else -> null
+    }
+
+    private fun emitThrottledFarmToast(toast: UiToast) {
+        val now = System.currentTimeMillis()
+        if (now - lastFarmFeedbackMs >= 1_400L) {
+            lastFarmFeedbackMs = now
+            emitToast(toast)
+        }
     }
 
     private fun emitToast(toast: UiToast) {

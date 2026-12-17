@@ -105,6 +105,17 @@ object VillageTerrainMath {
         if (z in -26.8f..-23.2f || (x in -11.5f..4.5f && z in 11.5f..24.5f)) {
             h += 0.045f
         }
+        // Raised alluvial crop plot beds (matches BED_Y_OFFSET + slab height in FarmPlotRenderer)
+        if (x in -18.3f..-9.5f && z in -5.2f..8.6f) {
+            val plots = VillageLayout.cropPlotPositions
+            for (i in plots.indices) {
+                val p = plots[i]
+                if (abs(x - p.first) <= 1.85f && abs(z - p.second) <= 1.25f) {
+                    h = max(h, terrainHeight(x, z) + 0.09f)
+                    break
+                }
+            }
+        }
         return h
     }
 

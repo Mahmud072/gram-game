@@ -17,6 +17,12 @@ data class PlayerEntity(
     val energyCondition: Int = 100,
     val selectedToolId: String = "tool_hand",
     val lastSavedEpochMs: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val wateringCanFreshCharges: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val lastWellRefreshDay: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val lastMosqueRestDay: Int = 0,
 ) {
     companion object {
         const val SINGLETON_ID = 1
@@ -69,6 +75,16 @@ data class CropPlotEntity(
     val wateredUntilGameMinute: Double = 0.0,
     @ColumnInfo(defaultValue = "0.0")
     val lastEvaluatedGameMinute: Double = 0.0,
+    @ColumnInfo(defaultValue = "0")
+    val tilledMask: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val ridgedMask: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val plantedMask: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val wateredMask: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val fertilizedMask: Int = 0,
 )
 
 @Entity(

@@ -203,6 +203,11 @@ fun SettingsOverlay(
     onRotateCustomCharacter: (slotId: String) -> Unit = {},
     onAdjustCustomCharacterHeight: (slotId: String, delta: Float) -> Unit = { _, _ -> },
     onResetCustomCharacter: (slotId: String) -> Unit = {},
+    isSafeMode: Boolean = false,
+    lastCrashReport: String? = null,
+    onExitSafeMode: () -> Unit = {},
+    onCopyCrashReport: () -> Unit = {},
+    onClearCrashReport: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -295,6 +300,13 @@ fun SettingsOverlay(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("settings_graphics_profile_note"),
                 )
+                if (isSafeMode) {
+                    Text(
+                        text = stringResource(R.string.safety_graphics_safe_mode_override),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
 
                 // Camera Mode
                 SettingSectionLabel(stringResource(R.string.settings_camera))
@@ -391,6 +403,23 @@ fun SettingsOverlay(
                     onRotateModel = onRotateCustomCharacter,
                     onAdjustHeight = onAdjustCustomCharacterHeight,
                     onResetModel = onResetCustomCharacter,
+                )
+
+                if (isSafeMode && customCharacters.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.safety_custom_chars_safe_mode_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+
+                StartupSafetySettingsCard(
+                    isSafeMode = isSafeMode,
+                    savedQuality = settings.graphicsQuality,
+                    lastCrashReport = lastCrashReport,
+                    onExitSafeMode = onExitSafeMode,
+                    onCopyReport = onCopyCrashReport,
+                    onClearReport = onClearCrashReport,
                 )
 
                 val totalAudio = AudioCue.entries.size

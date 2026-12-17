@@ -1,6 +1,7 @@
 package com.example.engine.character
 
 import com.example.data.db.CameraMode
+import com.example.domain.CharacterActionAnim
 import com.example.domain.InteractableZone
 import com.example.domain.VillageConstants
 import com.example.engine.input.TouchInputState
@@ -23,6 +24,9 @@ data class CharacterAnimState(
     val isGrounded: Boolean,
     val interactProgress: Float, // 0 = none, 0..1 = active swing
     val idleTime: Float,
+    val actionAnim: CharacterActionAnim = CharacterActionAnim.NONE,
+    val actionProgress: Float = 0f,
+    val isSittingInBoat: Boolean = false,
 )
 
 /**
@@ -56,6 +60,9 @@ class CharacterController {
     private var stridePhase: Float = 0f
     private var idleTime: Float = 0f
     private var interactTimer: Float = 0f
+    private var activeActionAnim: CharacterActionAnim = CharacterActionAnim.NONE
+    private var activeActionTimer: Float = 0f
+    private var activeActionDuration: Float = 0.36f
     private var lastFootstepHalfCycle: Int = 0
 
     fun teleport(x: Float, y: Float, z: Float, yawDeg: Float) {
@@ -77,6 +84,35 @@ class CharacterController {
 
     fun triggerInteractAnimation() {
         interactTimer = INTERACT_DURATION
+        activeActionAnim = CharacterActionAnim.WAVE
+        activeActionDuration = INTERACT_DURATION
+        activeActionTimer = INTERACT_DURATION
+    }
+
+    fun triggerActionAnimation(anim: CharacterActionAnim, durationSec: Float = 0.36f) {
+        if (anim == CharacterActionAnim.NONE) {
+            activeActionAnim = CharacterActionAnim.NONE
+            activeActionTimer = 0f
+            return
+        }
+        val dur = if (durationSec.isFinite()) durationSec.coerceIn(0.14f, 1.5f) else 0.36f
+        activeActionAnim = anim
+        activeActionDuration = dur
+        activeActionTimer = dur
+        interactTimer = dur
+    }
+
+    fun setYawDegrees(yawDeg: Float) {
+        if (!yawDeg.isFinite()) return
+        yawDegrees = ((yawDeg % 360f) + 360f) % 360f
+    }
+
+    fun faceToward(worldX: Float, worldZ: Float) {
+        val dx = worldX - posX
+        val dz = worldZ - posZ
+        if (dx * dx + dz * dz < 1e-4f) return
+        val targetYaw = atan2(dx, dz) * RAD_TO_DEG
+        yawDegrees = lerpAngle(yawDegrees, targetYaw, 0.72f)
     }
 
     fun resolveAgainstColliders(colliders: List<AabbCollider>): Boolean {
@@ -115,6 +151,12 @@ class CharacterController {
         idleTime += clampedDt
         if (interactTimer > 0f) {
             interactTimer = (interactTimer - clampedDt).coerceAtLeast(0f)
+        }
+        if (activeActionTimer > 0f) {
+            activeActionTimer = (activeActionTimer - clampedDt).coerceAtLeast(0f)
+            if (activeActionTimer <= 0f) {
+                activeActionAnim = CharacterActionAnim.NONE
+            }
         }
 
         val rawX = if (canMove) input.moveX else 0f
@@ -206,8 +248,11 @@ class CharacterController {
             stridePhase = stridePhase,
             speedRatio = if (isGrounded) speedRatio else min(speedRatio, 0.35f),
             isGrounded = isGrounded,
-            interactProgress = if (interactTimer > 0f) 1f - (interactTimer / INTERACT_DURATION) else 0f,
+            interactProgress = if (interactTimer > 0f) (1f - (interactTimer / activeActionDuration.coerceAtLeast(0.1f))).coerceIn(0f, 1f) else 0f,
             idleTime = idleTime,
+            actionAnim = activeActionAnim,
+            actionProgress = if (activeActionTimer > 0f) (1f - (activeActionTimer / activeActionDuration.coerceAtLeast(0.1f))).coerceIn(0f, 1f) else 0f,
+            isSittingInBoat = false,
         )
     }
 
