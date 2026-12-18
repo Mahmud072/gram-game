@@ -16,6 +16,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -99,6 +100,12 @@ class MotorbikeController {
     var odometerMeters: Double = 0.0
         private set
 
+    var fuelPercent: Float = MAX_FUEL_PERCENT
+        private set
+
+    val isEcoReserve: Boolean
+        get() = fuelPercent <= 0f
+
     var isDirty: Boolean = false
         private set
 
@@ -177,6 +184,11 @@ class MotorbikeController {
             entity.odometerMeters
         } else {
             0.0
+        }
+        fuelPercent = if (entity.fuelPercent.isFinite()) {
+            entity.fuelPercent.coerceIn(0f, MAX_FUEL_PERCENT)
+        } else {
+            MAX_FUEL_PERCENT
         }
         placeSafelyAt(entity.posX, entity.posZ, entity.yawDegrees, colliders)
         isDirty = false
@@ -258,7 +270,7 @@ class MotorbikeController {
                     val cz = (playerZ + (leftZ * dl + fwdZ * df) * dist).coerceIn(-bound, bound)
                     if (hypot(cx - playerX, cz - playerZ) < RECALL_MIN_CLEARANCE_METERS) continue
                     if (VillageTerrainMath.isBlockedByDeepWater(cx, cz)) continue
-                    if (!allowCropOrBridge && (isInsideCropPlot(cx, cz) || VillageTerrainMath.isOnBridge(cx, cz))) {
+                    if (!allowCropOrBridge && (isInsideCropPlot(cx, cz) || VillageTerrainMath.isOnAnyBridge(cx, cz))) {
                         continue
                     }
                     val groundY = VillageTerrainMath.getWalkableHeight(cx, cz)
@@ -408,6 +420,10 @@ class MotorbikeController {
         colorId = BikeColors.normalize(newColorId)
     }
 
+    fun setFuel(percent: Float) {
+        fuelPercent = if (percent.isFinite()) percent.coerceIn(0f, MAX_FUEL_PERCENT) else MAX_FUEL_PERCENT
+    }
+
     fun clearDirty() {
         isDirty = false
     }
@@ -449,7 +465,8 @@ class MotorbikeController {
 
         val surface = VillageTerrainMath.surfaceAt(x, z)
         val onCropPlot = isInsideCropPlot(x, z)
-        val maxForward = maxSpeedFor(surface, onCropPlot)
+        val baseMax = maxSpeedFor(surface, onCropPlot)
+        val maxForward = if (isEcoReserve) min(baseMax, ECO_RESERVE_SPEED_MPS) else baseMax
         val rainGrip = if (isRaining) 0.88f else 1.0f
 
         var accel = 0f
@@ -552,6 +569,9 @@ class MotorbikeController {
             wheelSpinRad = (wheelSpinRad + signedMoved / WHEEL_RADIUS) % TWO_PI
             odometerMeters += movedDist.toDouble()
             odometerSinceCheckpoint += movedDist.toDouble()
+            if (fuelPercent > 0f) {
+                fuelPercent = (fuelPercent - movedDist / FUEL_METERS_PER_PERCENT).coerceAtLeast(0f)
+            }
             isDirty = true
             if (odometerSinceCheckpoint >= ODOMETER_CHECKPOINT_METERS) {
                 odometerSinceCheckpoint = 0.0
@@ -728,6 +748,14 @@ class MotorbikeController {
         const val MAX_SPEED_CROP_PLOT_MPS = 4.5f
         const val MAX_REVERSE_MPS = -2.4f
 
+        const val MAX_FUEL_PERCENT = 100f
+        const val FUEL_METERS_PER_PERCENT = 45.0f
+        const val ECO_RESERVE_SPEED_MPS = 4.2f
+        const val LOW_FUEL_WARN_PERCENT = 25f
+        const val CRITICAL_FUEL_PERCENT = 15f
+        const val MIN_REFUEL_COST_TAKA = 5L
+        const val FULL_TANK_EPSILON = 0.5f
+
         private const val ACCEL_MPS2 = 7.4f
         private const val BRAKE_DECEL_MPS2 = 13.5f
         private const val REVERSE_ACCEL_MPS2 = 4.2f
@@ -785,6 +813,12 @@ class MotorbikeController {
                 if (abs(x - p.first) <= 1.85f && abs(z - p.second) <= 1.25f) return true
             }
             return false
+        }
+
+        fun computeRefuelCostTaka(fuelPercent: Float): Long {
+            if (!fuelPercent.isFinite() || fuelPercent >= MAX_FUEL_PERCENT - FULL_TANK_EPSILON) return 0L
+            val missing = (MAX_FUEL_PERCENT - fuelPercent.coerceIn(0f, MAX_FUEL_PERCENT)).toDouble()
+            return ceil(missing).toLong().coerceAtLeast(MIN_REFUEL_COST_TAKA)
         }
     }
 }

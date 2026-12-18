@@ -325,7 +325,7 @@ class Milestone8Step1MotorbikeTest {
             "models/vehicles/bike_125_kickstand.glb",
             "models/vehicles/bike_headlight_beam.glb",
         )
-        assertEquals(101, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(111, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         for (path in bikeGlbs) {
             assertTrue("Missing from prefetch: $path", path in VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS)
             val bytes = context.assets.open(path).use { it.readBytes() }
@@ -344,7 +344,7 @@ class Milestone8Step1MotorbikeTest {
             assertEquals("Expected OggS magic in $path", "OggS", String(bytes, 0, 4, Charsets.US_ASCII))
         }
 
-        assertEquals(20, AudioCue.entries.size)
+        assertEquals(24, AudioCue.entries.size)
         val audio = VillageAudioManager(context, enableNativePlayback = false)
         try {
             audio.onResume()

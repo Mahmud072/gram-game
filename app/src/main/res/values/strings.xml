@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 8 · In-Game Smartphone</string>
+    <string name="menu_milestone_badge">Milestone 8 · Expanded Map &amp; Fuel</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.8.2-m8c (Milestone 8 · In-Game Smartphone)</string>
+    <string name="about_version">Version 0.8.4-m8e (Milestone 8 · Expanded Map &amp; Fuel)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">All 102 starter binary .glb meshes (including 5 articulated 125cc commuter motorbike meshes — frame, steering fork, wheel, kickstand, and headlight beam — 26 sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 20 offline .ogg audio cues (including 125cc engine loop, starter, and horn) are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
+    <string name="about_assets_note">All 112 starter binary .glb meshes (including 5 Step 5 expanded-map meshes — paved ring road loop, twin-barrel culvert bridge, mini fuel pump station, stepped circular mela plaza, and riverside viewpoint terrace — 5 Step 4 props — wooden boat paddle, woven egg basket, tin milk pail, tied hay bundle, and scattered feed grain — 5 articulated 125cc commuter motorbike meshes — frame, steering fork, wheel, kickstand, and headlight beam — 26 sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 24 offline .ogg audio cues (including fuel refill glug, boat paddle stroke, feed scatter, milk pour, 125cc engine loop, starter, and horn) are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -94,6 +94,8 @@
     <string name="interact_mosque_desc">The local mosque standing quietly north of the red-brick village road, framed by tall shade trees.</string>
     <string name="interact_school_title">Primary School</string>
     <string name="interact_school_desc">A classic single-story rural Bangladeshi primary school with a long pillared veranda overlooking the road.</string>
+    <string name="interact_fuel_pump_title">Mini Fuel Pump</string>
+    <string name="interact_fuel_pump_desc">A roadside rural filling station beside the northern ring road. Pull into either lane to top up your motorbike tank with Taka.</string>
     <string name="interact_button_inspect">Inspect: %1$s</string>
     <string name="interact_open_market">Open Bazar</string>
     <string name="interact_quick_till">Till Soil</string>
@@ -246,6 +248,7 @@
     <string name="item_mat_brick">Red Bricks</string>
     <string name="item_mat_tin">Tin Sheet</string>
     <string name="item_service_tea_cup">Hot Village Tea</string>
+    <string name="item_service_fuel_refill">Motorbike Fuel Refill</string>
     <string name="item_service_chicken">Chicken (Livestock)</string>
     <string name="item_service_duck">Duck (Livestock)</string>
     <string name="item_service_cow">Cow (Livestock)</string>
@@ -763,6 +766,8 @@
     <!-- Motorbike (Milestone 8 · Step 1) -->
     <string name="bike_action_mount">Ride Bike</string>
     <string name="bike_action_dismount">Get Off</string>
+    <string name="bike_action_refuel">Refuel</string>
+    <string name="bike_fuel_eco">ECO</string>
     <string name="bike_btn_gas">Gas</string>
     <string name="bike_btn_brake">Brake</string>
     <string name="bike_btn_horn">Horn</string>
@@ -787,6 +792,9 @@
     <string name="cd_bike_steer_left">Hold to steer left</string>
     <string name="cd_bike_steer_right">Hold to steer right</string>
     <string name="cd_bike_speedometer">Speed %1$s kilometers per hour, gear %2$s, distance %3$s kilometers</string>
+    <string name="cd_bike_refuel">Refuel motorbike tank</string>
+    <string name="cd_bike_fuel">Motorbike fuel %1$s percent</string>
+    <string name="cd_bike_fuel_eco">Fuel empty, riding in slow eco reserve</string>
 
     <!-- Minimap & Navigation (Milestone 8 · Step 2) -->
     <string name="map_compass_north">N</string>
@@ -813,6 +821,9 @@
     <string name="waypoint_market">Village Market</string>
     <string name="waypoint_mosque">Mosque</string>
     <string name="waypoint_school">Primary School</string>
+    <string name="waypoint_fuel_pump">Fuel Pump</string>
+    <string name="waypoint_mela_ground">Mela Ground</string>
+    <string name="waypoint_river_viewpoint">River Viewpoint</string>
     <string name="toast_waypoint_set">Waypoint set: %1$s</string>
     <string name="toast_waypoint_cleared">Waypoint cleared.</string>
     <string name="toast_waypoint_arrived">Arrived at %1$s!</string>
@@ -879,8 +890,12 @@
     <string name="toast_bike_call_on_boat">Step ashore before calling your bike.</string>
     <string name="toast_bike_call_already_riding">You are already riding your bike.</string>
     <string name="toast_bike_color_changed">Bike repainted: %1$s</string>
+    <string name="toast_bike_refueled">Tank filled to 100%% (-৳ %1$s).</string>
+    <string name="toast_bike_tank_full">Fuel tank is already full.</string>
+    <string name="toast_bike_low_fuel_reserve">Tank empty — riding in slow eco reserve. Refuel at the pump.</string>
     <string name="cd_open_phone">Open in-game smartphone</string>
     <string name="cd_phone_back">Back to phone home</string>
     <string name="cd_phone_close">Close smartphone</string>
     <string name="cd_phone_open_full_map">Open full village map</string>
+    <string name="boat_action_board_direct">Board Boat</string>
 </resources>

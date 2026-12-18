@@ -45,6 +45,7 @@ object ItemIds {
     const val MAT_TIN = "mat_tin"
 
     const val SERVICE_TEA_CUP = "service_tea_cup"
+    const val SERVICE_FUEL_REFILL = "service_fuel_refill"
     const val SERVICE_CHICKEN = "service_chicken"
     const val SERVICE_DUCK = "service_duck"
     const val SERVICE_COW = "service_cow"

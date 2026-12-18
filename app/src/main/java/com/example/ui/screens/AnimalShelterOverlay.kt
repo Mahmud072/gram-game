@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ import com.example.domain.HomesteadCatalog
 import com.example.domain.LivestockGrowthEngine
 import com.example.domain.formatDurationLocalized
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -86,21 +88,12 @@ fun AnimalShelterOverlay(
     val ownedFeed = feedItemId?.let(ownedQuantity) ?: 0
     val isCowShed = building.buildingId == BuildingIds.COW_SHED
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 380.dp, max = 780.dp)
-                .fillMaxWidth(0.90f)
-                .testTag("shelter_overlay"),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "shelter_overlay", modifier = modifier) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Header
                 Row(
@@ -111,17 +104,17 @@ fun AnimalShelterOverlay(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Roofing,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                         Text(
                             text = stringResource(buildingNameRes(building.buildingId)),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -130,9 +123,7 @@ fun AnimalShelterOverlay(
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("shelter_close_button"),
+                        modifier = Modifier.testTag("shelter_close_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -312,31 +303,19 @@ fun AnimalShelterOverlay(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        // Two-column non-nested rows inside the sheet scroll container
-                        val rows = animals.chunked(2)
-                        rows.forEachIndexed { rowIdx, pair ->
-                            Row(
+                        // Single-column animal care cards inside the right-side drawer
+                        animals.forEachIndexed { idx, animal ->
+                            AnimalCareCard(
+                                animal = animal,
+                                displayNumber = idx + 1,
+                                nowGameMinute = nowGameMinute,
+                                energyCondition = energyCondition,
+                                ownedFeed = ownedFeed,
+                                isBengali = isBengali,
+                                onFeed = { onFeedAnimal(animal.animalId) },
+                                onCollect = { onCollectAnimal(animal.animalId) },
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                pair.forEachIndexed { colIdx, animal ->
-                                    val displayNumber = rowIdx * 2 + colIdx + 1
-                                    AnimalCareCard(
-                                        animal = animal,
-                                        displayNumber = displayNumber,
-                                        nowGameMinute = nowGameMinute,
-                                        energyCondition = energyCondition,
-                                        ownedFeed = ownedFeed,
-                                        isBengali = isBengali,
-                                        onFeed = { onFeedAnimal(animal.animalId) },
-                                        onCollect = { onCollectAnimal(animal.animalId) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
+                            )
                         }
                     }
 
@@ -349,7 +328,6 @@ fun AnimalShelterOverlay(
                     )
                 }
             }
-        }
     }
 }
 
@@ -377,7 +355,7 @@ private fun AnimalCareCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
         border = BorderStroke(
             1.dp,
             if (animal.productionReady) {
@@ -477,6 +455,7 @@ private fun AnimalCareCard(
                         .height(48.dp)
                         .testTag("shelter_feed_${animal.animalId}"),
                     shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
                     Text(
                         text = when {
@@ -496,6 +475,7 @@ private fun AnimalCareCard(
                         .height(48.dp)
                         .testTag("shelter_collect_${animal.animalId}"),
                     shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.tertiary,
                         contentColor = MaterialTheme.colorScheme.onTertiary,

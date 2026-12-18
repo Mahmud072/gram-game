@@ -53,6 +53,7 @@ import com.example.domain.CookingCatalog
 import com.example.domain.FarmingBalance
 import com.example.domain.GameCatalog
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 private enum class InventoryFilter(val categories: Set<ItemCategory>?) {
     ALL(null),
@@ -88,38 +89,31 @@ fun InventoryOverlay(
         inventory.sumOf { it.unitSellPrice * it.quantity.toLong() }
     }
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 420.dp, max = 760.dp)
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.88f)
-                .testTag("inventory_overlay"),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "inventory_overlay", modifier = modifier, accentBorder = false) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         Icons.Default.Inventory2,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.inventory_title),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = stringResource(
@@ -129,39 +123,40 @@ fun InventoryOverlay(
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 Icons.Default.AccountBalanceWallet,
                                 contentDescription = stringResource(R.string.cd_money),
                                 tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = stringResource(
                                     R.string.hud_taka_format,
                                     formatNumberLocalized(moneyTaka, isBengali),
                                 ),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.tertiary,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                             )
                         }
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("inventory_close_button"),
+                        modifier = Modifier.testTag("inventory_close_button"),
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -283,7 +278,6 @@ fun InventoryOverlay(
                     }
                 }
             }
-        }
     }
 }
 
@@ -298,13 +292,13 @@ private fun InventoryItemCard(
     val hintRes = itemHintRes(item.itemId)
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

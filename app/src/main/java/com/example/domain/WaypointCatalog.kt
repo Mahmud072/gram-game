@@ -16,6 +16,9 @@ object WaypointIds {
     const val MARKET = "market"
     const val MOSQUE = "mosque"
     const val SCHOOL = "school"
+    const val FUEL_PUMP = "fuel_pump"
+    const val MELA_GROUND = "mela_ground"
+    const val RIVER_VIEWPOINT = "river_viewpoint"
     const val BIKE = "bike"
 }
 
@@ -102,6 +105,9 @@ object WaypointCatalog {
         VillageWaypointDefinition(WaypointIds.MARKET, WaypointCategory.VILLAGE, 15.2f, -27.2f),
         VillageWaypointDefinition(WaypointIds.MOSQUE, WaypointCategory.VILLAGE, -0.5f, -29.0f),
         VillageWaypointDefinition(WaypointIds.SCHOOL, WaypointCategory.VILLAGE, -17.8f, -27.8f),
+        VillageWaypointDefinition(WaypointIds.FUEL_PUMP, WaypointCategory.VEHICLE, 50.0f, -53.0f),
+        VillageWaypointDefinition(WaypointIds.MELA_GROUND, WaypointCategory.VILLAGE, -51.5f, -49.0f),
+        VillageWaypointDefinition(WaypointIds.RIVER_VIEWPOINT, WaypointCategory.WATER, -52.5f, -7.5f),
     )
 
     val allDefinitions: List<VillageWaypointDefinition> = listOf(bikeDefinition) + staticLandmarks

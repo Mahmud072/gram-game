@@ -162,9 +162,9 @@ class Milestone8Step2MinimapHudTest {
 
     @Test
     fun waypointCatalogResolvesStaticAndDynamicBikeAndReadyBadges() {
-        assertEquals(10, WaypointCatalog.staticLandmarks.size)
-        assertEquals(11, WaypointCatalog.allDefinitions.size)
-        assertEquals(11, WaypointCatalog.allDefinitions.map { it.id }.distinct().size)
+        assertEquals(13, WaypointCatalog.staticLandmarks.size)
+        assertEquals(14, WaypointCatalog.allDefinitions.size)
+        assertEquals(14, WaypointCatalog.allDefinitions.map { it.id }.distinct().size)
 
         // Every static landmark approach lies inside playable bounds and outside deep water
         for (def in WaypointCatalog.staticLandmarks) {

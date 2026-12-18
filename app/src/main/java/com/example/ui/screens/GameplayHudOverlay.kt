@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.filled.Sailing
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,8 @@ import com.example.domain.SubCellFarmingEngine
 import com.example.domain.WaypointCatalog
 import com.example.domain.formatNumberLocalized
 import com.example.engine.input.TouchInputState
+import com.example.engine.world.VillageLayout
+import kotlin.math.abs
 import com.example.ui.controls.ActionButtonsCluster
 import com.example.ui.controls.BikeDrivingHudOverlay
 import com.example.ui.controls.CameraLookPad
@@ -86,6 +90,7 @@ fun GameplayHudOverlay(
     modifier: Modifier = Modifier,
     onOpenPhotoMode: () -> Unit = {},
     onCastRod: () -> Unit = {},
+    onBoardBoat: () -> Unit = {},
     onStepAshore: () -> Unit = {},
     inventory: List<InventoryEntity> = emptyList(),
     selectedToolId: String = ItemIds.TOOL_HAND,
@@ -111,6 +116,7 @@ fun GameplayHudOverlay(
     onOpenExpandedMap: () -> Unit = {},
     onClearWaypoint: () -> Unit = {},
     onToggleSmartphone: () -> Unit = {},
+    onRefuelBike: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val chickenBuilt = remember(buildings) {
@@ -227,6 +233,8 @@ fun GameplayHudOverlay(
             }
 
             if (hud.isRidingBike) {
+                val nearFuelPump = abs(hud.bikeX - VillageLayout.FUEL_PUMP_X) <= 6.2f &&
+                    abs(hud.bikeZ - VillageLayout.FUEL_PUMP_Z) <= 5.4f
                 BikeDrivingHudOverlay(
                     speedKmh = hud.bikeSpeedKmh,
                     gear = hud.bikeGear,
@@ -239,6 +247,9 @@ fun GameplayHudOverlay(
                     onHonk = onHonkBike,
                     onToggleHeadlight = onToggleBikeHeadlight,
                     onSlowDownToast = onSlowDownToDismount,
+                    fuelPercent = hud.fuelPercent,
+                    isNearFuelPump = nearFuelPump,
+                    onRefuel = onRefuelBike,
                 )
                 return@Box
             }
@@ -359,6 +370,12 @@ fun GameplayHudOverlay(
                     primaryTestTag = "mount_bike_button"
                     stringResource(R.string.bike_action_mount)
                 }
+                nearby == null && hud.isNearPondBoat && !hud.isBoating && !hud.isRidingBike -> {
+                    primaryIcon = Icons.Default.Sailing
+                    primaryAction = onBoardBoat
+                    primaryTestTag = "board_boat_button"
+                    stringResource(R.string.boat_action_board_direct)
+                }
                 nearby == null -> null
                 nearby.type == InteractableType.CROP_PLOT -> {
                     val res = when (nearbyPlot?.let { CropGrowthEngine.nextQuickAction(it) }) {
@@ -372,6 +389,12 @@ fun GameplayHudOverlay(
                 }
                 nearby.type == InteractableType.MARKET_STALL -> stringResource(R.string.interact_open_market)
                 nearby.type == InteractableType.KITCHEN -> stringResource(R.string.interact_open_kitchen)
+                nearby.type == InteractableType.FUEL_PUMP -> {
+                    primaryIcon = Icons.Default.LocalGasStation
+                    primaryAction = onRefuelBike
+                    primaryTestTag = "refuel_bike_button"
+                    stringResource(R.string.bike_action_refuel)
+                }
                 nearby.type == InteractableType.POND_GHAT -> stringResource(
                     if (pondReady) R.string.interact_quick_catch_fish else R.string.pond_title,
                 )
@@ -435,6 +458,21 @@ fun GameplayHudOverlay(
                     secondaryInteractAction = { onOpenShelterDetails(BuildingIds.COW_SHED) }
                     secondaryTestTag = "interact_shelter_details_button"
                 }
+                primaryTestTag != "refuel_bike_button" &&
+                    nearby?.type == InteractableType.FUEL_PUMP &&
+                    !hud.isBoating -> {
+                    secondaryInteractLabel = stringResource(R.string.bike_action_refuel)
+                    secondaryInteractAction = onRefuelBike
+                    secondaryTestTag = "refuel_bike_button"
+                }
+                primaryTestTag != "board_boat_button" &&
+                    hud.isNearPondBoat &&
+                    !hud.isBoating &&
+                    !hud.isRidingBike -> {
+                    secondaryInteractLabel = stringResource(R.string.boat_action_board_direct)
+                    secondaryInteractAction = onBoardBoat
+                    secondaryTestTag = "board_boat_button"
+                }
                 hud.nearbyNpcId != null && nearby?.type != InteractableType.VILLAGER_NPC -> {
                     val talkId = hud.nearbyNpcId
                     secondaryInteractLabel = stringResource(R.string.interact_talk_chip)
@@ -483,4 +521,5 @@ fun interactableTitleRes(type: InteractableType): Int = when (type) {
     InteractableType.SCHOOL -> R.string.interact_school_title
     InteractableType.VILLAGER_NPC -> R.string.interact_talk_chip
     InteractableType.KITCHEN -> R.string.interact_kitchen_title
+    InteractableType.FUEL_PUMP -> R.string.interact_fuel_pump_title
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,6 +60,7 @@ import com.example.domain.GameCatalog
 import com.example.domain.ItemIds
 import com.example.domain.formatDurationLocalized
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 import kotlin.math.roundToInt
 
 @Composable
@@ -109,61 +111,66 @@ fun FarmPlotOverlay(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 360.dp, max = 560.dp)
-                .fillMaxWidth(0.86f)
-                .testTag("farm_plot_overlay"),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.50f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "farm_plot_overlay", modifier = modifier) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.plot_title_format,
-                                    formatNumberLocalized(plot.plotId, isBengali),
-                                ),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                            Surface(shape = RoundedCornerShape(12.dp), color = statusBg) {
-                                Text(
-                                    text = stringResource(statusTextRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = statusFg,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
-                            }
-                        }
+                    Text(
+                        text = stringResource(
+                            R.string.plot_title_format,
+                            formatNumberLocalized(plot.plotId, isBengali),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.testTag("plot_close_button"),
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.action_close),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
+                }
 
-                    // Energy chip
+                // Status badge + Energy chip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = statusBg) {
+                        Text(
+                            text = stringResource(statusTextRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusFg,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -171,7 +178,7 @@ fun FarmPlotOverlay(
                                 Icons.Default.Bolt,
                                 contentDescription = stringResource(R.string.cd_energy),
                                 tint = energyTintFor(energyCondition),
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = stringResource(
@@ -179,24 +186,12 @@ fun FarmPlotOverlay(
                                     formatNumberLocalized(energyCondition, isBengali),
                                     formatNumberLocalized(FarmingBalance.ENERGY_MAX, isBengali),
                                 ),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                             )
                         }
-                    }
-
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("plot_close_button"),
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(R.string.action_close),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
                     }
                 }
 
@@ -364,6 +359,7 @@ fun FarmPlotOverlay(
                                     enabled = canPlant,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("plot_plant_$slug"),
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (canPlant) {
@@ -377,19 +373,19 @@ fun FarmPlotOverlay(
                                     ),
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
                                     ) {
                                         Icon(
                                             imageVector = cropIcon(type),
                                             contentDescription = null,
                                             tint = if (canPlant) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp),
+                                            modifier = Modifier.size(20.dp),
                                         )
                                         Text(
                                             text = stringResource(cropNameRes(type)),
-                                            style = MaterialTheme.typography.labelLarge,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = if (canPlant) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -592,7 +588,6 @@ fun FarmPlotOverlay(
                     )
                 }
             }
-        }
     }
 
     if (showUprootConfirm && crop != null) {

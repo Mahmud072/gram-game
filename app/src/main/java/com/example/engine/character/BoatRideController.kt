@@ -40,6 +40,8 @@ class BoatRideController {
         private set
     var rollRad: Float = 0f
         private set
+    var paddlePhase: Float = 0f
+        private set
 
     private var rippleTimerSec: Float = 0f
     private var splashTimerSec: Float = 0f
@@ -55,6 +57,7 @@ class BoatRideController {
         vx = 0f
         vz = 0f
         speedRatio = 0f
+        paddlePhase = 0f
         rippleTimerSec = 0f
         splashTimerSec = 0.35f
         clampToSafePond()
@@ -67,6 +70,7 @@ class BoatRideController {
         speedRatio = 0f
         pitchRad = 0f
         rollRad = 0f
+        paddlePhase = 0f
         return safeShorePoint()
     }
 
@@ -81,8 +85,20 @@ class BoatRideController {
         bobYOffset = 0f
         pitchRad = 0f
         rollRad = 0f
+        paddlePhase = 0f
         rippleTimerSec = 0f
         splashTimerSec = 0f
+    }
+
+    /**
+     * Returns true when the player is standing close enough to the pond ghat or moored dingi
+     * boat to hop aboard directly with a single tap.
+     */
+    fun canBoardFrom(playerX: Float, playerZ: Float): Boolean {
+        if (isBoating || !playerX.isFinite() || !playerZ.isFinite()) return false
+        val distToBoat = hypot(playerX - x, playerZ - z)
+        val distToShore = hypot(playerX - SHORE_X, playerZ - SHORE_Z)
+        return distToBoat <= DIRECT_BOARD_BOAT_RADIUS || distToShore <= DIRECT_BOARD_SHORE_RADIUS
     }
 
     /**
@@ -156,6 +172,9 @@ class BoatRideController {
         pitchRad = sin(timeSec * 1.7f + 0.6f) * 0.028f + speedRatio * 0.045f
         rollRad = cos(timeSec * 2.3f) * 0.036f - normX * 0.04f
 
+        val strokeRate = if (speedRatio > 0.08f) 2.2f + speedRatio * 4.4f else 0.7f
+        paddlePhase = (paddlePhase + strokeRate * dt) % TWO_PI
+
         if (speedRatio > 0.18f) {
             rippleTimerSec -= dt
             if (rippleTimerSec <= 0f) {
@@ -203,6 +222,9 @@ class BoatRideController {
         private const val ACCEL_MPS2 = 5.4f
         private const val DRAG_PER_SEC = 1.85f
         private const val TURN_RATE = 4.6f
+        private const val TWO_PI = (Math.PI * 2.0).toFloat()
+        const val DIRECT_BOARD_BOAT_RADIUS = 4.5f
+        const val DIRECT_BOARD_SHORE_RADIUS = 2.8f
 
         fun pondEllipseRatio(worldX: Float, worldZ: Float): Float {
             val px = (worldX - VillageTerrainMath.POND_CENTER_X) / VillageTerrainMath.POND_RX

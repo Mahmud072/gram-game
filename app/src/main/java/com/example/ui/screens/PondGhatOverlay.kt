@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,7 @@ import com.example.domain.LivestockBalance
 import com.example.domain.LivestockGrowthEngine
 import com.example.domain.formatDurationLocalized
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,21 +78,12 @@ fun PondGhatOverlay(
     val isBengali = language == AppLanguage.BENGALI
     val def = HomesteadCatalog.animalFor(AnimalType.POND_FISH_BATCH)
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 360.dp, max = 600.dp)
-                .fillMaxWidth(0.86f)
-                .testTag("pond_overlay"),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "pond_overlay", modifier = modifier) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Header
                 Row(
@@ -101,17 +94,17 @@ fun PondGhatOverlay(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.SetMeal,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                         Text(
                             text = stringResource(R.string.pond_title),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -120,9 +113,7 @@ fun PondGhatOverlay(
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pond_close_button"),
+                        modifier = Modifier.testTag("pond_close_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -165,12 +156,13 @@ fun PondGhatOverlay(
                             .height(48.dp)
                             .testTag("ride_boat_button"),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                     ) {
-                        Icon(Icons.Default.Sailing, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.Sailing, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = stringResource(R.string.pond_action_ride_boat),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -183,19 +175,20 @@ fun PondGhatOverlay(
                             .height(48.dp)
                             .testTag("pond_cast_rod_button"),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary,
                             contentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                     ) {
-                        Icon(Icons.Default.Phishing, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.Phishing, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = stringResource(
                                 R.string.pond_action_cast_rod,
                                 formatNumberLocalized(FishingMiniGameEngine.ENERGY_COST, isBengali),
                             ),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -391,12 +384,13 @@ fun PondGhatOverlay(
                                         .height(48.dp)
                                         .testTag("pond_feed_button"),
                                     shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
                                 ) {
-                                    Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = feedLabel,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -409,19 +403,20 @@ fun PondGhatOverlay(
                                         .height(48.dp)
                                         .testTag("pond_catch_button"),
                                     shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.tertiary,
                                         contentColor = MaterialTheme.colorScheme.onTertiary,
                                     ),
                                 ) {
-                                    Icon(Icons.Default.SetMeal, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Default.SetMeal, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = stringResource(
                                             R.string.pond_action_catch,
                                             formatNumberLocalized(fishCount, isBengali),
                                         ),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -432,7 +427,6 @@ fun PondGhatOverlay(
                     }
                 }
             }
-        }
     }
 }
 

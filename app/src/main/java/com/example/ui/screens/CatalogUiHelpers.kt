@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Phishing
@@ -75,6 +76,7 @@ fun itemNameRes(itemId: String): Int = when (itemId) {
     ItemIds.MAT_BRICK -> R.string.item_mat_brick
     ItemIds.MAT_TIN -> R.string.item_mat_tin
     ItemIds.SERVICE_TEA_CUP -> R.string.item_service_tea_cup
+    ItemIds.SERVICE_FUEL_REFILL -> R.string.item_service_fuel_refill
     ItemIds.SERVICE_CHICKEN -> R.string.item_service_chicken
     ItemIds.SERVICE_DUCK -> R.string.item_service_duck
     ItemIds.SERVICE_COW -> R.string.item_service_cow
@@ -146,6 +148,7 @@ fun itemIcon(itemId: String, category: ItemCategory): ImageVector = when (itemId
     ItemIds.MAT_BRICK -> Icons.Default.GridView
     ItemIds.MAT_TIN -> Icons.Default.Roofing
     ItemIds.SERVICE_TEA_CUP -> Icons.Default.LocalCafe
+    ItemIds.SERVICE_FUEL_REFILL -> Icons.Default.LocalGasStation
     else -> when (category) {
         ItemCategory.TOOL -> Icons.Default.Construction
         ItemCategory.SEED -> Icons.Default.Spa
@@ -477,6 +480,12 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
         R.string.toast_bike_color_changed,
         stringResource(bikeColorNameRes(toast.colorId)),
     )
+    is UiToast.BikeRefueled -> stringResource(
+        R.string.toast_bike_refueled,
+        formatNumberLocalized(toast.costTaka, isBengali),
+    )
+    UiToast.BikeTankFull -> stringResource(R.string.toast_bike_tank_full)
+    UiToast.BikeLowFuelReserve -> stringResource(R.string.toast_bike_low_fuel_reserve)
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
 }
 
@@ -493,6 +502,9 @@ fun waypointNameRes(waypointId: String): Int = when (waypointId) {
     WaypointIds.MARKET -> R.string.waypoint_market
     WaypointIds.MOSQUE -> R.string.waypoint_mosque
     WaypointIds.SCHOOL -> R.string.waypoint_school
+    WaypointIds.FUEL_PUMP -> R.string.waypoint_fuel_pump
+    WaypointIds.MELA_GROUND -> R.string.waypoint_mela_ground
+    WaypointIds.RIVER_VIEWPOINT -> R.string.waypoint_river_viewpoint
     else -> R.string.waypoint_home
 }
 

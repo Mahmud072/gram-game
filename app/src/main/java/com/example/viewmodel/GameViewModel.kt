@@ -72,6 +72,7 @@ import com.example.domain.OverlayScreen
 import com.example.domain.PhotoFilter
 import com.example.domain.PhotoModeState
 import com.example.domain.PlotQuickAction
+import com.example.domain.RefuelResult
 import com.example.domain.ReticleStatus
 import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
@@ -86,8 +87,12 @@ import com.example.domain.VillageConstants
 import com.example.domain.WaypointCatalog
 import com.example.domain.WaypointIds
 import com.example.domain.formatNumberLocalized
+import com.example.engine.character.MotorbikeController
 import com.example.engine.input.TouchInputState
+import com.example.engine.render.AnimalAndFishRenderer
+import com.example.engine.render.HeldToolRenderer
 import com.example.engine.render.PhotoCaptureHelper
+import com.example.engine.world.VillageTerrainMath
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +159,11 @@ sealed interface EngineCommand {
     data object HonkBikeHorn : EngineCommand
     data object ToggleBikeHeadlight : EngineCommand
     data class SetBikeColor(val colorId: String) : EngineCommand
+    data class SetBikeFuel(val fuelPercent: Float) : EngineCommand
     data object RecallBike : EngineCommand
+    data class TriggerFlockFeed(val zoneId: String, val x: Float, val z: Float) : EngineCommand
+    data class TriggerFishFeed(val x: Float, val z: Float) : EngineCommand
+    data class ShowHeldProp(val propKey: String, val durationSec: Float = 1.6f) : EngineCommand
 }
 
 class GameViewModel(
@@ -194,11 +203,13 @@ class GameViewModel(
     private val fishingResolved = AtomicBoolean(true)
     private val farmActionInFlight = AtomicBoolean(false)
     private val liveFishingCatchGuard = AtomicBoolean(true)
+    private val refuelInFlight = AtomicBoolean(false)
     private var lockedRepeatFarmAction: SubCellAction? = null
     private var lastFarmFeedbackMs: Long = 0L
     private var lastObservedDbToolId: String? = null
     private var lastObservedDbWaypointId: String? = null
     private var lastObservedDbBikeColor: String? = null
+    private var lastBikeInEcoReserve: Boolean = false
     private var lastReticlePlotId: Int = -1
     private var lastReticleCellIndex: Int = -1
     private var lastReticleStatus: ReticleStatus = ReticleStatus.HIDDEN
@@ -280,6 +291,10 @@ class GameViewModel(
                 lastObservedDbToolId = existingSave?.player?.selectedToolId
                 lastObservedDbWaypointId = existingSave?.player?.activeWaypointId
                 lastObservedDbBikeColor = BikeColors.normalize(initialBike.colorId)
+                val initialFuel = initialBike.fuelPercent.takeIf { it.isFinite() }
+                    ?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
+                    ?: MotorbikeController.MAX_FUEL_PERCENT
+                lastBikeInEcoReserve = initialFuel <= 0f
                 _uiState.update {
                     it.copy(
                         isInitialized = true,
@@ -296,6 +311,7 @@ class GameViewModel(
                         smartphoneApp = SmartphoneApp.HOME,
                         customCharacters = customOverrides,
                         bike = initialBike,
+                        hud = it.hud.copy(fuelPercent = initialFuel),
                     )
                 }
                 dispatchEngine(EngineCommand.SetBikeSteeringMode(initialSettings.bikeSteeringMode))
@@ -512,10 +528,11 @@ class GameViewModel(
             } else {
                 onCommand(EngineCommand.SyncBikeState(snapshot.bike))
             }
-            when (snapshot.overlay) {
-                OverlayScreen.MAIN_MENU -> onCommand(EngineCommand.EnterMenuOrbit)
-                OverlayScreen.PLAYING -> onCommand(EngineCommand.SetPaused(false))
-                OverlayScreen.PHOTO_MODE -> {
+            when {
+                snapshot.overlay == OverlayScreen.MAIN_MENU -> onCommand(EngineCommand.EnterMenuOrbit)
+                snapshot.overlay == OverlayScreen.PLAYING || snapshot.overlay.isGameplayDrawer ->
+                    onCommand(EngineCommand.SetPaused(false))
+                snapshot.overlay == OverlayScreen.PHOTO_MODE -> {
                     onCommand(EngineCommand.SetPaused(false))
                     onCommand(EngineCommand.SetPhotoMode(true, snapshot.photoMode.isFrozen))
                 }
@@ -706,6 +723,20 @@ class GameViewModel(
                 }
             }
         }
+        val nowEcoReserve = snapshot.fuelPercent.isFinite() && snapshot.fuelPercent <= 0f
+        val enteredEcoReserve = nowEcoReserve &&
+            !lastBikeInEcoReserve &&
+            snapshot.isRidingBike &&
+            current.overlay == OverlayScreen.PLAYING
+        if (nowEcoReserve) {
+            lastBikeInEcoReserve = true
+        } else if (snapshot.fuelPercent > 1f) {
+            lastBikeInEcoReserve = false
+        }
+        if (enteredEcoReserve) {
+            emitHaptic(HapticKind.LIGHT)
+            emitToast(UiToast.BikeLowFuelReserve)
+        }
         refreshSubCellReticle(_uiState.value)
         if (prevWeather != WeatherType.RAINY && snapshot.weather == WeatherType.RAINY && _uiState.value.hasActiveSave) {
             viewModelScope.launch {
@@ -720,6 +751,7 @@ class GameViewModel(
         when (zone.type) {
             InteractableType.MARKET_STALL -> openMarket()
             InteractableType.KITCHEN -> openKitchen()
+            InteractableType.FUEL_PUMP -> refuelBike()
             InteractableType.VILLAGER_NPC -> zone.npcId?.let { openNpcDialogue(it, playClick = false) }
             InteractableType.CROP_PLOT -> {
                 val plotId = zone.plotId ?: return
@@ -785,7 +817,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.FARM_PLOT,
@@ -804,7 +836,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.INVENTORY,
@@ -819,7 +851,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.MARKET,
@@ -837,7 +869,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.POND_GHAT,
@@ -855,7 +887,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.ANIMAL_SHELTER,
@@ -874,7 +906,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.MISSIONS,
@@ -889,7 +921,7 @@ class GameViewModel(
         if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        dispatchEngine(EngineCommand.SetPaused(true))
+        inputState.clearTransient()
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.KITCHEN,
@@ -960,7 +992,9 @@ class GameViewModel(
     fun openMarketFromDialogue() {
         if (_uiState.value.overlay != OverlayScreen.NPC_DIALOGUE) return
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.clearTransient()
         dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
+        dispatchEngine(EngineCommand.SetPaused(false))
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.MARKET,
@@ -1356,7 +1390,12 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.homestead.feedPondFish(nowMin)) {
                 is LivestockActionResult.Success -> {
-                    dispatchEngine(EngineCommand.PlayInteractAnim)
+                    val fx = AnimalAndFishRenderer.POND_FEED_X
+                    val fz = AnimalAndFishRenderer.POND_FEED_Z
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.SEED_SOW, 0.55f, fx, fz))
+                    dispatchEngine(EngineCommand.TriggerFishFeed(fx, fz))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPLASH, fx, VillageTerrainMath.POND_WATER_Y + 0.08f, fz))
+                    audioManager.triggerCue(AudioCue.SFX_FEED_SCATTER)
                     audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH)
                     emitToast(UiToast.FishFed)
                 }
@@ -1397,10 +1436,19 @@ class GameViewModel(
 
     fun feedAnimal(animalId: Long) {
         val (nowMin, _) = currentSimClock()
-        val animalType = _uiState.value.animals.firstOrNull { it.animalId == animalId }?.animalType
+        val animal = _uiState.value.animals.firstOrNull { it.animalId == animalId }
+        val animalType = animal?.animalType
+        val zoneId = animal?.zoneId ?: if (animalType == AnimalType.COW) AnimalZones.COW_SHED else AnimalZones.CHICKEN_SHELTER
         viewModelScope.launch {
             when (val res = repository.homestead.feedAnimal(animalId, nowMin)) {
                 is LivestockActionResult.Success -> {
+                    val isCow = animalType == AnimalType.COW || zoneId == AnimalZones.COW_SHED
+                    val fx = if (isCow) AnimalAndFishRenderer.COW_FEED_X else AnimalAndFishRenderer.POULTRY_FEED_X
+                    val fz = if (isCow) AnimalAndFishRenderer.COW_FEED_Z else AnimalAndFishRenderer.POULTRY_FEED_Z
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.SEED_SOW, 0.55f, fx, fz))
+                    dispatchEngine(EngineCommand.TriggerFlockFeed(zoneId, fx, fz))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.HEART, fx, 0.65f, fz))
+                    audioManager.triggerCue(AudioCue.SFX_FEED_SCATTER)
                     animalType?.let(::triggerAnimalCue)
                     emitToast(UiToast.AnimalsFed(res.affectedCount))
                 }
@@ -1414,7 +1462,14 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.homestead.feedAllInZone(zoneId, nowMin)) {
                 is LivestockActionResult.Success -> {
-                    val cue = if (zoneId == AnimalZones.COW_SHED) {
+                    val isCow = zoneId == AnimalZones.COW_SHED
+                    val fx = if (isCow) AnimalAndFishRenderer.COW_FEED_X else AnimalAndFishRenderer.POULTRY_FEED_X
+                    val fz = if (isCow) AnimalAndFishRenderer.COW_FEED_Z else AnimalAndFishRenderer.POULTRY_FEED_Z
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.SEED_SOW, 0.55f, fx, fz))
+                    dispatchEngine(EngineCommand.TriggerFlockFeed(zoneId, fx, fz))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.HEART, fx, 0.65f, fz))
+                    audioManager.triggerCue(AudioCue.SFX_FEED_SCATTER)
+                    val cue = if (isCow) {
                         AudioCue.SFX_ANIMAL_COW
                     } else {
                         val poultry = _uiState.value.animalsInZone(zoneId)
@@ -1442,8 +1497,43 @@ class GameViewModel(
                 is LivestockActionResult.Success -> {
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
                     if (animalType == AnimalType.COW) {
+                        dispatchEngine(EngineCommand.ShowHeldProp(HeldToolRenderer.KEY_MILK_PAIL, 1.8f))
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                CharacterActionAnim.CROUCH,
+                                0.6f,
+                                AnimalAndFishRenderer.COW_FEED_X,
+                                AnimalAndFishRenderer.COW_FEED_Z,
+                            ),
+                        )
+                        dispatchEngine(
+                            EngineCommand.SpawnFxBurst(
+                                FxBurstType.SPARKLE,
+                                AnimalAndFishRenderer.COW_FEED_X,
+                                0.75f,
+                                AnimalAndFishRenderer.COW_FEED_Z,
+                            ),
+                        )
+                        audioManager.triggerCue(AudioCue.SFX_MILK_POUR)
                         emitToast(UiToast.MilkCollected(res.produceQuantity))
                     } else {
+                        dispatchEngine(EngineCommand.ShowHeldProp(HeldToolRenderer.KEY_EGG_BASKET, 1.8f))
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                CharacterActionAnim.CROUCH,
+                                0.55f,
+                                AnimalAndFishRenderer.POULTRY_FEED_X,
+                                AnimalAndFishRenderer.POULTRY_FEED_Z,
+                            ),
+                        )
+                        dispatchEngine(
+                            EngineCommand.SpawnFxBurst(
+                                FxBurstType.SPARKLE,
+                                AnimalAndFishRenderer.POULTRY_FEED_X,
+                                0.55f,
+                                AnimalAndFishRenderer.POULTRY_FEED_Z,
+                            ),
+                        )
                         emitToast(UiToast.EggsCollected(res.produceQuantity))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
@@ -1458,11 +1548,45 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.homestead.collectAllInZone(zoneId, nowMin)) {
                 is LivestockActionResult.Success -> {
-                    dispatchEngine(EngineCommand.PlayInteractAnim)
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
                     if (zoneId == AnimalZones.COW_SHED) {
+                        dispatchEngine(EngineCommand.ShowHeldProp(HeldToolRenderer.KEY_MILK_PAIL, 1.8f))
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                CharacterActionAnim.CROUCH,
+                                0.6f,
+                                AnimalAndFishRenderer.COW_FEED_X,
+                                AnimalAndFishRenderer.COW_FEED_Z,
+                            ),
+                        )
+                        dispatchEngine(
+                            EngineCommand.SpawnFxBurst(
+                                FxBurstType.SPARKLE,
+                                AnimalAndFishRenderer.COW_FEED_X,
+                                0.75f,
+                                AnimalAndFishRenderer.COW_FEED_Z,
+                            ),
+                        )
+                        audioManager.triggerCue(AudioCue.SFX_MILK_POUR)
                         emitToast(UiToast.MilkCollected(res.produceQuantity))
                     } else {
+                        dispatchEngine(EngineCommand.ShowHeldProp(HeldToolRenderer.KEY_EGG_BASKET, 1.8f))
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                CharacterActionAnim.CROUCH,
+                                0.55f,
+                                AnimalAndFishRenderer.POULTRY_FEED_X,
+                                AnimalAndFishRenderer.POULTRY_FEED_Z,
+                            ),
+                        )
+                        dispatchEngine(
+                            EngineCommand.SpawnFxBurst(
+                                FxBurstType.SPARKLE,
+                                AnimalAndFishRenderer.POULTRY_FEED_X,
+                                0.55f,
+                                AnimalAndFishRenderer.POULTRY_FEED_Z,
+                            ),
+                        )
                         emitToast(UiToast.EggsCollected(res.produceQuantity))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
@@ -1594,6 +1718,7 @@ class GameViewModel(
         val ov = _uiState.value.overlay
         if ((ov != OverlayScreen.PLAYING && ov != OverlayScreen.POND_GHAT) || _uiState.value.hud.isRidingBike) return
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.clearTransient()
         dispatchEngine(EngineCommand.SetBoating(true))
         dispatchEngine(EngineCommand.SetPaused(false))
         _uiState.update {
@@ -1659,7 +1784,13 @@ class GameViewModel(
         }
     }
 
-    fun onBikePosePersisted(x: Float, z: Float, yawDegrees: Float, odometerMeters: Double) {
+    fun onBikePosePersisted(
+        x: Float,
+        z: Float,
+        yawDegrees: Float,
+        odometerMeters: Double,
+        fuelPercent: Float = _uiState.value.bike.fuelPercent,
+    ) {
         if (!_uiState.value.hasActiveSave) return
         if (!x.isFinite() || !z.isFinite() || !yawDegrees.isFinite()) return
         val safeOdo = if (odometerMeters.isFinite() && odometerMeters >= 0.0) {
@@ -1667,8 +1798,9 @@ class GameViewModel(
         } else {
             _uiState.value.bike.odometerMeters
         }
+        val safeFuel = fuelPercent.takeIf { it.isFinite() }?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
         viewModelScope.launch {
-            repository.saveBikePose(x, z, yawDegrees, safeOdo)
+            repository.saveBikePose(x, z, yawDegrees, safeOdo, safeFuel)
         }
     }
 
@@ -1841,6 +1973,41 @@ class GameViewModel(
         if (state.hasActiveSave) {
             viewModelScope.launch {
                 repository.updateBikeColor(normalized)
+            }
+        }
+    }
+
+    fun refuelBike() {
+        val state = _uiState.value
+        if (!state.hasActiveSave || state.overlay != OverlayScreen.PLAYING) return
+        if (!refuelInFlight.compareAndSet(false, true)) return
+        val liveFuel = if (state.isRendererReady) state.hud.fuelPercent else state.bike.fuelPercent
+        viewModelScope.launch {
+            try {
+                when (val res = repository.refuelBike(currentFuelPercent = liveFuel)) {
+                    is RefuelResult.Success -> {
+                        lastBikeInEcoReserve = false
+                        val full = MotorbikeController.MAX_FUEL_PERCENT
+                        _uiState.update { cur ->
+                            cur.copy(
+                                bike = cur.bike.copy(fuelPercent = full),
+                                hud = cur.hud.copy(fuelPercent = full),
+                            )
+                        }
+                        lastLoadedSnapshot = lastLoadedSnapshot?.let { snap ->
+                            snap.copy(bike = snap.bike.copy(fuelPercent = full))
+                        }
+                        dispatchEngine(EngineCommand.SetBikeFuel(full))
+                        audioManager.triggerCue(AudioCue.SFX_FUEL_REFILL)
+                        emitHaptic(HapticKind.CONFIRM)
+                        emitToast(UiToast.BikeRefueled(res.costTaka))
+                    }
+                    RefuelResult.AlreadyFull -> emitToast(UiToast.BikeTankFull)
+                    is RefuelResult.InsufficientFunds -> emitToast(UiToast.InsufficientFunds(res.required))
+                    RefuelResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+                }
+            } finally {
+                refuelInFlight.set(false)
             }
         }
     }
@@ -2271,6 +2438,7 @@ class GameViewModel(
             lastObservedDbToolId = snapshot.player.selectedToolId
             lastObservedDbWaypointId = ""
             lastObservedDbBikeColor = BikeColors.normalize(snapshot.bike.colorId)
+            lastBikeInEcoReserve = false
             cancelLiveFishingIfActive()
             inputState.clearBikeInputs()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
@@ -2295,6 +2463,7 @@ class GameViewModel(
                         yawDegrees = snapshot.player.yawDegrees,
                         bikeX = snapshot.bike.posX,
                         bikeZ = snapshot.bike.posZ,
+                        fuelPercent = snapshot.bike.fuelPercent,
                         isRidingBike = false,
                         bikeSpeedKmh = 0,
                         bikeGear = 0,

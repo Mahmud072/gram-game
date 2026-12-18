@@ -110,7 +110,11 @@ fun VillageSurfaceView(
                     EngineCommand.HonkBikeHorn -> villageEngine.honkBikeHorn()
                     EngineCommand.ToggleBikeHeadlight -> villageEngine.toggleBikeHeadlight()
                     is EngineCommand.SetBikeColor -> villageEngine.setBikeColor(cmd.colorId)
+                    is EngineCommand.SetBikeFuel -> villageEngine.setBikeFuel(cmd.fuelPercent)
                     EngineCommand.RecallBike -> villageEngine.recallBikeNearPlayer()
+                    is EngineCommand.TriggerFlockFeed -> villageEngine.triggerFlockFeed(cmd.zoneId, cmd.x, cmd.z)
+                    is EngineCommand.TriggerFishFeed -> villageEngine.triggerFishFeed(cmd.x, cmd.z)
+                    is EngineCommand.ShowHeldProp -> villageEngine.showHeldProp(cmd.propKey, cmd.durationSec)
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

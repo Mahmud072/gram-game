@@ -29,7 +29,7 @@ object VillageConstants {
     const val SPAWN_Z = 17.5f
     const val SPAWN_YAW_DEGREES = 180.0f // Facing north across courtyard toward pond, farmland & canal
 
-    const val PLAYABLE_HALF_BOUND = 40.5f
+    const val PLAYABLE_HALF_BOUND = 78.5f
     const val PLAYER_RADIUS = 0.36f
     const val PLAYER_HEIGHT = 1.72f
     const val PLAYER_EYE_HEIGHT = 1.56f
@@ -83,6 +83,7 @@ enum class InteractableType {
     SCHOOL,
     VILLAGER_NPC,
     KITCHEN,
+    FUEL_PUMP,
 }
 
 data class InteractableZone(
@@ -125,7 +126,17 @@ enum class OverlayScreen {
     NPC_DIALOGUE,
     KITCHEN,
     FISHING_MINIGAME,
-    PHOTO_MODE,
+    PHOTO_MODE;
+
+    /**
+     * True for the 7 right-docked translucent drawers that leave the 3D village unpaused
+     * and visible on the left side of the screen.
+     */
+    val isGameplayDrawer: Boolean
+        get() = when (this) {
+            MARKET, INVENTORY, MISSIONS, FARM_PLOT, POND_GHAT, ANIMAL_SHELTER, KITCHEN -> true
+            else -> false
+        }
 }
 
 data class LoadedSaveSnapshot(
@@ -216,6 +227,8 @@ data class SimulationHudSnapshot(
     val bikeX: Float = VehicleStateEntity.DEFAULT_BIKE_X,
     val bikeZ: Float = VehicleStateEntity.DEFAULT_BIKE_Z,
     val npcDots: List<MinimapNpcDot> = emptyList(),
+    val isNearPondBoat: Boolean = false,
+    val fuelPercent: Float = 100f,
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
 }
@@ -354,6 +367,9 @@ sealed interface UiToast {
     data object BikeCallOnBoat : UiToast
     data object BikeCallAlreadyRiding : UiToast
     data class BikeColorChanged(val colorId: String) : UiToast
+    data class BikeRefueled(val costTaka: Long) : UiToast
+    data object BikeTankFull : UiToast
+    data object BikeLowFuelReserve : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -445,6 +461,13 @@ sealed interface EconomyResult {
     data object EnergyFull : EconomyResult
     data object InvalidInput : EconomyResult
     data object NoActiveSave : EconomyResult
+}
+
+sealed interface RefuelResult {
+    data class Success(val costTaka: Long, val newBalance: Long) : RefuelResult
+    data object AlreadyFull : RefuelResult
+    data class InsufficientFunds(val available: Long, val required: Long) : RefuelResult
+    data object NoActiveSave : RefuelResult
 }
 
 sealed interface FarmActionResult {

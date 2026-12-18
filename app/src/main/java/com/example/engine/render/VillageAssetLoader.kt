@@ -213,7 +213,7 @@ class VillageAssetLoader(
          * Canonical deduplicated list of the 96 .glb models loaded during staged village startup.
          */
         val STAGE_PREFETCH_GLB_PATHS: List<String> by lazy {
-            buildList(98) {
+            buildList(112) {
                 // Core terrain, water & landmarks (5)
                 add("models/environment/village_terrain.glb")
                 add("models/environment/village_roads.glb")
@@ -313,6 +313,18 @@ class VillageAssetLoader(
                 add("models/vehicles/bike_125_wheel.glb")
                 add("models/vehicles/bike_125_kickstand.glb")
                 add("models/vehicles/bike_headlight_beam.glb")
+                // Boat paddle & farm-action props (5)
+                add("models/tools/tool_boat_paddle.glb")
+                add("models/tools/prop_egg_basket.glb")
+                add("models/tools/prop_milk_pail.glb")
+                add("models/props/prop_hay_bundle.glb")
+                add("models/props/prop_feed_scatter.glb")
+                // Expanded map ring road, culverts & landmarks (5)
+                add("models/environment/ring_road.glb")
+                add("models/structures/culvert_bridge.glb")
+                add("models/structures/fuel_pump_station.glb")
+                add("models/structures/mela_plaza.glb")
+                add("models/structures/river_viewpoint.glb")
             }.distinct()
         }
 

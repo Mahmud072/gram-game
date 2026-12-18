@@ -45,6 +45,10 @@ enum class AudioCue(
     SFX_BIKE_ENGINE("sfx_bike_engine.ogg", AudioChannel.SFX, true),
     SFX_BIKE_HORN("sfx_bike_horn.ogg", AudioChannel.SFX, false),
     SFX_BIKE_START("sfx_bike_start.ogg", AudioChannel.SFX, false),
+    SFX_PADDLE_STROKE("sfx_paddle_stroke.ogg", AudioChannel.SFX, false),
+    SFX_FEED_SCATTER("sfx_feed_scatter.ogg", AudioChannel.SFX, false),
+    SFX_MILK_POUR("sfx_milk_pour.ogg", AudioChannel.SFX, false),
+    SFX_FUEL_REFILL("sfx_fuel_refill.ogg", AudioChannel.SFX, false),
 }
 
 /**

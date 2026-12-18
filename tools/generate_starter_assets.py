@@ -309,10 +309,10 @@ def terrain_height(x: float, z: float) -> float:
         c_pit = (1.0 - smoothstep(1.1, 3.1, cd)) * 1.35
         h += c_berm - c_pit
 
-    # Perimeter tree-lined gentle embankment
+    # Perimeter tree-lined gentle embankment ([-42, +42] core stays identical)
     edge = max(abs(x), abs(z))
-    if edge > 42.0:
-        h += smoothstep(42.0, 66.0, edge) * 3.4
+    if edge > 82.0:
+        h += smoothstep(82.0, 110.0, edge) * 3.4
 
     return h
 
@@ -752,6 +752,27 @@ class GlbScene:
 # Individual Rural Bangladeshi Starter Models
 # ---------------------------------------------------------------------------
 
+def _axis_samples(half: float, is_z: bool) -> list:
+    vals = []
+    cur = -half
+    while cur < half - 1e-4:
+        vals.append(cur)
+        ac = abs(cur)
+        if is_z and -23.0 <= cur <= -10.0:
+            step = 1.0
+        elif not is_z and 63.0 <= ac <= 73.0:
+            step = 1.35
+        elif ac <= 42.0:
+            step = 1.25
+        elif ac <= 82.0:
+            step = 2.0
+        else:
+            step = 3.5
+        cur = min(half, cur + step)
+    vals.append(half)
+    return vals
+
+
 def build_terrain():
     s = GlbScene()
     m_grass = s.mat("grass_ground", roughness=0.92, base_tex="tex_grass_albedo.jpg", normal_tex="tex_grass_normal.png", normal_scale=0.65)
@@ -760,36 +781,42 @@ def build_terrain():
     pb_g = s.prim(n, m_grass)
     pb_m = s.prim(n, m_mud_bed)
 
-    half = 68.0
-    grid = 88
-    step = (half * 2.0) / grid
+    half = 114.0
+    xs = _axis_samples(half, is_z=False)
+    zs = _axis_samples(half, is_z=True)
+    nx = len(xs)
+    nz = len(zs)
 
     def normal_at(x, z):
-        e = 0.6
+        e = 0.55
         return v_norm((terrain_height(x - e, z) - terrain_height(x + e, z), 2.0 * e, terrain_height(x, z - e) - terrain_height(x, z + e)))
 
-    pts = [[None] * (grid + 1) for _ in range(grid + 1)]
-    for iz in range(grid + 1):
-        z = -half + iz * step
-        for ix in range(grid + 1):
-            x = -half + ix * step
-            pts[iz][ix] = ((x, terrain_height(x, z), z), normal_at(x, z), (x / 4.2, z / 4.2))
+    pts = [
+        [((x, terrain_height(x, z), z), normal_at(x, z), (x / 4.2, z / 4.2)) for x in xs]
+        for z in zs
+    ]
 
-    def emit_quad(pb, iz, ix):
-        p00, n00, u00 = pts[iz][ix]
-        p10, n10, u10 = pts[iz][ix + 1]
-        p11, n11, u11 = pts[iz + 1][ix + 1]
-        p01, n01, u01 = pts[iz + 1][ix]
-        i0 = pb.add_vert(p00, n00, u00)
-        i1 = pb.add_vert(p01, n01, u01)
-        i2 = pb.add_vert(p11, n11, u11)
-        i3 = pb.add_vert(p10, n10, u10)
-        pb.idx.extend((i0, i1, i2, i0, i2, i3))
+    cache_g = {}
+    cache_m = {}
 
-    for iz in range(grid):
-        for ix in range(grid):
+    def get_v(pb, cache, iz, ix):
+        key = (iz, ix)
+        idx = cache.get(key)
+        if idx is None:
+            p, nm, uv = pts[iz][ix]
+            idx = pb.add_vert(p, nm, uv)
+            cache[key] = idx
+        return idx
+
+    for iz in range(nz - 1):
+        for ix in range(nx - 1):
             havg = 0.25 * (pts[iz][ix][0][1] + pts[iz + 1][ix][0][1] + pts[iz + 1][ix + 1][0][1] + pts[iz][ix + 1][0][1])
-            emit_quad(pb_m if havg < -0.18 else pb_g, iz, ix)
+            pb, cache = (pb_m, cache_m) if havg < -0.18 else (pb_g, cache_g)
+            i0 = get_v(pb, cache, iz, ix)
+            i1 = get_v(pb, cache, iz + 1, ix)
+            i2 = get_v(pb, cache, iz + 1, ix + 1)
+            i3 = get_v(pb, cache, iz, ix + 1)
+            pb.idx.extend((i0, i1, i2, i0, i2, i3))
     return s.export(os.path.join(MOD_DIR, "environment", "village_terrain.glb"))
 
 
@@ -876,13 +903,13 @@ def build_water():
     for i in range(segs):
         pb.idx.extend((center, ring[i + 1], ring[i]))
 
-    # Winding northern canal ribbon
-    segs_c = 52
+    # Winding northern canal ribbon spanning the full expanded valley
+    segs_c = 116
     c_wy = -0.34
-    cw = 3.1
+    cw = 3.15
     lefts, rights = [], []
     for i in range(segs_c + 1):
-        x = -56.0 + (112.0 * i / segs_c)
+        x = -114.0 + (228.0 * i / segs_c)
         zc = canal_center_z(x)
         lefts.append(pb.add_vert((x, c_wy, zc - cw), (0, 1, 0), (x / 4.0, 0.0)))
         rights.append(pb.add_vert((x, c_wy, zc + cw), (0, 1, 0), (x / 4.0, 1.5)))

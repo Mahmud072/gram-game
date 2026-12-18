@@ -60,6 +60,13 @@ object VillageLayout {
     const val COW_SITE_Z = 24.5f
     const val COW_SITE_YAW = 90f
 
+    const val FUEL_PUMP_X = 50.0f
+    const val FUEL_PUMP_Z = -56.0f
+    const val MELA_PLAZA_X = -51.5f
+    const val MELA_PLAZA_Z = -53.5f
+    const val RIVER_VIEWPOINT_X = -52.5f
+    const val RIVER_VIEWPOINT_Z = -7.2f
+
     // 8 playable farmland plot beds (2 columns x 4 rows) west of the muddy lane
     val cropPlotPositions: List<Pair<Float, Float>> = listOf(
         -11.5f to 7.2f,
@@ -181,6 +188,56 @@ object VillageLayout {
         ModelPlacement(-8.0f, 39.5f, yawDegrees = 175f, scale = 1.15f),
     )
 
+    // Outer perimeter horizon framing beyond the ±68m ring road (all outside [-74, +74] and clear of canal)
+    val outerShadeTrees: List<ModelPlacement> = listOf(
+        ModelPlacement(-84.0f, -82.0f, yawDegrees = 20f, scale = 1.38f),
+        ModelPlacement(-54.0f, -86.0f, yawDegrees = 105f, scale = 1.42f),
+        ModelPlacement(-22.0f, -88.0f, yawDegrees = 190f, scale = 1.36f),
+        ModelPlacement(12.0f, -87.0f, yawDegrees = 45f, scale = 1.45f),
+        ModelPlacement(44.0f, -85.0f, yawDegrees = 260f, scale = 1.40f),
+        ModelPlacement(78.0f, -82.0f, yawDegrees = 140f, scale = 1.38f),
+        ModelPlacement(86.0f, -52.0f, yawDegrees = 310f, scale = 1.44f),
+        ModelPlacement(88.0f, -31.0f, yawDegrees = 75f, scale = 1.35f),
+        ModelPlacement(86.0f, 4.0f, yawDegrees = 165f, scale = 1.42f),
+        ModelPlacement(87.0f, 38.0f, yawDegrees = 230f, scale = 1.38f),
+        ModelPlacement(82.0f, 76.0f, yawDegrees = 15f, scale = 1.46f),
+        ModelPlacement(48.0f, 86.0f, yawDegrees = 120f, scale = 1.40f),
+        ModelPlacement(14.0f, 88.0f, yawDegrees = 205f, scale = 1.44f),
+        ModelPlacement(-20.0f, 87.0f, yawDegrees = 290f, scale = 1.36f),
+        ModelPlacement(-56.0f, 85.0f, yawDegrees = 60f, scale = 1.42f),
+        ModelPlacement(-84.0f, 78.0f, yawDegrees = 150f, scale = 1.40f),
+        ModelPlacement(-87.0f, 42.0f, yawDegrees = 240f, scale = 1.38f),
+        ModelPlacement(-86.0f, 6.0f, yawDegrees = 325f, scale = 1.42f),
+        ModelPlacement(-88.0f, -32.0f, yawDegrees = 85f, scale = 1.36f),
+        ModelPlacement(-86.0f, -60.0f, yawDegrees = 175f, scale = 1.40f),
+    )
+
+    val outerCoconutTrees: List<ModelPlacement> = listOf(
+        ModelPlacement(-70.0f, -82.0f, yawDegrees = 35f, scale = 1.18f),
+        ModelPlacement(-36.0f, -83.0f, yawDegrees = 145f, scale = 1.12f),
+        ModelPlacement(28.0f, -83.0f, yawDegrees = 250f, scale = 1.20f),
+        ModelPlacement(64.0f, -82.0f, yawDegrees = 80f, scale = 1.15f),
+        ModelPlacement(82.0f, -66.0f, yawDegrees = 195f, scale = 1.16f),
+        ModelPlacement(83.0f, 20.0f, yawDegrees = 305f, scale = 1.22f),
+        ModelPlacement(82.0f, 58.0f, yawDegrees = 50f, scale = 1.14f),
+        ModelPlacement(32.0f, 83.0f, yawDegrees = 160f, scale = 1.18f),
+        ModelPlacement(-4.0f, 84.0f, yawDegrees = 270f, scale = 1.12f),
+        ModelPlacement(-40.0f, 82.0f, yawDegrees = 100f, scale = 1.20f),
+        ModelPlacement(-82.0f, 60.0f, yawDegrees = 215f, scale = 1.16f),
+        ModelPlacement(-83.0f, 24.0f, yawDegrees = 15f, scale = 1.18f),
+        ModelPlacement(-82.0f, -46.0f, yawDegrees = 130f, scale = 1.15f),
+    )
+
+    val outerBambooGroves: List<ModelPlacement> = listOf(
+        ModelPlacement(-6.0f, -83.0f, yawDegrees = 25f, scale = 1.24f),
+        ModelPlacement(84.0f, -39.0f, yawDegrees = 115f, scale = 1.20f),
+        ModelPlacement(84.0f, -2.0f, yawDegrees = 205f, scale = 1.22f),
+        ModelPlacement(66.0f, 82.0f, yawDegrees = 295f, scale = 1.26f),
+        ModelPlacement(-72.0f, 82.0f, yawDegrees = 70f, scale = 1.20f),
+        ModelPlacement(-84.0f, -1.0f, yawDegrees = 165f, scale = 1.24f),
+        ModelPlacement(-84.0f, -39.0f, yawDegrees = 255f, scale = 1.22f),
+    )
+
     val bushes: List<ModelPlacement> = listOf(
         ModelPlacement(5.4f, 10.6f, yawDegrees = 10f, scale = 0.95f),
         ModelPlacement(-5.5f, 10.6f, yawDegrees = 80f, scale = 0.85f),
@@ -223,6 +280,25 @@ object VillageLayout {
         // Bridge handrails (keeps player safely on the bamboo deck)
         AabbCollider.centered(-1.12f, -16.5f, 0.24f, 7.6f, 1.5f, blocksCamera = false),
         AabbCollider.centered(1.12f, -16.5f, 0.24f, 7.6f, 1.5f, blocksCamera = false),
+        // East & West culvert bridge concrete parapets
+        AabbCollider.centered(VillageTerrainMath.EAST_CULVERT_X - 2.66f, VillageTerrainMath.EAST_CULVERT_Z, 0.36f, 10.6f, 1.6f, blocksCamera = false),
+        AabbCollider.centered(VillageTerrainMath.EAST_CULVERT_X + 2.66f, VillageTerrainMath.EAST_CULVERT_Z, 0.36f, 10.6f, 1.6f, blocksCamera = false),
+        AabbCollider.centered(VillageTerrainMath.WEST_CULVERT_X - 2.66f, VillageTerrainMath.WEST_CULVERT_Z, 0.36f, 10.6f, 1.6f, blocksCamera = false),
+        AabbCollider.centered(VillageTerrainMath.WEST_CULVERT_X + 2.66f, VillageTerrainMath.WEST_CULVERT_Z, 0.36f, 10.6f, 1.6f, blocksCamera = false),
+        // Mini fuel pump station (central dispenser island + NW price pylon; both ±Z lanes open)
+        AabbCollider.centered(FUEL_PUMP_X, FUEL_PUMP_Z, 9.8f, 1.6f, 4.0f),
+        AabbCollider.centered(FUEL_PUMP_X - 4.65f, FUEL_PUMP_Z - 3.55f, 1.0f, 0.6f, 3.0f),
+        // Mela plaza (central dais + twin south gate pillars)
+        AabbCollider.centered(MELA_PLAZA_X, MELA_PLAZA_Z, 4.0f, 4.0f, 0.5f, blocksCamera = false),
+        AabbCollider.centered(MELA_PLAZA_X - 2.45f, MELA_PLAZA_Z + 7.5f, 1.0f, 1.0f, 4.3f),
+        AabbCollider.centered(MELA_PLAZA_X + 2.45f, MELA_PLAZA_Z + 7.5f, 1.0f, 1.0f, 4.3f),
+        // River viewpoint perimeter balustrades (leaving south & west entry steps open)
+        AabbCollider.centered(RIVER_VIEWPOINT_X, RIVER_VIEWPOINT_Z - 2.25f, 7.4f, 0.35f, 1.3f, blocksCamera = false),
+        AabbCollider.centered(RIVER_VIEWPOINT_X + 3.55f, RIVER_VIEWPOINT_Z, 0.35f, 4.5f, 1.3f, blocksCamera = false),
+        AabbCollider.centered(RIVER_VIEWPOINT_X - 2.55f, RIVER_VIEWPOINT_Z + 2.25f, 2.3f, 0.35f, 1.3f, blocksCamera = false),
+        AabbCollider.centered(RIVER_VIEWPOINT_X + 2.55f, RIVER_VIEWPOINT_Z + 2.25f, 2.3f, 0.35f, 1.3f, blocksCamera = false),
+        AabbCollider.centered(RIVER_VIEWPOINT_X - 3.55f, RIVER_VIEWPOINT_Z - 1.65f, 0.35f, 1.2f, 1.3f, blocksCamera = false),
+        AabbCollider.centered(RIVER_VIEWPOINT_X - 3.55f, RIVER_VIEWPOINT_Z + 1.65f, 0.35f, 1.2f, 1.3f, blocksCamera = false),
     ) + VillageDressingLayout.propColliders
 
     val chickenShelterCollider: AabbCollider =
@@ -272,5 +348,6 @@ object VillageLayout {
         add(InteractableZone("market_stall", InteractableType.MARKET_STALL, 15.2f, -27.2f, radius = 3.6f))
         add(InteractableZone("mosque", InteractableType.MOSQUE, -0.5f, -29.0f, radius = 4.0f))
         add(InteractableZone("school", InteractableType.SCHOOL, -17.8f, -27.8f, radius = 4.2f))
+        add(InteractableZone("fuel_pump", InteractableType.FUEL_PUMP, FUEL_PUMP_X, FUEL_PUMP_Z, radius = 6.2f))
     }
 }

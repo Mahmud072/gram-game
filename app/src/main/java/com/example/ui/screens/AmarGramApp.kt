@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,6 +79,7 @@ import com.example.domain.OverlayScreen
 import com.example.domain.SceneLoadStage
 import com.example.domain.formatNumberLocalized
 import com.example.engine.render.VillageSurfaceView
+import com.example.ui.controls.CameraLookPad
 import com.example.ui.i18n.ProvideAppLocale
 import com.example.ui.theme.AmarGramTheme
 import com.example.viewmodel.GameViewModel
@@ -195,6 +197,17 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 BackHandler(onBack = viewModel::openPause)
                             }
 
+                if (state.overlay.isGameplayDrawer) {
+                    CameraLookPad(
+                        inputState = viewModel.inputState,
+                        contentDescriptionText = stringResource(R.string.cd_camera_pad),
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxWidth(0.52f)
+                            .fillMaxHeight(),
+                    )
+                }
+
                 when (state.overlay) {
                     OverlayScreen.MAIN_MENU -> MainMenuOverlay(
                         hasActiveSave = state.hasActiveSave,
@@ -228,6 +241,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onToggleRun = viewModel::toggleRun,
                         onOpenPhotoMode = viewModel::openPhotoMode,
                         onCastRod = viewModel::startRodFishing,
+                        onBoardBoat = viewModel::boardPondBoat,
                         onStepAshore = viewModel::disembarkPondBoat,
                         inventory = state.inventory,
                         selectedToolId = state.selectedToolId,
@@ -253,6 +267,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onOpenExpandedMap = viewModel::openExpandedMap,
                         onClearWaypoint = viewModel::clearWaypoint,
                         onToggleSmartphone = viewModel::toggleSmartphone,
+                        onRefuelBike = viewModel::refuelBike,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,

@@ -17,8 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.Cabin
 import androidx.compose.material.icons.filled.Egg
+import androidx.compose.material.icons.filled.Festival
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Restaurant
@@ -82,6 +85,7 @@ private data class MapBuildingFootprint(
     val isAccent: Boolean = false,
     val isHero: Boolean = false,
     val isMosque: Boolean = false,
+    val isCircle: Boolean = false,
 )
 
 private val STATIC_MAP_BUILDINGS = listOf(
@@ -94,6 +98,9 @@ private val STATIC_MAP_BUILDINGS = listOf(
     MapBuildingFootprint(15.2f, -30.2f, 5.5f, 3.4f, isAccent = true),
     MapBuildingFootprint(-0.5f, -34.8f, 10.4f, 8.8f, isHero = true, isMosque = true),
     MapBuildingFootprint(-17.8f, -32.2f, 14.0f, 6.0f, isAccent = true),
+    MapBuildingFootprint(VillageLayout.FUEL_PUMP_X, VillageLayout.FUEL_PUMP_Z, 10.8f, 8.8f, isAccent = true),
+    MapBuildingFootprint(VillageLayout.MELA_PLAZA_X, VillageLayout.MELA_PLAZA_Z, 16.4f, 16.4f, isHero = true, isCircle = true),
+    MapBuildingFootprint(VillageLayout.RIVER_VIEWPOINT_X, VillageLayout.RIVER_VIEWPOINT_Z, 7.2f, 4.4f),
 )
 
 private val READY_MARKER_COORDS = mapOf(
@@ -235,6 +242,7 @@ fun VillageMinimapCanvas(
     val waterFillColor = WaterAqua.copy(alpha = 0.84f)
     val mudRoadColor = colors.tertiaryContainer.copy(alpha = 0.72f)
     val brickRoadColor = colors.secondary.copy(alpha = 0.84f)
+    val ringRoadColor = colors.onSurfaceVariant.copy(alpha = 0.78f)
     val bridgeDeckColor = colors.tertiary.copy(alpha = 0.78f)
     val bridgeRailColor = colors.surface.copy(alpha = 0.90f)
     val buildingNeutral = colors.onSurfaceVariant.copy(alpha = 0.62f)
@@ -265,7 +273,7 @@ fun VillageMinimapCanvas(
                     )
 
                     val canalPath = Path()
-                    val steps = 36
+                    val steps = 56
                     val startX = safeCenterX - safeSpan - 6f
                     val endX = safeCenterX + safeSpan + 6f
                     for (i in 0..steps) {
@@ -289,7 +297,11 @@ fun VillageMinimapCanvas(
                     val buildingStroke = Stroke(width = if (isExpanded) 1.5f else 0.9f)
                     val laneStrokeMain = Stroke(width = (2.5f * pxPerMeterX).coerceAtLeast(1.6f), cap = StrokeCap.Round)
                     val laneStrokeBranch = Stroke(width = (2.0f * pxPerMeterZ).coerceAtLeast(1.3f), cap = StrokeCap.Round)
-                    val brickStrokeMain = Stroke(width = (3.5f * pxPerMeterZ).coerceAtLeast(2.2f), cap = StrokeCap.Butt)
+                    val brickStrokeMain = Stroke(width = (3.5f * pxPerMeterZ).coerceAtLeast(2.0f), cap = StrokeCap.Butt)
+                    val ringStroke = Stroke(
+                        width = (VillageTerrainMath.RING_ROAD_HALF_WIDTH * 2f * pxPerMeterX).coerceAtLeast(2.2f),
+                        join = StrokeJoin.Round,
+                    )
 
                     val pondBankTopLeft = Offset(
                         toPxX(VillageTerrainMath.POND_CENTER_X - VillageTerrainMath.POND_RX - 0.8f),
@@ -387,6 +399,24 @@ fun VillageMinimapCanvas(
                             size = Size(2.7f * pxPerMeterX, 2.7f * pxPerMeterZ),
                         )
 
+                        // Outer paved ring road (±68m rounded loop), E/W connectors & 3 landmark spurs
+                        val ringHalf = VillageTerrainMath.RING_ROAD_HALF
+                        drawRoundRect(
+                            color = ringRoadColor,
+                            topLeft = Offset(toPxX(-ringHalf), toPxY(-ringHalf)),
+                            size = Size(ringHalf * 2f * pxPerMeterX, ringHalf * 2f * pxPerMeterZ),
+                            cornerRadius = CornerRadius(
+                                VillageTerrainMath.RING_ROAD_CORNER_RADIUS * pxPerMeterX,
+                                VillageTerrainMath.RING_ROAD_CORNER_RADIUS * pxPerMeterZ,
+                            ),
+                            style = ringStroke,
+                        )
+                        drawLine(brickRoadColor, Offset(toPxX(-ringHalf), toPxY(-25.0f)), Offset(toPxX(-42.0f), toPxY(-25.0f)), brickStrokeMain.width)
+                        drawLine(brickRoadColor, Offset(toPxX(42.0f), toPxY(-25.0f)), Offset(toPxX(ringHalf), toPxY(-25.0f)), brickStrokeMain.width)
+                        drawLine(ringRoadColor, Offset(toPxX(VillageLayout.FUEL_PUMP_X), toPxY(-ringHalf)), Offset(toPxX(VillageLayout.FUEL_PUMP_X), toPxY(-60.0f)), brickStrokeMain.width)
+                        drawLine(brickRoadColor, Offset(toPxX(VillageLayout.MELA_PLAZA_X), toPxY(-ringHalf)), Offset(toPxX(VillageLayout.MELA_PLAZA_X), toPxY(-61.2f)), brickStrokeMain.width)
+                        drawLine(brickRoadColor, Offset(toPxX(-ringHalf), toPxY(VillageLayout.RIVER_VIEWPOINT_Z)), Offset(toPxX(-55.8f), toPxY(VillageLayout.RIVER_VIEWPOINT_Z)), laneStrokeMain.width)
+
                         // Main northern brick road + bridge connector
                         drawLine(
                             color = brickRoadColor,
@@ -401,6 +431,17 @@ fun VillageMinimapCanvas(
                             strokeWidth = laneStrokeMain.width,
                             cap = StrokeCap.Round,
                         )
+
+                        // East & West concrete culvert bridges across canal
+                        val cvW = (VillageTerrainMath.CULVERT_HALF_WIDTH * 2f * pxPerMeterX).coerceAtLeast(3.0f)
+                        val cvH = (VillageTerrainMath.CULVERT_HALF_LENGTH * 2f * pxPerMeterZ).coerceAtLeast(5.4f)
+                        for (cx in floatArrayOf(VillageTerrainMath.EAST_CULVERT_X, VillageTerrainMath.WEST_CULVERT_X)) {
+                            val cz = VillageTerrainMath.canalCenterZ(cx)
+                            val cLeft = toPxX(cx - VillageTerrainMath.CULVERT_HALF_WIDTH)
+                            val cTop = toPxY(cz - VillageTerrainMath.CULVERT_HALF_LENGTH)
+                            drawRoundRect(ringRoadColor, Offset(cLeft, cTop), Size(cvW, cvH), CornerRadius(2f, 2f))
+                            drawRoundRect(bridgeRailColor, Offset(cLeft, cTop), Size(cvW, cvH), CornerRadius(2f, 2f), style = buildingStroke)
+                        }
 
                         // Bamboo bridge across canal
                         val brLeft = toPxX(VillageTerrainMath.BRIDGE_CENTER_X - VillageTerrainMath.BRIDGE_HALF_WIDTH)
@@ -432,17 +473,18 @@ fun VillageMinimapCanvas(
                             val top = toPxY(b.cz - b.depthZ * 0.5f)
                             val bw = (b.widthX * pxPerMeterX).coerceAtLeast(2.6f)
                             val bh = (b.depthZ * pxPerMeterZ).coerceAtLeast(2.2f)
+                            val corner = if (b.isCircle) CornerRadius(bw * 0.5f, bh * 0.5f) else CornerRadius(2f, 2f)
                             drawRoundRect(
                                 color = fill,
                                 topLeft = Offset(left, top),
                                 size = Size(bw, bh),
-                                cornerRadius = CornerRadius(2f, 2f),
+                                cornerRadius = corner,
                             )
                             drawRoundRect(
                                 color = buildingOutline,
                                 topLeft = Offset(left, top),
                                 size = Size(bw, bh),
-                                cornerRadius = CornerRadius(2f, 2f),
+                                cornerRadius = corner,
                                 style = buildingStroke,
                             )
                             if (b.isMosque) {
@@ -604,6 +646,9 @@ fun waypointIconFor(waypointId: String): ImageVector = when (waypointId) {
     WaypointIds.MARKET -> Icons.Default.Storefront
     WaypointIds.MOSQUE -> Icons.Default.Mosque
     WaypointIds.SCHOOL -> Icons.Default.School
+    WaypointIds.FUEL_PUMP -> Icons.Default.LocalGasStation
+    WaypointIds.MELA_GROUND -> Icons.Default.Festival
+    WaypointIds.RIVER_VIEWPOINT -> Icons.Default.Landscape
     else -> Icons.Default.LocationOn
 }
 

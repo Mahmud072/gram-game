@@ -119,7 +119,7 @@ class FilamentVillageEngine(
     private val onStartupHealthy: () -> Unit = {},
     private val onLiveFishingChanged: (LiveFishingHudState?) -> Unit = {},
     private val onLiveFishingEvent: (LiveFishingEvent, Boolean) -> Unit = { _, _ -> },
-    private val onBikePoseSaved: (Float, Float, Float, Double) -> Unit = { _, _, _, _ -> },
+    private val onBikePoseSaved: (Float, Float, Float, Double, Float) -> Unit = { _, _, _, _, _ -> },
     private val onBikeHeadlightChanged: (Boolean) -> Unit = {},
     private val onBikeDismountRejected: () -> Unit = {},
     private val onBikeRideStateChanged: (Boolean) -> Unit = {},
@@ -270,6 +270,12 @@ class FilamentVillageEngine(
     private var lastAutoNightBand: Boolean = false
     private var manualHeadlightOverride: Boolean = false
     private var currentIsNearBike: Boolean = false
+    private var currentIsNearPondBoat: Boolean = false
+    private var heldPropOverrideKey: String? = null
+    private var heldPropOverrideTimer: Float = 0f
+    private val onFeedRipple: (Float, Float) -> Unit = { rx, rz ->
+        particleRenderer?.spawnRipple(rx, rz, maxScale = 1.45f)
+    }
 
     private val lookScratch = FloatArray(2)
     private val matScratch = FloatArray(16)
@@ -491,6 +497,7 @@ class FilamentVillageEngine(
                 motorbikeController.z,
                 motorbikeController.yawDegrees,
                 motorbikeController.odometerMeters,
+                motorbikeController.fuelPercent,
             )
             motorbikeController.clearDirty()
         }
@@ -558,6 +565,20 @@ class FilamentVillageEngine(
             }
         }
         ambientAnimalScheduler.updateCounts(chickens, ducks, cows)
+    }
+
+    fun triggerFlockFeed(zoneId: String, x: Float, z: Float) {
+        animalAndFishRenderer?.triggerFeedRush(zoneId, x, z)
+    }
+
+    fun triggerFishFeed(x: Float, z: Float) {
+        animalAndFishRenderer?.triggerFishFeedSwarm(x, z)
+        particleRenderer?.spawnRipple(x, z, maxScale = 1.55f)
+    }
+
+    fun showHeldProp(propKey: String, durationSec: Float = 1.6f) {
+        heldPropOverrideKey = propKey
+        heldPropOverrideTimer = durationSec.coerceIn(0.2f, 4.0f)
     }
 
     fun playInteractAnimation() {
@@ -948,6 +969,7 @@ class FilamentVillageEngine(
             motorbikeController.z,
             motorbikeController.yawDegrees,
             motorbikeController.odometerMeters,
+            motorbikeController.fuelPercent,
         )
         motorbikeController.clearDirty()
         worldDirty = true
@@ -976,6 +998,18 @@ class FilamentVillageEngine(
         motorbikeRenderer?.setColor(motorbikeController.colorId)
     }
 
+    fun setBikeFuel(fuelPercent: Float) {
+        motorbikeController.setFuel(fuelPercent)
+        pendingBikeState = pendingBikeState?.copy(fuelPercent = motorbikeController.fuelPercent)
+        particleRenderer?.spawnBurst(
+            FxBurstType.SPARKLE,
+            motorbikeController.x,
+            motorbikeController.y + 0.65f,
+            motorbikeController.z,
+        )
+        emitHudSnapshot()
+    }
+
     fun recallBikeNearPlayer() {
         if (!isGameplayActive || isPaused || isPhotoModeActive) return
         val result = motorbikeController.recallNearPlayer(
@@ -993,7 +1027,7 @@ class FilamentVillageEngine(
                 val bz = motorbikeController.z
                 val yaw = motorbikeController.yawDegrees
                 pendingBikeState = pendingBikeState?.copy(posX = bx, posZ = bz, yawDegrees = yaw)
-                onBikePoseSaved(bx, bz, yaw, motorbikeController.odometerMeters)
+                onBikePoseSaved(bx, bz, yaw, motorbikeController.odometerMeters, motorbikeController.fuelPercent)
                 motorbikeController.clearDirty()
                 worldDirty = true
                 currentIsNearBike = motorbikeController.canMountFrom(characterController.posX, characterController.posZ)
@@ -1089,6 +1123,7 @@ class FilamentVillageEngine(
                 motorbikeController.z,
                 motorbikeController.yawDegrees,
                 motorbikeController.odometerMeters,
+                motorbikeController.fuelPercent,
             )
         }
         // Always persist a verified shore or dismount point while boating/riding so reloads stay safe
@@ -1153,6 +1188,12 @@ class FilamentVillageEngine(
         val frozen = isPaused || isPhotoFrozen
         if (!frozen) {
             visualTimeSec += dt
+            if (heldPropOverrideTimer > 0f) {
+                heldPropOverrideTimer = (heldPropOverrideTimer - dt).coerceAtLeast(0f)
+                if (heldPropOverrideTimer <= 0f) {
+                    heldPropOverrideKey = null
+                }
+            }
         }
         val canSimulate = isGameplayActive && !isPaused && !isPhotoModeActive
         if (canSimulate) {
@@ -1219,7 +1260,7 @@ class FilamentVillageEngine(
                             particleRenderer?.spawnRipple(rx, rz, VillageTerrainMath.POND_WATER_Y, maxScale = 1.45f)
                         },
                         onPaddleSplash = {
-                            audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.36f, allowPitchJitter = true)
+                            audioManager.triggerCue(AudioCue.SFX_PADDLE_STROKE, volumeScale = 0.55f, allowPitchJitter = true)
                         },
                     )
                     worldDirty = true
@@ -1269,6 +1310,7 @@ class FilamentVillageEngine(
                                 motorbikeController.z,
                                 motorbikeController.yawDegrees,
                                 motorbikeController.odometerMeters,
+                                motorbikeController.fuelPercent,
                             )
                         },
                     )
@@ -1403,6 +1445,9 @@ class FilamentVillageEngine(
                     actionAnim = animState.actionAnim,
                     actionProgress = animState.actionProgress,
                     idleTime = visualTimeSec,
+                    overridePropKey = heldPropOverrideKey,
+                    paddlePhase = boatController.paddlePhase,
+                    boatSpeedRatio = boatController.speedRatio,
                 )
             }
         }
@@ -1448,7 +1493,7 @@ class FilamentVillageEngine(
             )
         }
         if (!frozen) {
-            animalAndFishRenderer?.stepAnimation(dt, pose.eyeX, pose.eyeZ, frameTick, lodProfile)
+            animalAndFishRenderer?.stepAnimation(dt, pose.eyeX, pose.eyeZ, frameTick, lodProfile, onFeedRipple)
             waterAsset?.let { water ->
                 val ti = eng.transformManager.getInstance(water.root)
                 if (ti != 0) {
@@ -1525,11 +1570,15 @@ class FilamentVillageEngine(
         val prevTarget = currentTargetedSubCell
         val prevCanCast = currentCanCastFishingRod
         val prevNearBike = currentIsNearBike
+        val prevNearPondBoat = currentIsNearPondBoat
         currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive && !motorbikeController.isRiding &&
             LiveFishingEngine.canStartFishing(focusX, focusZ, boatController.isBoating)
         currentIsNearBike = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
             !liveFishingEngine.isActive &&
             motorbikeController.canMountFrom(characterController.posX, characterController.posZ)
+        currentIsNearPondBoat = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
+            !liveFishingEngine.isActive &&
+            boatController.canBoardFrom(characterController.posX, characterController.posZ)
 
         if (canSimulate && !boatController.isBoating && !motorbikeController.isRiding && !liveFishingEngine.isActive) {
             val zone = characterController.findNearestInteractable()
@@ -1574,7 +1623,8 @@ class FilamentVillageEngine(
         val targetChanged = prevTarget?.plotId != currentTargetedSubCell?.plotId ||
             prevTarget?.cellIndex != currentTargetedSubCell?.cellIndex ||
             prevCanCast != currentCanCastFishingRod ||
-            prevNearBike != currentIsNearBike
+            prevNearBike != currentIsNearBike ||
+            prevNearPondBoat != currentIsNearPondBoat
 
         fpsFrames += 1
         fpsTimer += dt
@@ -1947,6 +1997,13 @@ class FilamentVillageEngine(
                 waterAsset = placeSingle(eng, scn, loader, "models/environment/village_water.glb", 0f, 0f, y = 0f, cast = false, receive = false)
                 placeSingle(eng, scn, loader, "models/environment/pond_ghat.glb", VillageTerrainMath.GHAT_X, VillageTerrainMath.GHAT_Z, y = 0.0f)
                 placeSingle(eng, scn, loader, "models/environment/bamboo_bridge.glb", VillageTerrainMath.BRIDGE_CENTER_X, VillageTerrainMath.BRIDGE_CENTER_Z, y = 0.04f)
+                runCatching {
+                    placeSingle(eng, scn, loader, "models/environment/ring_road.glb", 0f, 0f, y = 0f, cast = false, receive = true)
+                }.onFailure { Log.e(TAG, "ring_road.glb load skipped", it) }
+                runCatching {
+                    placeSingle(eng, scn, loader, "models/structures/culvert_bridge.glb", VillageTerrainMath.EAST_CULVERT_X, VillageTerrainMath.EAST_CULVERT_Z, y = 0f)
+                    placeSingle(eng, scn, loader, "models/structures/culvert_bridge.glb", VillageTerrainMath.WEST_CULVERT_X, VillageTerrainMath.WEST_CULVERT_Z, y = 0f)
+                }.onFailure { Log.e(TAG, "culvert_bridge.glb load skipped", it) }
             }
             SceneLoadStage.HOMESTEAD -> {
                 // Upgradeable hero house & shelter sites (9 GLBs)
@@ -1964,6 +2021,15 @@ class FilamentVillageEngine(
                 placeSingle(eng, scn, loader, "models/buildings/market_stall.glb", 15.2f, -30.2f, yaw = 0f)
                 placeSingle(eng, scn, loader, "models/buildings/mosque.glb", -0.5f, -34.8f, yaw = 0f)
                 placeSingle(eng, scn, loader, "models/buildings/school.glb", -17.8f, -32.2f, yaw = 0f)
+                runCatching {
+                    placeSingle(eng, scn, loader, "models/structures/fuel_pump_station.glb", VillageLayout.FUEL_PUMP_X, VillageLayout.FUEL_PUMP_Z, yaw = 0f)
+                }.onFailure { Log.e(TAG, "fuel_pump_station.glb load skipped", it) }
+                runCatching {
+                    placeSingle(eng, scn, loader, "models/structures/mela_plaza.glb", VillageLayout.MELA_PLAZA_X, VillageLayout.MELA_PLAZA_Z, yaw = 0f)
+                }.onFailure { Log.e(TAG, "mela_plaza.glb load skipped", it) }
+                runCatching {
+                    placeSingle(eng, scn, loader, "models/structures/river_viewpoint.glb", VillageLayout.RIVER_VIEWPOINT_X, VillageLayout.RIVER_VIEWPOINT_Z, yaw = 0f)
+                }.onFailure { Log.e(TAG, "river_viewpoint.glb load skipped", it) }
             }
             SceneLoadStage.FARMLAND -> {
                 // Interactive farmland plot beds, pooled crop growth stages, and selection highlight frame (15 GLBs)
@@ -1978,14 +2044,14 @@ class FilamentVillageEngine(
                 placeInstanced(eng, scn, loader, lod, "models/environment/bamboo_fence.glb", VillageLayout.fencePlacements, cast = true, receive = true, lodTier = LodTier.MEDIUM_PROP, shadowLod = true)
                 placeInstanced(eng, scn, loader, lod, "models/environment/signpost.glb", VillageLayout.signpostPlacements, cast = true, receive = true, lodTier = LodTier.FINE_PROP)
                 placeInstanced(eng, scn, loader, lod, "models/vegetation/bush.glb", VillageLayout.bushes, cast = false, receive = true, lodTier = LodTier.BUSH, swayAmplitudeRad = 0.028f)
-                placeInstanced(eng, scn, loader, lod, "models/trees/bamboo_grove.glb", VillageLayout.bambooGroves, shadowLod = true, swayAmplitudeRad = 0.032f)
+                placeInstanced(eng, scn, loader, lod, "models/trees/bamboo_grove.glb", VillageLayout.bambooGroves + VillageLayout.outerBambooGroves, shadowLod = true, swayAmplitudeRad = 0.032f)
             }
             SceneLoadStage.TREES -> {
                 // Native Bangladeshi instanced canopy trees (4 GLBs)
-                placeInstanced(eng, scn, loader, lod, "models/trees/coconut_tree.glb", VillageLayout.coconutTrees, shadowLod = true, swayAmplitudeRad = 0.030f)
+                placeInstanced(eng, scn, loader, lod, "models/trees/coconut_tree.glb", VillageLayout.coconutTrees + VillageLayout.outerCoconutTrees, shadowLod = true, swayAmplitudeRad = 0.030f)
                 placeInstanced(eng, scn, loader, lod, "models/trees/betel_nut_tree.glb", VillageLayout.betelNutTrees, shadowLod = true, swayAmplitudeRad = 0.032f)
                 placeInstanced(eng, scn, loader, lod, "models/trees/banana_tree.glb", VillageLayout.bananaTrees, shadowLod = true, swayAmplitudeRad = 0.038f)
-                placeInstanced(eng, scn, loader, lod, "models/trees/shade_tree.glb", VillageLayout.shadeTrees, shadowLod = true, swayAmplitudeRad = 0.014f)
+                placeInstanced(eng, scn, loader, lod, "models/trees/shade_tree.glb", VillageLayout.shadeTrees + VillageLayout.outerShadeTrees, shadowLod = true, swayAmplitudeRad = 0.014f)
             }
             SceneLoadStage.ANIMALS -> {
                 // Pooled roaming poultry, cows, and swimming pond fish (4 GLBs)
@@ -2443,6 +2509,8 @@ class FilamentVillageEngine(
                 bikeOdometerMeters = motorbikeController.odometerMeters,
                 bikeX = motorbikeController.x,
                 bikeZ = motorbikeController.z,
+                fuelPercent = motorbikeController.fuelPercent,
+                isNearPondBoat = currentIsNearPondBoat,
                 npcDots = buildList(npcController.count) {
                     for (i in 0 until npcController.count) {
                         val nx = npcController.posX[i]

@@ -49,6 +49,7 @@ import com.example.domain.CookingCatalog
 import com.example.domain.CookingRecipe
 import com.example.domain.FarmingBalance
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,36 +66,26 @@ fun KitchenOverlay(
     val isBengali = language == AppLanguage.BENGALI
     val clampedEnergy = energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 420.dp, max = 800.dp)
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.88f)
-                .testTag("kitchen_overlay"),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.58f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "kitchen_overlay", modifier = modifier) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.SoupKitchen,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.interact_kitchen_title),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -102,26 +93,15 @@ fun KitchenOverlay(
                         )
                         Text(
                             text = stringResource(R.string.kitchen_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    OverlayStatPill(
-                        icon = Icons.Default.Bolt,
-                        text = stringResource(
-                            R.string.kitchen_energy_pill,
-                            formatNumberLocalized(clampedEnergy, isBengali),
-                            formatNumberLocalized(FarmingBalance.ENERGY_MAX, isBengali),
-                        ),
-                        accent = true,
-                    )
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("kitchen_close_button"),
+                        modifier = Modifier.testTag("kitchen_close_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -130,6 +110,15 @@ fun KitchenOverlay(
                         )
                     }
                 }
+                OverlayStatPill(
+                    icon = Icons.Default.Bolt,
+                    text = stringResource(
+                        R.string.kitchen_energy_pill,
+                        formatNumberLocalized(clampedEnergy, isBengali),
+                        formatNumberLocalized(FarmingBalance.ENERGY_MAX, isBengali),
+                    ),
+                    accent = true,
+                )
 
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 310.dp),
@@ -152,7 +141,6 @@ fun KitchenOverlay(
                     }
                 }
             }
-        }
     }
 }
 
@@ -174,7 +162,7 @@ private fun RecipeCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
         border = BorderStroke(
             1.dp,
             if (canCook) {
@@ -187,7 +175,7 @@ private fun RecipeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(

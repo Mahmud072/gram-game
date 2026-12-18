@@ -45,6 +45,7 @@ import com.example.data.db.AppLanguage
 import com.example.data.db.MissionEntity
 import com.example.data.db.MissionStatus
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,21 +73,12 @@ fun MissionsOverlay(
     }
     val completedCount = missions.count { it.status == MissionStatus.COMPLETED || it.status == MissionStatus.CLAIMED }
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 380.dp, max = 760.dp)
-                .fillMaxWidth(0.90f)
-                .testTag("missions_overlay"),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "missions_overlay", modifier = modifier) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -96,17 +88,17 @@ fun MissionsOverlay(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.EmojiEvents,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                         Text(
                             text = stringResource(R.string.missions_title),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -115,9 +107,7 @@ fun MissionsOverlay(
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("missions_close_button"),
+                        modifier = Modifier.testTag("missions_close_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -156,27 +146,16 @@ fun MissionsOverlay(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    sorted.chunked(2).forEach { pair ->
-                        Row(
+                    for (mission in sorted) {
+                        MissionCard(
+                            mission = mission,
+                            isBengali = isBengali,
+                            onClaim = { onClaimMission(mission.missionId) },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            for (mission in pair) {
-                                MissionCard(
-                                    mission = mission,
-                                    isBengali = isBengali,
-                                    onClaim = { onClaimMission(mission.missionId) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (pair.size == 1) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
+                        )
                     }
                 }
             }
-        }
     }
 }
 
@@ -199,11 +178,11 @@ private fun MissionCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, border),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(

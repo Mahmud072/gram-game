@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -77,6 +81,9 @@ fun BikeDrivingHudOverlay(
     onToggleHeadlight: () -> Unit,
     onSlowDownToast: () -> Unit,
     modifier: Modifier = Modifier,
+    fuelPercent: Float = MotorbikeController.MAX_FUEL_PERCENT,
+    isNearFuelPump: Boolean = false,
+    onRefuel: () -> Unit = {},
 ) {
     val currentSpeed by rememberUpdatedState(speedKmh)
     val currentDismount by rememberUpdatedState(onDismount)
@@ -150,9 +157,19 @@ fun BikeDrivingHudOverlay(
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isNearFuelPump) 6.dp else 8.dp),
                 horizontalAlignment = Alignment.End,
             ) {
+                if (isNearFuelPump) {
+                    BikeActionPill(
+                        icon = Icons.Default.LocalGasStation,
+                        label = stringResource(R.string.bike_action_refuel),
+                        contentDesc = stringResource(R.string.cd_bike_refuel),
+                        testTagName = "bike_refuel_button",
+                        highlighted = true,
+                        onClick = onRefuel,
+                    )
+                }
                 BikeActionPill(
                     icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                     label = stringResource(R.string.bike_action_dismount),
@@ -179,12 +196,21 @@ fun BikeDrivingHudOverlay(
                 )
             }
 
-            BikeSpeedometerGauge(
-                speedKmh = speedKmh.coerceAtLeast(0),
-                gear = gear,
-                odometerMeters = odometerMeters,
-                isBengali = isBengali,
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BikeFuelGaugeBar(
+                    fuelPercent = fuelPercent,
+                    isBengali = isBengali,
+                )
+                BikeSpeedometerGauge(
+                    speedKmh = speedKmh.coerceAtLeast(0),
+                    gear = gear,
+                    odometerMeters = odometerMeters,
+                    isBengali = isBengali,
+                )
+            }
 
             HoldPedalButton(
                 icon = Icons.Default.KeyboardArrowDown,
@@ -274,6 +300,89 @@ private fun BikeActionPill(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BikeFuelGaugeBar(
+    fuelPercent: Float,
+    isBengali: Boolean,
+) {
+    val safeFuel = if (fuelPercent.isFinite()) {
+        fuelPercent.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
+    } else {
+        MotorbikeController.MAX_FUEL_PERCENT
+    }
+    val rounded = safeFuel.toInt().coerceIn(0, 100)
+    val isEco = safeFuel <= 0f
+    val colors = MaterialTheme.colorScheme
+    val fillColor = when {
+        safeFuel <= MotorbikeController.CRITICAL_FUEL_PERCENT -> colors.error
+        safeFuel <= MotorbikeController.LOW_FUEL_WARN_PERCENT -> colors.tertiary
+        else -> colors.primary
+    }
+    val labelText = if (isEco) {
+        stringResource(R.string.bike_fuel_eco)
+    } else {
+        "${formatNumberLocalized(rounded, isBengali)}%"
+    }
+    val desc = if (isEco) {
+        stringResource(R.string.cd_bike_fuel_eco)
+    } else {
+        stringResource(R.string.cd_bike_fuel, formatNumberLocalized(rounded, isBengali))
+    }
+
+    Surface(
+        modifier = Modifier
+            .width(106.dp)
+            .testTag("bike_fuel_gauge")
+            .semantics(mergeDescendants = true) { contentDescription = desc },
+        shape = RoundedCornerShape(12.dp),
+        color = colors.surface.copy(alpha = 0.78f),
+        border = BorderStroke(
+            1.dp,
+            if (safeFuel <= MotorbikeController.CRITICAL_FUEL_PERCENT) {
+                colors.error.copy(alpha = 0.80f)
+            } else {
+                colors.outline.copy(alpha = 0.58f)
+            },
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.LocalGasStation,
+                contentDescription = null,
+                tint = fillColor,
+                modifier = Modifier.size(13.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(5.dp)
+                    .background(colors.surfaceVariant.copy(alpha = 0.80f), RoundedCornerShape(3.dp)),
+            ) {
+                val frac = (safeFuel / MotorbikeController.MAX_FUEL_PERCENT).coerceIn(0f, 1f)
+                if (frac > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac)
+                            .height(5.dp)
+                            .background(fillColor, RoundedCornerShape(3.dp)),
+                    )
+                }
+            }
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (safeFuel <= MotorbikeController.LOW_FUEL_WARN_PERCENT) fillColor else colors.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
         }
     }

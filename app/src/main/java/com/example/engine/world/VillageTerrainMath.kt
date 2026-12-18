@@ -39,6 +39,19 @@ object VillageTerrainMath {
     const val GHAT_X = 7.6f
     const val GHAT_Z = 8.8f
 
+    const val RING_ROAD_HALF = 68.0f
+    const val RING_ROAD_HALF_WIDTH = 2.45f
+    const val RING_ROAD_CORNER_RADIUS = 10.0f
+    const val EAST_CULVERT_X = 68.0f
+    const val WEST_CULVERT_X = -68.0f
+    val EAST_CULVERT_Z: Float = canalCenterZ(EAST_CULVERT_X)
+    val WEST_CULVERT_Z: Float = canalCenterZ(WEST_CULVERT_X)
+    const val CULVERT_HALF_WIDTH = 2.55f
+    const val CULVERT_FLAT_HALF = 3.8f
+    const val CULVERT_HALF_LENGTH = 5.4f
+    const val CULVERT_DECK_HEIGHT = 0.56f
+    const val CULVERT_RAMP_END_HEIGHT = 0.04f
+
     private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
         val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
@@ -73,10 +86,10 @@ object VillageTerrainMath {
             h += cBerm - cPit
         }
 
-        // Perimeter tree-lined embankment
+        // Perimeter tree-lined embankment ([-42, +42] core stays bit-identical)
         val edge = max(abs(x), abs(z))
-        if (edge > 42.0f) {
-            h += smoothstep(42.0f, 66.0f, edge) * 3.4f
+        if (edge > 82.0f) {
+            h += smoothstep(82.0f, 110.0f, edge) * 3.4f
         }
         return h
     }
@@ -88,6 +101,47 @@ object VillageTerrainMath {
     fun bridgeDeckHeight(z: Float): Float {
         val t = ((z - (BRIDGE_CENTER_Z - BRIDGE_HALF_LENGTH)) / (BRIDGE_HALF_LENGTH * 2f)).coerceIn(0f, 1f)
         return sin(t * PI.toFloat()) * BRIDGE_ARCH_HEIGHT + 0.12f
+    }
+
+    fun isOnEastCulvertBridge(x: Float, z: Float): Boolean =
+        abs(x - EAST_CULVERT_X) <= CULVERT_HALF_WIDTH &&
+            abs(z - EAST_CULVERT_Z) <= CULVERT_HALF_LENGTH
+
+    fun isOnWestCulvertBridge(x: Float, z: Float): Boolean =
+        abs(x - WEST_CULVERT_X) <= CULVERT_HALF_WIDTH &&
+            abs(z - WEST_CULVERT_Z) <= CULVERT_HALF_LENGTH
+
+    fun isOnCulvertBridge(x: Float, z: Float): Boolean =
+        isOnEastCulvertBridge(x, z) || isOnWestCulvertBridge(x, z)
+
+    fun isOnAnyBridge(x: Float, z: Float): Boolean =
+        isOnBridge(x, z) || isOnCulvertBridge(x, z)
+
+    fun culvertDeckHeight(z: Float, centerZ: Float): Float {
+        val dz = abs(z - centerZ)
+        if (dz <= CULVERT_FLAT_HALF) return CULVERT_DECK_HEIGHT
+        val rampLen = (CULVERT_HALF_LENGTH - CULVERT_FLAT_HALF).coerceAtLeast(0.01f)
+        val t = ((dz - CULVERT_FLAT_HALF) / rampLen).coerceIn(0f, 1f)
+        return CULVERT_DECK_HEIGHT + (CULVERT_RAMP_END_HEIGHT - CULVERT_DECK_HEIGHT) * t
+    }
+
+    /**
+     * True inside the paved ±68m rounded-rectangle ring road, E/W main-road connectors,
+     * or the three landmark service spurs (always false inside the [-42, +42] core).
+     */
+    fun isOnRingRoad(x: Float, z: Float, extraHalfWidth: Float = 0f): Boolean {
+        if (max(abs(x), abs(z)) <= 42.0f) return false
+        val hw = RING_ROAD_HALF_WIDTH + extraHalfWidth
+        val inner = RING_ROAD_HALF - RING_ROAD_CORNER_RADIUS
+        val dx = abs(x) - inner
+        val dz = abs(z) - inner
+        val sdf = hypot(max(dx, 0f), max(dz, 0f)) + min(max(dx, dz), 0f) - RING_ROAD_CORNER_RADIUS
+        if (abs(sdf) <= hw) return true
+        if (abs(x) in 42.0f..RING_ROAD_HALF && abs(z + 25.0f) <= 1.90f + extraHalfWidth) return true
+        if (abs(x - VillageLayout.FUEL_PUMP_X) <= 2.10f + extraHalfWidth && z in -RING_ROAD_HALF..-59.5f) return true
+        if (abs(x - VillageLayout.MELA_PLAZA_X) <= 2.00f + extraHalfWidth && z in -RING_ROAD_HALF..-60.5f) return true
+        if (x in -RING_ROAD_HALF..-55.5f && abs(z - VillageLayout.RIVER_VIEWPOINT_Z) <= 1.50f + extraHalfWidth) return true
+        return false
     }
 
     fun getWalkableHeight(x: Float, z: Float): Float {
@@ -116,6 +170,23 @@ object VillageTerrainMath {
                 }
             }
         }
+        // Outer ring-road, culvert decks, and landmark aprons (guarded to preserve [-42, +42] parity)
+        if (max(abs(x), abs(z)) > 42.0f) {
+            when {
+                isOnEastCulvertBridge(x, z) -> h = max(h, culvertDeckHeight(z, EAST_CULVERT_Z))
+                isOnWestCulvertBridge(x, z) -> h = max(h, culvertDeckHeight(z, WEST_CULVERT_Z))
+                z !in -26.8f..-23.2f && isOnRingRoad(x, z) -> h += 0.048f
+            }
+            if (abs(x - VillageLayout.FUEL_PUMP_X) <= 5.4f && abs(z - VillageLayout.FUEL_PUMP_Z) <= 4.4f) {
+                h = max(h, terrainHeight(VillageLayout.FUEL_PUMP_X, VillageLayout.FUEL_PUMP_Z) + 0.08f)
+            }
+            if (hypot(x - VillageLayout.MELA_PLAZA_X, z - VillageLayout.MELA_PLAZA_Z) <= 8.2f) {
+                h = max(h, terrainHeight(VillageLayout.MELA_PLAZA_X, VillageLayout.MELA_PLAZA_Z) + 0.10f)
+            }
+            if (abs(x - VillageLayout.RIVER_VIEWPOINT_X) <= 3.6f && abs(z - VillageLayout.RIVER_VIEWPOINT_Z) <= 2.2f) {
+                h = max(h, terrainHeight(VillageLayout.RIVER_VIEWPOINT_X, VillageLayout.RIVER_VIEWPOINT_Z) + 0.36f)
+            }
+        }
         return h
     }
 
@@ -123,7 +194,7 @@ object VillageTerrainMath {
      * Blocks walking directly into deep pond or canal water while allowing the ghat steps and bridge.
      */
     fun isBlockedByDeepWater(x: Float, z: Float): Boolean {
-        if (isOnBridge(x, z)) return false
+        if (isOnAnyBridge(x, z)) return false
         val px = (x - POND_CENTER_X) / POND_RX
         val pz = (z - POND_CENTER_Z) / POND_RZ
         val pd = sqrt(px * px + pz * pz)
@@ -144,6 +215,10 @@ object VillageTerrainMath {
         if (x in (GHAT_X - 0.5f)..(GHAT_X + 2.3f) && abs(z - GHAT_Z) <= 1.45f) return GroundSurface.BRICK
         if (z in -26.75f..-23.25f && x in -44.2f..44.2f) return GroundSurface.BRICK
         if (abs(x) <= 1.25f && z in -24.7f..-19.8f) return GroundSurface.BRICK
+        if (isOnCulvertBridge(x, z) || isOnRingRoad(x, z)) return GroundSurface.BRICK
+        if (abs(x - VillageLayout.FUEL_PUMP_X) <= 5.4f && abs(z - VillageLayout.FUEL_PUMP_Z) <= 4.4f) return GroundSurface.BRICK
+        if (hypot(x - VillageLayout.MELA_PLAZA_X, z - VillageLayout.MELA_PLAZA_Z) <= 8.2f) return GroundSurface.BRICK
+        if (abs(x - VillageLayout.RIVER_VIEWPOINT_X) <= 3.6f && abs(z - VillageLayout.RIVER_VIEWPOINT_Z) <= 2.2f) return GroundSurface.BRICK
 
         // Compacted earthen courtyard (uthan)
         if (x in -11.5f..4.5f && z in 11.5f..24.5f) return GroundSurface.MUD

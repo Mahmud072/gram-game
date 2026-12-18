@@ -42,6 +42,9 @@ class HeldToolRenderer(
             KEY_SEED_POUCH to "models/tools/tool_seed_pouch.glb",
             ItemIds.FERTILIZER_COMPOST to "models/tools/tool_fertilizer.glb",
             ItemIds.TOOL_SICKLE to "models/tools/tool_sickle.glb",
+            KEY_BOAT_PADDLE to "models/tools/tool_boat_paddle.glb",
+            KEY_EGG_BASKET to "models/tools/prop_egg_basket.glb",
+            KEY_MILK_PAIL to "models/tools/prop_milk_pail.glb",
         )
         val map = HashMap<String, FilamentAsset>(specs.size)
         for ((key, path) in specs) {
@@ -80,8 +83,16 @@ class HeldToolRenderer(
         actionAnim: CharacterActionAnim,
         actionProgress: Float,
         idleTime: Float,
+        overridePropKey: String? = null,
+        paddlePhase: Float = 0f,
+        boatSpeedRatio: Float = 0f,
     ) {
-        val desiredKey = if (visible) resolveMeshKey(selectedToolId) else null
+        val desiredKey = when {
+            !visible -> null
+            overridePropKey != null -> overridePropKey
+            isSittingInBoat && selectedToolId != ItemIds.TOOL_FISHING_ROD -> KEY_BOAT_PADDLE
+            else -> resolveMeshKey(selectedToolId)
+        }
         if (desiredKey != activeMeshKey) {
             activeMeshKey?.let { prev -> assets[prev]?.let { scene.removeEntities(it.entities) } }
             activeMeshKey = if (desiredKey != null && assets.containsKey(desiredKey)) {
@@ -120,17 +131,42 @@ class HeldToolRenderer(
                 CharacterActionAnim.RIDGE_PULL -> -0.14f * p
                 else -> 0.08f * arc
             }
-            val ox = if (key == ItemIds.TOOL_WATERING_CAN || key == ItemIds.TOOL_LARGE_WATERING_CAN) 0.26f else 0.24f
-            val oy = (if (key == KEY_SEED_POUCH) -0.20f else -0.24f) + swayY
-            val oz = -0.54f - pullZ
-            Matrix4Util.trsRotX(
-                ox, oy, oz,
-                rotXRad = -pitchSwing,
-                rotYRad = PI.toFloat() + yawSwing,
-                rotZRad = 0.10f,
-                out = offsetMat,
-                scale = 0.72f,
-            )
+            if (key == KEY_BOAT_PADDLE) {
+                val amp = (0.22f + boatSpeedRatio * 0.78f).coerceIn(0.2f, 1f)
+                Matrix4Util.trsRotX(
+                    tx = 0.28f,
+                    ty = -0.18f + sin(paddlePhase) * amp * 0.08f,
+                    tz = -0.46f,
+                    rotXRad = 0.62f + cos(paddlePhase) * amp * 0.42f,
+                    rotYRad = PI.toFloat() - 0.34f + sin(paddlePhase) * amp * 0.18f,
+                    rotZRad = -0.38f,
+                    out = offsetMat,
+                    scale = 0.78f,
+                )
+            } else if (key == KEY_EGG_BASKET || key == KEY_MILK_PAIL) {
+                Matrix4Util.trsRotX(
+                    tx = 0.25f,
+                    ty = -0.14f + swayY,
+                    tz = -0.50f,
+                    rotXRad = 0.08f,
+                    rotYRad = PI.toFloat() - 0.15f,
+                    rotZRad = 0f,
+                    out = offsetMat,
+                    scale = 0.78f,
+                )
+            } else {
+                val ox = if (key == ItemIds.TOOL_WATERING_CAN || key == ItemIds.TOOL_LARGE_WATERING_CAN) 0.26f else 0.24f
+                val oy = (if (key == KEY_SEED_POUCH) -0.20f else -0.24f) + swayY
+                val oz = -0.54f - pullZ
+                Matrix4Util.trsRotX(
+                    ox, oy, oz,
+                    rotXRad = -pitchSwing,
+                    rotYRad = PI.toFloat() + yawSwing,
+                    rotZRad = 0.10f,
+                    out = offsetMat,
+                    scale = 0.72f,
+                )
+            }
             Matrix4Util.multiply(camMat, offsetMat, finalMat)
         } else {
             // Third-person right-hand bone attachment with safe player-relative fallback
@@ -144,14 +180,28 @@ class HeldToolRenderer(
                 val hy = playerY + if (isSittingInBoat) 0.68f else 0.96f
                 Matrix4Util.trsYaw(playerX + rx * 0.26f + fx * 0.18f, hy, playerZ + rz * 0.26f + fz * 0.18f, playerYawDeg, 1f, handMat)
             }
-            val extraPitch = when (key) {
-                ItemIds.TOOL_WATERING_CAN, ItemIds.TOOL_LARGE_WATERING_CAN ->
-                    if (actionAnim == CharacterActionAnim.WATER_POUR) 0.65f * arc else 0.12f
-                ItemIds.TOOL_HOE, ItemIds.TOOL_STEEL_HOE -> 0.15f
-                ItemIds.TOOL_SICKLE -> 0.05f
-                else -> 0f
+            if (key == KEY_BOAT_PADDLE) {
+                val amp = (0.22f + boatSpeedRatio * 0.78f).coerceIn(0.2f, 1f)
+                Matrix4Util.trsRotX(
+                    tx = 0f,
+                    ty = 0f,
+                    tz = 0f,
+                    rotXRad = 0.78f + cos(paddlePhase) * amp * 0.46f,
+                    rotYRad = -0.28f,
+                    rotZRad = -0.32f + sin(paddlePhase) * amp * 0.22f,
+                    out = offsetMat,
+                )
+            } else {
+                val extraPitch = when (key) {
+                    ItemIds.TOOL_WATERING_CAN, ItemIds.TOOL_LARGE_WATERING_CAN ->
+                        if (actionAnim == CharacterActionAnim.WATER_POUR) 0.65f * arc else 0.12f
+                    ItemIds.TOOL_HOE, ItemIds.TOOL_STEEL_HOE -> 0.15f
+                    ItemIds.TOOL_SICKLE -> 0.05f
+                    KEY_EGG_BASKET, KEY_MILK_PAIL -> 0.04f
+                    else -> 0f
+                }
+                Matrix4Util.trsRotX(0f, 0f, 0f, rotXRad = extraPitch, rotYRad = 0f, rotZRad = 0f, out = offsetMat)
             }
-            Matrix4Util.trsRotX(0f, 0f, 0f, rotXRad = extraPitch, rotYRad = 0f, rotZRad = 0f, out = offsetMat)
             Matrix4Util.multiply(handMat, offsetMat, finalMat)
         }
 
@@ -173,6 +223,9 @@ class HeldToolRenderer(
 
     companion object {
         private const val KEY_SEED_POUCH = "tool_seed_pouch"
+        const val KEY_BOAT_PADDLE = "tool_boat_paddle"
+        const val KEY_EGG_BASKET = "prop_egg_basket"
+        const val KEY_MILK_PAIL = "prop_milk_pail"
 
         /**
          * Builds a proper right-handed (det = +1) camera basis matrix:

@@ -27,10 +27,12 @@ import com.example.domain.GrowthSyncResult
 import com.example.domain.ItemIds
 import com.example.domain.LoadedSaveSnapshot
 import com.example.domain.MissionIds
+import com.example.domain.RefuelResult
 import com.example.data.db.NpcRelationshipEntity
 import com.example.domain.SaveStatePayload
 import com.example.domain.SeasonCalendar
 import com.example.domain.VillageConstants
+import com.example.engine.character.MotorbikeController
 import com.example.engine.world.VillageLayout
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -319,6 +321,7 @@ class GameRepository(
         z: Float,
         yawDegrees: Float,
         odometerMeters: Double,
+        fuelPercent: Float? = null,
     ) = withContext(ioDispatcher) {
         if (!x.isFinite() || !z.isFinite() || !yawDegrees.isFinite() || !odometerMeters.isFinite()) {
             return@withContext
@@ -327,6 +330,7 @@ class GameRepository(
         val clampedZ = z.coerceIn(-VillageConstants.PLAYABLE_HALF_BOUND, VillageConstants.PLAYABLE_HALF_BOUND)
         val normalizedYaw = ((yawDegrees % 360f) + 360f) % 360f
         val safeOdo = odometerMeters.coerceAtLeast(0.0)
+        val safeFuel = fuelPercent?.takeIf { it.isFinite() }?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
         database.withTransaction {
             val existing = vehicleDao.getVehicle()
             if (existing == null) {
@@ -336,7 +340,16 @@ class GameRepository(
                         posZ = clampedZ,
                         yawDegrees = normalizedYaw,
                         odometerMeters = safeOdo,
+                        fuelPercent = safeFuel ?: MotorbikeController.MAX_FUEL_PERCENT,
                     )
+                )
+            } else if (safeFuel != null) {
+                vehicleDao.updatePoseOdometerAndFuel(
+                    x = clampedX,
+                    z = clampedZ,
+                    yawDegrees = normalizedYaw,
+                    odometerMeters = safeOdo.coerceAtLeast(existing.odometerMeters),
+                    fuelPercent = safeFuel,
                 )
             } else {
                 vehicleDao.updatePoseAndOdometer(
@@ -346,6 +359,53 @@ class GameRepository(
                     odometerMeters = safeOdo.coerceAtLeast(existing.odometerMeters),
                 )
             }
+        }
+    }
+
+    /**
+     * Atomically tops up the motorbike fuel tank to 100%, deducts the exact Taka cost,
+     * and logs a BUY transaction for [ItemIds.SERVICE_FUEL_REFILL].
+     */
+    suspend fun refuelBike(
+        nowEpochMs: Long = System.currentTimeMillis(),
+        currentFuelPercent: Float? = null,
+    ): RefuelResult = withContext(ioDispatcher) {
+        database.withTransaction {
+            val player = playerDao.getPlayer() ?: return@withTransaction RefuelResult.NoActiveSave
+            val world = worldDao.getWorld() ?: return@withTransaction RefuelResult.NoActiveSave
+            val existingBike = vehicleDao.getVehicle()
+            val storedFuel = existingBike?.fuelPercent ?: MotorbikeController.MAX_FUEL_PERCENT
+            val effectiveFuel = currentFuelPercent
+                ?.takeIf { it.isFinite() }
+                ?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
+                ?: storedFuel.takeIf { it.isFinite() }?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
+                ?: MotorbikeController.MAX_FUEL_PERCENT
+            val cost = MotorbikeController.computeRefuelCostTaka(effectiveFuel)
+            if (cost <= 0L) {
+                return@withTransaction RefuelResult.AlreadyFull
+            }
+            if (player.moneyTaka < cost) {
+                return@withTransaction RefuelResult.InsufficientFunds(player.moneyTaka, cost)
+            }
+            val newBalance = player.moneyTaka - cost
+            playerDao.updateMoney(newBalance)
+            if (existingBike == null) {
+                vehicleDao.insertIgnore(VehicleStateEntity(fuelPercent = MotorbikeController.MAX_FUEL_PERCENT))
+            } else {
+                vehicleDao.updateFuel(MotorbikeController.MAX_FUEL_PERCENT)
+            }
+            transactionDao.insert(
+                TransactionEntity(
+                    transactionType = TransactionType.BUY,
+                    itemId = ItemIds.SERVICE_FUEL_REFILL,
+                    quantity = 1,
+                    totalAmount = cost,
+                    gameDay = world.currentDay,
+                    gameTimeMinutes = world.timeOfDayMinutes,
+                    createdEpochMs = nowEpochMs,
+                )
+            )
+            RefuelResult.Success(costTaka = cost, newBalance = newBalance)
         }
     }
 

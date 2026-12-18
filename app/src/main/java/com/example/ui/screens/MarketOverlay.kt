@@ -71,6 +71,7 @@ import com.example.domain.ItemDefinition
 import com.example.domain.SeasonCalendar
 import com.example.domain.formatGameClock
 import com.example.domain.formatNumberLocalized
+import com.example.ui.controls.RightSideGameplayDrawer
 
 private enum class MarketTab { BUY, SELL, HISTORY }
 
@@ -110,92 +111,47 @@ fun MarketOverlay(
         if (cat == null) GameCatalog.marketBuyCatalog else GameCatalog.marketBuyCatalog.filter { it.category == cat }
     }
 
-    ModalScrimBox(modifier = modifier) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 440.dp, max = 820.dp)
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.90f)
-                .testTag("market_overlay"),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
-        ) {
+    RightSideGameplayDrawer(testTag = "market_overlay", modifier = modifier) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
                         Icons.Default.Storefront,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(22.dp),
                     )
+                    Spacer(Modifier.width(2.dp))
                     Text(
                         text = stringResource(R.string.interact_market_title),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.AccountBalanceWallet,
-                                contentDescription = stringResource(R.string.cd_money),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.hud_taka_format,
-                                    formatNumberLocalized(moneyTaka, isBengali),
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                    OutlinedButton(
+                    IconButton(
                         onClick = onTalkToShopkeeper,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("market_talk_shopkeeper_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.testTag("market_talk_shopkeeper_button"),
                     ) {
                         Icon(
                             Icons.Default.ChatBubbleOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.interact_talk_chip),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
+                            contentDescription = stringResource(R.string.interact_talk_chip),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("market_close_button"),
+                        modifier = Modifier.testTag("market_close_button"),
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -205,14 +161,47 @@ fun MarketOverlay(
                     }
                 }
 
-                // Weekly Haat Day banner or countdown strip
+                // Wallet pill + Weekly Haat Day banner/countdown
                 val haatInfo = remember(currentDay) { SeasonCalendar.haatInfoForDay(currentDay) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.AccountBalanceWallet,
+                                contentDescription = stringResource(R.string.cd_money),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.hud_taka_format,
+                                    formatNumberLocalized(moneyTaka, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (haatInfo.isHaatDay) {
                         MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.90f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
+                        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
                     },
                     border = BorderStroke(
                         1.dp,
@@ -223,7 +212,7 @@ fun MarketOverlay(
                         },
                     ),
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .testTag("market_haat_banner"),
                 ) {
                     Row(
@@ -269,6 +258,7 @@ fun MarketOverlay(
                             )
                         }
                     }
+                }
                 }
 
                 // Segmented tab row: Buy / Sell / History
@@ -413,7 +403,6 @@ fun MarketOverlay(
                     }
                 }
             }
-        }
     }
 }
 
@@ -442,18 +431,18 @@ private fun MarketTabButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 6.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -483,13 +472,13 @@ private fun MarketBuyCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -702,13 +691,13 @@ private fun MarketSellCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -853,7 +842,7 @@ private fun QuantityStepper(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.widthIn(min = 24.dp),
+                modifier = Modifier.widthIn(min = 18.dp),
                 maxLines = 1,
             )
             IconButton(

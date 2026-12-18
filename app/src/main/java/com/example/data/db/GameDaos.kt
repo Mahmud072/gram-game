@@ -252,6 +252,24 @@ interface VehicleDao {
         vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
     )
 
+    @Query(
+        "UPDATE vehicle_state SET posX = :x, posZ = :z, yawDegrees = :yawDegrees, odometerMeters = :odometerMeters, fuelPercent = :fuelPercent WHERE vehicleId = :vehicleId"
+    )
+    suspend fun updatePoseOdometerAndFuel(
+        x: Float,
+        z: Float,
+        yawDegrees: Float,
+        odometerMeters: Double,
+        fuelPercent: Float,
+        vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    )
+
+    @Query("UPDATE vehicle_state SET fuelPercent = :fuelPercent WHERE vehicleId = :vehicleId")
+    suspend fun updateFuel(
+        fuelPercent: Float,
+        vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    )
+
     @Query("DELETE FROM vehicle_state")
     suspend fun clearAll()
 }

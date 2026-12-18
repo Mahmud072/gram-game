@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৮ · ইন-গেম স্মার্টফোন</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৮ · বিস্তৃত গ্রাম ও ফুয়েল</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">আমার গ্রাম সম্পর্কে</string>
-    <string name="about_version">সংস্করণ ০.৮.২-m8c (মাইলস্টোন ৮ · ইন-গেম স্মার্টফোন)</string>
+    <string name="about_version">সংস্করণ ০.৮.৪-m8e (মাইলস্টোন ৮ · বিস্তৃত গ্রাম ও ফুয়েল)</string>
     <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
     <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
     <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
     <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
-    <string name="about_assets_note">বর্তমান সব ১০২টি স্টার্টার .glb মডেল (৫টি ১২৫ সিসি কমিউটার মোটরসাইকেল অংশ — ফ্রেম, হ্যান্ডেলবার ফর্ক, চাকা, স্ট্যান্ড ও হেডলাইট বিম — ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ২০টি অফলাইন .ogg অডিও (১২৫ সিসি ইঞ্জিন, স্টার্টার ও হর্নসহ) নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
+    <string name="about_assets_note">বর্তমান সব ১১২টি স্টার্টার .glb মডেল (ধাপ ৫-এর ৫টি বিস্তৃত মানচিত্র মডেল — পাকা রিং রোড, জোড়া-ব্যারেল কালভার্ট সেতু, মিনি ফুয়েল পাম্প স্টেশন, বৃত্তাকার মেলার প্লাজা ও নদী দর্শন মঞ্চ — ধাপ ৪-এর ৫টি প্রপ — কাঠের নৌকার বৈঠা, বোনা ডিমের ঝুড়ি, টিনের দুধের বালতি, বাঁধা খড়ের আঁটি ও ছড়ানো দানাদার খাবার — ৫টি ১২৫ সিসি কমিউটার মোটরসাইকেল অংশ — ফ্রেম, হ্যান্ডেলবার ফর্ক, চাকা, স্ট্যান্ড ও হেডলাইট বিম — ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ২৪টি অফলাইন .ogg অডিও (তেল ভরার শব্দ, নৌকার বৈঠার ছপছপ, খাবার ছড়ানো, দুধ ঢালা, ১২৫ সিসি ইঞ্জিন, স্টার্টার ও হর্নসহ) নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
@@ -94,6 +94,8 @@
     <string name="interact_mosque_desc">ইটের রাস্তার উত্তর পাশে বড় ছায়াদানকারী গাছের আড়ালে অবস্থিত শান্ত গ্রামের মসজিদ।</string>
     <string name="interact_school_title">প্রাথমিক বিদ্যালয়</string>
     <string name="interact_school_desc">রাস্তার মুখোমুখি লম্বা বারান্দাযুক্ত ঐতিহ্যবাহী একতলা গ্রামীণ প্রাথমিক বিদ্যালয়।</string>
+    <string name="interact_fuel_pump_title">মিনি ফুয়েল পাম্প</string>
+    <string name="interact_fuel_pump_desc">উত্তরের রিং রোডের পাশে ছোট গ্রামীণ ফুয়েল পাম্প। দুই লেনের যেকোনোটিতে দাঁড়িয়ে টাকা দিয়ে বাইকের তেল ভরতে পারবেন।</string>
     <string name="interact_button_inspect">দেখুন: %1$s</string>
     <string name="interact_open_market">বাজার খুলুন</string>
     <string name="interact_quick_till">মাটি চাষ</string>
@@ -246,6 +248,7 @@
     <string name="item_mat_brick">লাল ইট</string>
     <string name="item_mat_tin">ঢেউটিন</string>
     <string name="item_service_tea_cup">গরম চা</string>
+    <string name="item_service_fuel_refill">বাইকের তেল ভরা</string>
     <string name="item_service_chicken">মুরগি</string>
     <string name="item_service_duck">হাঁস</string>
     <string name="item_service_cow">গরু</string>
@@ -763,6 +766,8 @@
     <!-- Motorbike (Milestone 8 · Step 1) -->
     <string name="bike_action_mount">বাইকে উঠুন</string>
     <string name="bike_action_dismount">নামুন</string>
+    <string name="bike_action_refuel">তেল ভরুন</string>
+    <string name="bike_fuel_eco">ইকো</string>
     <string name="bike_btn_gas">পিকআপ</string>
     <string name="bike_btn_brake">ব্রেক</string>
     <string name="bike_btn_horn">হর্ন</string>
@@ -787,6 +792,9 @@
     <string name="cd_bike_steer_left">বামে ঘুরাতে ধরে রাখুন</string>
     <string name="cd_bike_steer_right">ডানে ঘুরাতে ধরে রাখুন</string>
     <string name="cd_bike_speedometer">গতি ঘণ্টায় %1$s কিলোমিটার, গিয়ার %2$s, দূরত্ব %3$s কিলোমিটার</string>
+    <string name="cd_bike_refuel">বাইকের ট্যাংকে তেল ভরুন</string>
+    <string name="cd_bike_fuel">বাইকের তেল %1$s শতাংশ</string>
+    <string name="cd_bike_fuel_eco">তেল শেষ, ধীর ইকো রিজার্ভে চলছে</string>
 
     <!-- Minimap & Navigation (Milestone 8 · Step 2) -->
     <string name="map_compass_north">উ</string>
@@ -813,6 +821,9 @@
     <string name="waypoint_market">বাজার</string>
     <string name="waypoint_mosque">মসজিদ</string>
     <string name="waypoint_school">স্কুল</string>
+    <string name="waypoint_fuel_pump">ফুয়েল পাম্প</string>
+    <string name="waypoint_mela_ground">মেলার মাঠ</string>
+    <string name="waypoint_river_viewpoint">নদী দর্শন মঞ্চ</string>
     <string name="toast_waypoint_set">গন্তব্য নির্ধারিত: %1$s</string>
     <string name="toast_waypoint_cleared">গন্তব্য বাতিল করা হয়েছে।</string>
     <string name="toast_waypoint_arrived">%1$s-এ পৌঁছে গেছেন!</string>
@@ -879,8 +890,12 @@
     <string name="toast_bike_call_on_boat">বাইক ডাকার আগে নৌকা থেকে নামুন।</string>
     <string name="toast_bike_call_already_riding">আপনি ইতিমধ্যেই বাইক চালাচ্ছেন।</string>
     <string name="toast_bike_color_changed">বাইকের রঙ বদলানো হয়েছে: %1$s</string>
+    <string name="toast_bike_refueled">ট্যাংক ১০০%% ভরা হয়েছে (-৳ %1$s)।</string>
+    <string name="toast_bike_tank_full">তেলের ট্যাংক ইতিমধ্যেই পূর্ণ।</string>
+    <string name="toast_bike_low_fuel_reserve">তেল শেষ — ধীর ইকো রিজার্ভে চলছে। পাম্প থেকে তেল ভরুন।</string>
     <string name="cd_open_phone">ইন-গেম স্মার্টফোন খুলুন</string>
     <string name="cd_phone_back">ফোনের হোমে ফিরুন</string>
     <string name="cd_phone_close">স্মার্টফোন বন্ধ করুন</string>
     <string name="cd_phone_open_full_map">পূর্ণ গ্রামের মানচিত্র খুলুন</string>
+    <string name="boat_action_board_direct">নৌকায় উঠুন</string>
 </resources>
