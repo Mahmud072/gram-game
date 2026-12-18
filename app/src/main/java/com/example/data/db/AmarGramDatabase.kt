@@ -111,10 +111,53 @@ object DatabaseMigrations {
     }
 
     /**
+     * Explicit, non-destructive schema migration from v5 (Milestone 7) to v6 (Milestone 8).
+     * Creates the single-row vehicle_state table with the free courtyard 125cc commuter bike,
+     * and adds additive DEFAULT-backed columns to player (waypoint/pet) and game_settings
+     * (bikeSteeringMode/showMinimap) so later Step 2-9 releases need no extra DB migration.
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_state` (
+                    `vehicleId` TEXT NOT NULL,
+                    `posX` REAL NOT NULL,
+                    `posZ` REAL NOT NULL,
+                    `yawDegrees` REAL NOT NULL,
+                    `fuelPercent` REAL NOT NULL,
+                    `colorId` TEXT NOT NULL,
+                    `odometerMeters` REAL NOT NULL,
+                    `headlightOn` INTEGER NOT NULL,
+                    `isUnlocked` INTEGER NOT NULL,
+                    PRIMARY KEY(`vehicleId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `vehicle_state` (`vehicleId`, `posX`, `posZ`, `yawDegrees`, `fuelPercent`, `colorId`, `odometerMeters`, `headlightOn`, `isUnlocked`) " +
+                    "VALUES ('bike_commuter_125', 1.2, 20.0, 180.0, 100.0, 'crimson', 0.0, 0, 1)"
+            )
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `activeWaypointId` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `petType` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `petLastFedDay` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `player` ADD COLUMN `petLastPetDay` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `game_settings` ADD COLUMN `bikeSteeringMode` TEXT NOT NULL DEFAULT 'JOYSTICK'")
+            db.execSQL("ALTER TABLE `game_settings` ADD COLUMN `showMinimap` INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+
+    /**
      * Explicit, non-destructive schema migration registry.
      * Destructive migration fallback is intentionally forbidden so player saves are never lost.
      */
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+    )
 }
 
 @Database(
@@ -129,6 +172,7 @@ object DatabaseMigrations {
         MissionEntity::class,
         GameSettingsEntity::class,
         NpcRelationshipEntity::class,
+        VehicleStateEntity::class,
     ],
     version = AmarGramDatabase.SCHEMA_VERSION,
     exportSchema = true,
@@ -145,10 +189,11 @@ abstract class AmarGramDatabase : RoomDatabase() {
     abstract fun missionDao(): MissionDao
     abstract fun gameSettingsDao(): GameSettingsDao
     abstract fun npcRelationshipDao(): NpcRelationshipDao
+    abstract fun vehicleDao(): VehicleDao
 
     companion object {
         const val DATABASE_NAME = "amar_gram_offline.db"
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
 
         @Volatile
         private var instance: AmarGramDatabase? = null

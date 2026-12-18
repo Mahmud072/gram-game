@@ -3,6 +3,8 @@ package com.example.data.repository
 import androidx.room.withTransaction
 import com.example.data.db.AmarGramDatabase
 import com.example.data.db.AnimalEntity
+import com.example.data.db.BikeColors
+import com.example.data.db.BikeSteeringMode
 import com.example.data.db.BuildingEntity
 import com.example.data.db.CameraMode
 import com.example.data.db.ConstructionStatus
@@ -14,6 +16,7 @@ import com.example.data.db.MissionEntity
 import com.example.data.db.PlayerEntity
 import com.example.data.db.TransactionEntity
 import com.example.data.db.TransactionType
+import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.db.WorldEntity
 import com.example.domain.BuildingIds
@@ -49,6 +52,7 @@ class GameRepository(
     private val missionDao = database.missionDao()
     private val settingsDao = database.gameSettingsDao()
     private val npcRelationshipDao = database.npcRelationshipDao()
+    private val vehicleDao = database.vehicleDao()
 
     val farming = FarmingRepository(database, ioDispatcher)
     val homestead = HomesteadRepository(database, ioDispatcher)
@@ -69,6 +73,8 @@ class GameRepository(
     val missionsFlow: Flow<List<MissionEntity>> = missionDao.observeMissions()
     val recentTransactionsFlow: Flow<List<TransactionEntity>> = transactionDao.observeRecent()
     val npcRelationshipsFlow: Flow<Map<String, NpcRelationshipEntity>> = villageLife.observeRelationshipsMap()
+    val bikeFlow: Flow<VehicleStateEntity> =
+        vehicleDao.observeVehicle().map { it ?: VehicleStateEntity() }
 
     /**
      * Ensures singleton settings exist on first launch without creating a fake active save.
@@ -115,6 +121,7 @@ class GameRepository(
                 transactionDao.clearAll()
                 missionDao.clearAll()
                 npcRelationshipDao.clearAll()
+                vehicleDao.clearAll()
 
                 val player = PlayerEntity(
                     playerId = PlayerEntity.SINGLETON_ID,
@@ -203,12 +210,15 @@ class GameRepository(
                 inventoryDao.upsertAll(starterInventory)
                 cropPlotDao.upsertAll(starterPlots)
                 buildingDao.upsertAll(starterBuildings)
+                val starterBike = VehicleStateEntity()
+                vehicleDao.upsert(starterBike)
                 MissionTracker.seedFreshMissionsLocked(missionDao)
 
                 LoadedSaveSnapshot(
                     player = player,
                     world = world,
                     settings = settings,
+                    bike = starterBike,
                 )
             }
         }
@@ -244,7 +254,10 @@ class GameRepository(
             )
             homestead.evaluateAndPersistAllLocked(world.totalElapsedGameMinutes)
             MissionTracker.backfillAndReconcileLocked(database)
-            LoadedSaveSnapshot(player = player, world = world, settings = settings)
+            val bike = vehicleDao.getVehicle() ?: VehicleStateEntity().also {
+                vehicleDao.insertIgnore(it)
+            }
+            LoadedSaveSnapshot(player = player, world = world, settings = settings, bike = bike)
         }
     }
 
@@ -294,6 +307,67 @@ class GameRepository(
     suspend fun updateSelectedTool(toolId: String) = withContext(ioDispatcher) {
         if (toolId.isBlank() || toolId.length > 48) return@withContext
         playerDao.updateSelectedTool(toolId)
+    }
+
+    suspend fun updateActiveWaypoint(waypointId: String) = withContext(ioDispatcher) {
+        val normalized = com.example.domain.WaypointCatalog.normalizeId(waypointId)
+        playerDao.updateActiveWaypoint(normalized)
+    }
+
+    suspend fun saveBikePose(
+        x: Float,
+        z: Float,
+        yawDegrees: Float,
+        odometerMeters: Double,
+    ) = withContext(ioDispatcher) {
+        if (!x.isFinite() || !z.isFinite() || !yawDegrees.isFinite() || !odometerMeters.isFinite()) {
+            return@withContext
+        }
+        val clampedX = x.coerceIn(-VillageConstants.PLAYABLE_HALF_BOUND, VillageConstants.PLAYABLE_HALF_BOUND)
+        val clampedZ = z.coerceIn(-VillageConstants.PLAYABLE_HALF_BOUND, VillageConstants.PLAYABLE_HALF_BOUND)
+        val normalizedYaw = ((yawDegrees % 360f) + 360f) % 360f
+        val safeOdo = odometerMeters.coerceAtLeast(0.0)
+        database.withTransaction {
+            val existing = vehicleDao.getVehicle()
+            if (existing == null) {
+                vehicleDao.insertIgnore(
+                    VehicleStateEntity(
+                        posX = clampedX,
+                        posZ = clampedZ,
+                        yawDegrees = normalizedYaw,
+                        odometerMeters = safeOdo,
+                    )
+                )
+            } else {
+                vehicleDao.updatePoseAndOdometer(
+                    x = clampedX,
+                    z = clampedZ,
+                    yawDegrees = normalizedYaw,
+                    odometerMeters = safeOdo.coerceAtLeast(existing.odometerMeters),
+                )
+            }
+        }
+    }
+
+    suspend fun updateBikeHeadlight(headlightOn: Boolean) = withContext(ioDispatcher) {
+        database.withTransaction {
+            if (vehicleDao.getVehicle() == null) {
+                vehicleDao.insertIgnore(VehicleStateEntity(headlightOn = headlightOn))
+            } else {
+                vehicleDao.updateHeadlight(headlightOn)
+            }
+        }
+    }
+
+    suspend fun updateBikeColor(colorId: String) = withContext(ioDispatcher) {
+        val safeColor = BikeColors.normalize(colorId)
+        database.withTransaction {
+            if (vehicleDao.getVehicle() == null) {
+                vehicleDao.insertIgnore(VehicleStateEntity(colorId = safeColor))
+            } else {
+                vehicleDao.updateColor(safeColor)
+            }
+        }
     }
 
     /**
@@ -504,5 +578,6 @@ class GameRepository(
         sfxVolume = s.sfxVolume.coerceIn(0f, 1f),
         controlSensitivity = s.controlSensitivity.coerceIn(0.4f, 2.0f),
         cameraMode = if (s.cameraMode in CameraMode.entries) s.cameraMode else CameraMode.THIRD_PERSON,
+        bikeSteeringMode = BikeSteeringMode.normalize(s.bikeSteeringMode),
     )
 }

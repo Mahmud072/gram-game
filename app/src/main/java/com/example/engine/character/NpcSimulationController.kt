@@ -38,6 +38,9 @@ class NpcSimulationController(
     private val waitTimer = FloatArray(count)
     private val waypointIndex = IntArray(count)
     private val stuckTimer = FloatArray(count)
+    private val hornPauseTimer = FloatArray(count)
+    private val hornLookX = FloatArray(count)
+    private val hornLookZ = FloatArray(count)
     private var rngState: Int = 0x3F91C42B
 
     init {
@@ -62,6 +65,23 @@ class NpcSimulationController(
             waypointIndex[i] = if (def.waypoints.size > 1) 1 else 0
             waitTimer[i] = if (def.isStationary) 0f else 1.2f + i * 0.85f
             stuckTimer[i] = 0f
+            hornPauseTimer[i] = 0f
+            hornLookX[i] = 0f
+            hornLookZ[i] = 0f
+        }
+    }
+
+    fun notifyHorn(x: Float, z: Float, radius: Float = HORN_REACT_RADIUS) {
+        if (!x.isFinite() || !z.isFinite() || !radius.isFinite() || radius <= 0f) return
+        val rSq = radius * radius
+        for (i in 0 until count) {
+            val dx = posX[i] - x
+            val dz = posZ[i] - z
+            if (dx * dx + dz * dz <= rSq) {
+                hornPauseTimer[i] = HORN_PAUSE_SEC
+                hornLookX[i] = x
+                hornLookZ[i] = z
+            }
         }
     }
 
@@ -86,18 +106,28 @@ class NpcSimulationController(
             if (isPaused && !isTalking) continue
 
             idleTime[i] += clampedDt
+            val hornActive = hornPauseTimer[i] > 0f
+            if (hornActive) {
+                hornPauseTimer[i] = (hornPauseTimer[i] - clampedDt).coerceAtLeast(0f)
+            }
 
             if (def.isStationary) {
                 speedRatio[i] = 0f
                 val dx = playerX - posX[i]
                 val dz = playerZ - posZ[i]
                 val distSq = dx * dx + dz * dz
-                val targetYaw = if (isTalking || distSq <= SHOPKEEPER_LOOK_DIST_SQ) {
-                    val raw = atan2(dx, dz) * RAD_TO_DEG
-                    val delta = shortestAngleDelta(def.homeYawDegrees, raw).coerceIn(-58f, 58f)
-                    normalizeAngle(def.homeYawDegrees + delta)
-                } else {
-                    def.homeYawDegrees
+                val targetYaw = when {
+                    isTalking || distSq <= SHOPKEEPER_LOOK_DIST_SQ -> {
+                        val raw = atan2(dx, dz) * RAD_TO_DEG
+                        val delta = shortestAngleDelta(def.homeYawDegrees, raw).coerceIn(-58f, 58f)
+                        normalizeAngle(def.homeYawDegrees + delta)
+                    }
+                    hornActive -> {
+                        val raw = atan2(hornLookX[i] - posX[i], hornLookZ[i] - posZ[i]) * RAD_TO_DEG
+                        val delta = shortestAngleDelta(def.homeYawDegrees, raw).coerceIn(-58f, 58f)
+                        normalizeAngle(def.homeYawDegrees + delta)
+                    }
+                    else -> def.homeYawDegrees
                 }
                 yawDeg[i] = lerpAngle(yawDeg[i], targetYaw, turnBlend)
                 continue
@@ -108,6 +138,14 @@ class NpcSimulationController(
                 speedRatio[i] *= (1f - stopBlend)
                 val targetYaw = atan2(playerX - posX[i], playerZ - posZ[i]) * RAD_TO_DEG
                 yawDeg[i] = lerpAngle(yawDeg[i], targetYaw, turnBlend)
+                continue
+            }
+
+            // Briefly yield and look toward a nearby motorbike horn
+            if (hornActive) {
+                speedRatio[i] *= (1f - stopBlend)
+                val targetYaw = atan2(hornLookX[i] - posX[i], hornLookZ[i] - posZ[i]) * RAD_TO_DEG
+                yawDeg[i] = lerpAngle(yawDeg[i], targetYaw, turnBlend * 0.85f)
                 continue
             }
 
@@ -255,5 +293,7 @@ class NpcSimulationController(
         private const val STUCK_SKIP_SEC = 1.6f
         private const val STRIDE_RAD_PER_METER = 4.25f
         private const val REFERENCE_RUN_SPEED = 5.4f
+        private const val HORN_REACT_RADIUS = 8.5f
+        private const val HORN_PAUSE_SEC = 1.8f
     }
 }

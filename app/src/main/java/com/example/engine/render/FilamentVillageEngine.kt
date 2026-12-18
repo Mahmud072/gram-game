@@ -14,14 +14,17 @@ import com.example.audio.AudioCue
 import com.example.audio.VillageAudioManager
 import com.example.data.db.AnimalEntity
 import com.example.data.db.AnimalType
+import com.example.data.db.BikeSteeringMode
 import com.example.data.db.BuildingEntity
 import com.example.data.db.CameraMode
 import com.example.data.db.CropPlotEntity
 import com.example.data.db.GraphicsQuality
+import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.repository.CustomCharacterRepository
 import com.example.data.repository.StartupSafetyGuard
 import com.example.domain.BangladeshSeason
+import com.example.domain.BikeRecallOutcome
 import com.example.domain.BuildingIds
 import com.example.domain.CharacterActionAnim
 import com.example.domain.CharacterSlotCatalog
@@ -35,6 +38,7 @@ import com.example.domain.LiveFishingEvent
 import com.example.domain.LiveFishingHudState
 import com.example.domain.LiveFishingPhase
 import com.example.domain.LoadedSaveSnapshot
+import com.example.domain.MinimapNpcDot
 import com.example.domain.NpcCatalog
 import com.example.domain.PhotoFilter
 import com.example.domain.ReticleStatus
@@ -47,13 +51,16 @@ import com.example.domain.TargetedSubCell
 import com.example.domain.VillageConstants
 import com.example.engine.atmosphere.AtmosphereController
 import com.example.engine.atmosphere.AtmosphereLighting
+import com.example.engine.atmosphere.NightLightingPlanner
 import com.example.engine.atmosphere.RealisticLightingController
 import com.example.engine.atmosphere.WindField
 import com.example.engine.camera.CameraController
 import com.example.engine.character.BoatRideController
 import com.example.engine.character.CharacterAnimState
 import com.example.engine.character.CharacterController
+import com.example.engine.character.MotorbikeController
 import com.example.engine.character.NpcSimulationController
+import com.example.engine.character.RecallBikeResult
 import com.example.engine.input.TouchInputState
 import com.example.engine.world.AabbCollider
 import com.example.engine.world.GroundSurface
@@ -112,6 +119,11 @@ class FilamentVillageEngine(
     private val onStartupHealthy: () -> Unit = {},
     private val onLiveFishingChanged: (LiveFishingHudState?) -> Unit = {},
     private val onLiveFishingEvent: (LiveFishingEvent, Boolean) -> Unit = { _, _ -> },
+    private val onBikePoseSaved: (Float, Float, Float, Double) -> Unit = { _, _, _, _ -> },
+    private val onBikeHeadlightChanged: (Boolean) -> Unit = {},
+    private val onBikeDismountRejected: () -> Unit = {},
+    private val onBikeRideStateChanged: (Boolean) -> Unit = {},
+    private val onBikeRecallResult: (BikeRecallOutcome, Float, Float) -> Unit = { _, _, _ -> },
 ) : Choreographer.FrameCallback {
 
     private val appContext = context.applicationContext
@@ -160,6 +172,8 @@ class FilamentVillageEngine(
     private var particleRenderer: VillageParticleRenderer? = null
     private var heldToolRenderer: HeldToolRenderer? = null
     private var liveFishingRenderer: LiveFishingRenderer? = null
+    private var motorbikeRenderer: MotorbikeRenderer? = null
+    private var pendingBikeState: VehicleStateEntity? = null
     private var waterAsset: FilamentAsset? = null
     private var attachedSurfaceRef: WeakReference<SurfaceView>? = null
     private var activeColliders: List<AabbCollider> = VillageLayout.staticColliders
@@ -182,6 +196,7 @@ class FilamentVillageEngine(
 
     private val characterController = CharacterController()
     private val boatController = BoatRideController()
+    private val motorbikeController = MotorbikeController()
     private val npcController = NpcSimulationController()
     private val cameraController = CameraController()
     private val ambientAnimalScheduler = AmbientAnimalScheduler()
@@ -250,6 +265,11 @@ class FilamentVillageEngine(
     private var lastEmittedFishingPhase: LiveFishingPhase = LiveFishingPhase.IDLE
     private var fishingHudAccumulator: Float = 0f
     private var fishingRippleAccumulator: Float = 0f
+    private var bikeSteeringMode: String = BikeSteeringMode.JOYSTICK
+    private var lastAppliedFovDegrees: Float = CameraController.BASE_FOV_DEGREES
+    private var lastAutoNightBand: Boolean = false
+    private var manualHeadlightOverride: Boolean = false
+    private var currentIsNearBike: Boolean = false
 
     private val lookScratch = FloatArray(2)
     private val matScratch = FloatArray(16)
@@ -446,6 +466,7 @@ class FilamentVillageEngine(
         choreographer.removeFrameCallback(this)
         cancelLiveFishing()
         input.clearTransient()
+        audioManager.stopBikeEngine()
         audioManager.pauseAll()
         if (!startupMarkedHealthy) {
             startupGuard?.markCleanPause()
@@ -459,14 +480,32 @@ class FilamentVillageEngine(
         isPhotoFrozen = false
         cancelLiveFishing()
         boatController.reset()
+        val wasRiding = motorbikeController.isRiding
+        if (wasRiding) {
+            motorbikeController.dismount(activeColliders, force = true)
+            onBikeRideStateChanged(false)
+        }
+        if (motorbikeController.isDirty) {
+            onBikePoseSaved(
+                motorbikeController.x,
+                motorbikeController.z,
+                motorbikeController.yawDegrees,
+                motorbikeController.odometerMeters,
+            )
+            motorbikeController.clearDirty()
+        }
+        motorbikeController.resetForMenu()
+        audioManager.stopBikeEngine()
         dressingRenderer?.setPondBoatOverride(active = false)
         cameraController.setBoating(false)
+        cameraController.setRidingBike(false)
         cameraController.setPhotoMode(false)
         activeTalkNpcId = null
         currentInteractable = null
         currentNearbyNpcId = null
         currentTargetedSubCell = null
         currentCanCastFishingRod = false
+        currentIsNearBike = false
         input.clearTransient()
         cameraController.setMenuOrbit(true)
         farmPlotRenderer?.setHighlightedPlot(null)
@@ -491,6 +530,14 @@ class FilamentVillageEngine(
         buildingRenderer?.syncBuildings(buildings)
         val mainHouseLevel = buildings.firstOrNull { it.buildingId == BuildingIds.MAIN_HOUSE }?.upgradeLevel ?: 1
         dressingRenderer?.setMainHouseLevel(mainHouseLevel)
+        if (!motorbikeController.isRiding) {
+            motorbikeController.placeSafelyAt(
+                motorbikeController.x,
+                motorbikeController.z,
+                motorbikeController.yawDegrees,
+                activeColliders,
+            )
+        }
         if (characterController.resolveAgainstColliders(activeColliders) && isGameplayActive) {
             emitHudSnapshot()
         }
@@ -542,7 +589,7 @@ class FilamentVillageEngine(
     }
 
     fun startLiveFishing(): Boolean {
-        if (!isGameplayActive || isPaused || isPhotoModeActive) return false
+        if (!isGameplayActive || isPaused || isPhotoModeActive || motorbikeController.isRiding) return false
         val px = if (boatController.isBoating) boatController.x else characterController.posX
         val pz = if (boatController.isBoating) boatController.z else characterController.posZ
         val yaw = if (boatController.isBoating) boatController.yawDegrees else characterController.yawDegrees
@@ -593,6 +640,7 @@ class FilamentVillageEngine(
         if (paused) {
             cancelLiveFishing()
             input.clearTransient()
+            audioManager.stopBikeEngine()
         }
     }
 
@@ -603,13 +651,25 @@ class FilamentVillageEngine(
         weatherDurationLeft = snapshot.world.weatherDurationLeftMinutes.coerceAtLeast(15f)
         totalElapsedGameMinutes = snapshot.world.totalElapsedGameMinutes
         selectedToolId = snapshot.player.selectedToolId.ifBlank { ItemIds.TOOL_HAND }
+        bikeSteeringMode = BikeSteeringMode.normalize(snapshot.settings.bikeSteeringMode)
 
         isPhotoModeActive = false
         isPhotoFrozen = false
         cancelLiveFishing()
         boatController.reset()
+        if (motorbikeController.isRiding) {
+            onBikeRideStateChanged(false)
+        }
+        pendingBikeState = snapshot.bike
+        motorbikeController.syncFromEntity(snapshot.bike, activeColliders)
+        motorbikeRenderer?.setColor(motorbikeController.colorId)
+        manualHeadlightOverride = false
+        lastAutoNightBand = NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather) >= 0.35f
+        currentIsNearBike = false
+        audioManager.stopBikeEngine()
         dressingRenderer?.setPondBoatOverride(active = false)
         cameraController.setBoating(false)
+        cameraController.setRidingBike(false)
         cameraController.setPhotoMode(false)
         hasAppliedSave = true
         characterController.teleport(
@@ -746,7 +806,9 @@ class FilamentVillageEngine(
         val cam = camera ?: return
         if (lastViewportAspect <= 0.0) return
         val farClip = VillageLodPolicy.profileFor(graphicsQuality).cameraFarClip.toDouble()
-        cam.setProjection(58.0, lastViewportAspect, 0.15, farClip, Camera.Fov.VERTICAL)
+        val fov = cameraController.currentFovDegrees.coerceIn(50f, 76f)
+        lastAppliedFovDegrees = fov
+        cam.setProjection(fov.toDouble(), lastViewportAspect, 0.15, farClip, Camera.Fov.VERTICAL)
     }
 
     fun setCameraMode(mode: CameraMode, animate: Boolean = true) {
@@ -787,6 +849,7 @@ class FilamentVillageEngine(
 
     fun setBoating(boating: Boolean) {
         if (boatController.isBoating == boating) return
+        if (boating && motorbikeController.isRiding) return
         if (boating) {
             boatController.boardAtGhat()
             input.clearTransient()
@@ -825,15 +888,155 @@ class FilamentVillageEngine(
         emitHudSnapshot()
     }
 
+    fun syncBikeState(bike: VehicleStateEntity) {
+        pendingBikeState = bike
+        if (!motorbikeController.isRiding) {
+            motorbikeController.syncFromEntity(bike, activeColliders)
+            motorbikeRenderer?.setColor(motorbikeController.colorId)
+            emitHudSnapshot()
+        }
+    }
+
+    fun setBikeSteeringMode(mode: String) {
+        bikeSteeringMode = BikeSteeringMode.normalize(mode)
+        input.setBikeSteerButtons(0f)
+    }
+
+    fun mountBike() {
+        if (!isGameplayActive || isPaused || isPhotoModeActive || boatController.isBoating || motorbikeController.isRiding) {
+            return
+        }
+        if (!motorbikeController.canMountFrom(characterController.posX, characterController.posZ)) {
+            return
+        }
+        cancelLiveFishing()
+        input.clearTransient()
+        input.isRunToggled = false
+        currentInteractable = null
+        currentNearbyNpcId = null
+        currentTargetedSubCell = null
+        currentIsNearBike = false
+        farmPlotRenderer?.setHighlightedPlot(null)
+        farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
+        if (!motorbikeController.mount()) return
+        cameraController.setRidingBike(true, motorbikeController.yawDegrees)
+        val isDark = NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather) >= 0.35f
+        lastAutoNightBand = isDark
+        if (isDark && !manualHeadlightOverride && !motorbikeController.headlightOn) {
+            motorbikeController.setHeadlight(true)
+            onBikeHeadlightChanged(true)
+        }
+        audioManager.triggerCue(AudioCue.SFX_BIKE_START, volumeScale = 0.85f, allowPitchJitter = false)
+        onBikeRideStateChanged(true)
+        emitHudSnapshot()
+    }
+
+    fun dismountBike(force: Boolean = false) {
+        if (!motorbikeController.isRiding) return
+        val spot = motorbikeController.dismount(activeColliders, force)
+        if (spot == null) {
+            onBikeDismountRejected()
+            return
+        }
+        audioManager.stopBikeEngine()
+        cameraController.setRidingBike(false)
+        characterController.teleport(spot.x, spot.y, spot.z, spot.yawDegrees)
+        characterController.resolveAgainstColliders(activeColliders)
+        input.clearTransient()
+        onBikePoseSaved(
+            motorbikeController.x,
+            motorbikeController.z,
+            motorbikeController.yawDegrees,
+            motorbikeController.odometerMeters,
+        )
+        motorbikeController.clearDirty()
+        worldDirty = true
+        onBikeRideStateChanged(false)
+        emitHudSnapshot()
+    }
+
+    fun honkBikeHorn() {
+        if (!isGameplayActive || isPaused || !motorbikeController.isRiding) return
+        audioManager.triggerBikeHorn()
+        npcController.notifyHorn(motorbikeController.x, motorbikeController.z)
+    }
+
+    fun toggleBikeHeadlight() {
+        if (!isGameplayActive || isPaused || !motorbikeController.isRiding) return
+        val next = !motorbikeController.headlightOn
+        manualHeadlightOverride = true
+        motorbikeController.setHeadlight(next)
+        onBikeHeadlightChanged(next)
+        emitHudSnapshot()
+    }
+
+    fun setBikeColor(colorId: String) {
+        motorbikeController.setColor(colorId)
+        pendingBikeState = pendingBikeState?.copy(colorId = motorbikeController.colorId)
+        motorbikeRenderer?.setColor(motorbikeController.colorId)
+    }
+
+    fun recallBikeNearPlayer() {
+        if (!isGameplayActive || isPaused || isPhotoModeActive) return
+        val result = motorbikeController.recallNearPlayer(
+            playerX = characterController.posX,
+            playerZ = characterController.posZ,
+            playerYawDeg = characterController.yawDegrees,
+            colliders = activeColliders,
+            isBoating = boatController.isBoating,
+        )
+        when (result) {
+            is RecallBikeResult.Delivered,
+            is RecallBikeResult.RescuedToCourtyard -> {
+                val bx = motorbikeController.x
+                val by = motorbikeController.y
+                val bz = motorbikeController.z
+                val yaw = motorbikeController.yawDegrees
+                pendingBikeState = pendingBikeState?.copy(posX = bx, posZ = bz, yawDegrees = yaw)
+                onBikePoseSaved(bx, bz, yaw, motorbikeController.odometerMeters)
+                motorbikeController.clearDirty()
+                worldDirty = true
+                currentIsNearBike = motorbikeController.canMountFrom(characterController.posX, characterController.posZ)
+                particleRenderer?.spawnBurst(FxBurstType.SPARKLE, bx, by + 0.55f, bz)
+                audioManager.triggerCue(AudioCue.SFX_BIKE_START, volumeScale = 0.68f, allowPitchJitter = false)
+                emitHudSnapshot()
+                val outcome = if (result is RecallBikeResult.Delivered) {
+                    BikeRecallOutcome.DELIVERED_NEARBY
+                } else {
+                    BikeRecallOutcome.RESCUED_TO_COURTYARD
+                }
+                onBikeRecallResult(outcome, bx, bz)
+            }
+            RecallBikeResult.AlreadyNearby ->
+                onBikeRecallResult(BikeRecallOutcome.ALREADY_NEARBY, motorbikeController.x, motorbikeController.z)
+            RecallBikeResult.OnBoat ->
+                onBikeRecallResult(BikeRecallOutcome.ON_BOAT, motorbikeController.x, motorbikeController.z)
+            RecallBikeResult.AlreadyRiding ->
+                onBikeRecallResult(BikeRecallOutcome.ALREADY_RIDING, motorbikeController.x, motorbikeController.z)
+        }
+    }
+
     fun setPhotoMode(active: Boolean, frozen: Boolean) {
         isPhotoModeActive = active
         isPhotoFrozen = active && frozen
         if (active) cancelLiveFishing()
         input.clearTransient()
         if (active) {
-            val fx = if (boatController.isBoating) boatController.x else characterController.posX
-            val fy = (if (boatController.isBoating) boatController.seatY else characterController.posY) + 1.48f
-            val fz = if (boatController.isBoating) boatController.z else characterController.posZ
+            val fx = when {
+                boatController.isBoating -> boatController.x
+                motorbikeController.isRiding -> motorbikeController.x
+                else -> characterController.posX
+            }
+            val fy = when {
+                boatController.isBoating -> boatController.seatY + 1.48f
+                motorbikeController.isRiding -> motorbikeController.seatY + 1.24f
+                else -> characterController.posY + 1.48f
+            }
+            val fz = when {
+                boatController.isBoating -> boatController.z
+                motorbikeController.isRiding -> motorbikeController.z
+                else -> characterController.posZ
+            }
             cameraController.setPhotoMode(true, fx, fy, fz)
         } else {
             cameraController.setPhotoMode(false)
@@ -877,16 +1080,28 @@ class FilamentVillageEngine(
         PhotoCaptureHelper.captureSurface(surfaceView, filter, showWatermark, watermarkText, onComplete)
     }
 
-    fun hasDirtyState(): Boolean = characterController.isDirty || worldDirty
+    fun hasDirtyState(): Boolean = characterController.isDirty || worldDirty || motorbikeController.isDirty
 
     fun captureSavePayload(): SaveStatePayload {
-        // Always persist a verified shore point while boating so reloading never traps the player in water
-        val shore = if (boatController.isBoating) BoatRideController.safeShorePoint() else null
+        if (motorbikeController.isDirty) {
+            onBikePoseSaved(
+                motorbikeController.x,
+                motorbikeController.z,
+                motorbikeController.yawDegrees,
+                motorbikeController.odometerMeters,
+            )
+        }
+        // Always persist a verified shore or dismount point while boating/riding so reloads stay safe
+        val safePoint = when {
+            boatController.isBoating -> BoatRideController.safeShorePoint()
+            motorbikeController.isRiding -> motorbikeController.findSafeDismountPoint(activeColliders)
+            else -> null
+        }
         return SaveStatePayload(
-            posX = shore?.x ?: characterController.posX,
-            posY = shore?.y ?: characterController.posY,
-            posZ = shore?.z ?: characterController.posZ,
-            yawDegrees = shore?.yawDegrees ?: characterController.yawDegrees,
+            posX = safePoint?.x ?: characterController.posX,
+            posY = safePoint?.y ?: characterController.posY,
+            posZ = safePoint?.z ?: characterController.posZ,
+            yawDegrees = safePoint?.yawDegrees ?: characterController.yawDegrees,
             currentDay = currentDay,
             timeOfDayMinutes = timeOfDayMinutes,
             weather = weather,
@@ -897,6 +1112,7 @@ class FilamentVillageEngine(
 
     fun markSaved() {
         characterController.clearDirty()
+        motorbikeController.clearDirty()
         worldDirty = false
     }
 
@@ -970,69 +1186,136 @@ class FilamentVillageEngine(
         val season = currentSeason()
         val windMultiplier = SeasonCalendar.windMultiplier(season, weather)
 
+        val nightGlow = NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather)
+        val isDarkBand = nightGlow >= 0.35f
+        if (isDarkBand != lastAutoNightBand) {
+            lastAutoNightBand = isDarkBand
+            manualHeadlightOverride = false
+            if (motorbikeController.isRiding && motorbikeController.headlightOn != isDarkBand) {
+                motorbikeController.setHeadlight(isDarkBand)
+                onBikeHeadlightChanged(isDarkBand)
+            }
+        }
+
         val focusX: Float
         val focusY: Float
         val focusZ: Float
         var actorYawDegrees: Float
         var animState: CharacterAnimState
         val fishingActive = liveFishingEngine.isActive
-        if (boatController.isBoating) {
-            input.consumeJump()
-            if (canSimulate) {
-                val camYawRad = Math.toRadians(cameraController.yawDegrees.toDouble()).toFloat()
-                boatController.step(
-                    dtSec = dt,
-                    timeSec = visualTimeSec,
-                    moveX = if (fishingActive) 0f else input.moveX,
-                    moveY = if (fishingActive) 0f else input.moveY,
-                    cameraYawRadians = camYawRad,
-                    windMultiplier = windMultiplier,
-                    onWakeRipple = { rx, rz ->
-                        particleRenderer?.spawnRipple(rx, rz, VillageTerrainMath.POND_WATER_Y, maxScale = 1.45f)
-                    },
-                    onPaddleSplash = {
-                        audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.36f, allowPitchJitter = true)
+        when {
+            boatController.isBoating -> {
+                input.consumeJump()
+                if (canSimulate) {
+                    val camYawRad = Math.toRadians(cameraController.yawDegrees.toDouble()).toFloat()
+                    boatController.step(
+                        dtSec = dt,
+                        timeSec = visualTimeSec,
+                        moveX = if (fishingActive) 0f else input.moveX,
+                        moveY = if (fishingActive) 0f else input.moveY,
+                        cameraYawRadians = camYawRad,
+                        windMultiplier = windMultiplier,
+                        onWakeRipple = { rx, rz ->
+                            particleRenderer?.spawnRipple(rx, rz, VillageTerrainMath.POND_WATER_Y, maxScale = 1.45f)
+                        },
+                        onPaddleSplash = {
+                            audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.36f, allowPitchJitter = true)
+                        },
+                    )
+                    worldDirty = true
+                }
+                val boatYawRad = Math.toRadians(boatController.yawDegrees.toDouble()).toFloat()
+                dressingRenderer?.setPondBoatOverride(
+                    active = true,
+                    x = boatController.x,
+                    y = VillageTerrainMath.POND_WATER_Y + boatController.bobYOffset,
+                    z = boatController.z,
+                    yawRad = boatYawRad,
+                    pitchRad = boatController.pitchRad,
+                    rollRad = boatController.rollRad,
+                )
+                focusX = boatController.x
+                focusY = boatController.seatY
+                focusZ = boatController.z
+                actorYawDegrees = boatController.yawDegrees
+                animState = CharacterAnimState(0f, 0f, true, 0f, visualTimeSec, isSittingInBoat = true)
+            }
+            motorbikeController.isRiding -> {
+                input.consumeJump()
+                if (canSimulate) {
+                    val steerInput = if (bikeSteeringMode == BikeSteeringMode.BUTTONS) {
+                        input.bikeSteerButtons
+                    } else {
+                        input.moveX
+                    }
+                    motorbikeController.step(
+                        dtSec = dt,
+                        throttle = input.bikeThrottle,
+                        brake = input.bikeBrake,
+                        steerInput = steerInput,
+                        colliders = activeColliders,
+                        isRaining = weather == WeatherType.RAINY,
+                        onDustBurst = { dx, dy, dz, isSplash ->
+                            particleRenderer?.spawnBurst(
+                                if (isSplash) FxBurstType.SPLASH else FxBurstType.DIRT,
+                                dx,
+                                dy,
+                                dz,
+                            )
+                        },
+                        onOdometerCheckpoint = {
+                            onBikePoseSaved(
+                                motorbikeController.x,
+                                motorbikeController.z,
+                                motorbikeController.yawDegrees,
+                                motorbikeController.odometerMeters,
+                            )
+                        },
+                    )
+                    worldDirty = true
+                }
+                cameraController.updateBikeTelemetry(motorbikeController.speedRatio, motorbikeController.yawDegrees)
+                focusX = motorbikeController.seatX
+                focusY = motorbikeController.seatY
+                focusZ = motorbikeController.seatZ
+                actorYawDegrees = motorbikeController.yawDegrees
+                animState = CharacterAnimState(
+                    stridePhase = 0f,
+                    speedRatio = 0f,
+                    isGrounded = true,
+                    interactProgress = 0f,
+                    idleTime = visualTimeSec,
+                    isRidingBike = true,
+                    bikeSteerRatio = motorbikeController.steerRatio,
+                    bikeLeanRad = motorbikeController.leanAngleRad,
+                )
+            }
+            else -> {
+                if (!frozen) {
+                    motorbikeController.step(dt, 0f, 0f, 0f, activeColliders, weather == WeatherType.RAINY)
+                }
+                animState = characterController.update(
+                    dt = if (frozen) 0f else dt,
+                    input = input,
+                    cameraYawDegrees = cameraController.yawDegrees,
+                    cameraMode = cameraController.mode,
+                    canMove = canSimulate && !fishingActive,
+                    colliders = activeColliders,
+                    onFootstep = {
+                        val cue = when (VillageTerrainMath.surfaceAt(characterController.posX, characterController.posZ)) {
+                            GroundSurface.WOOD -> AudioCue.SFX_FOOTSTEP_WOOD
+                            GroundSurface.BRICK -> AudioCue.SFX_FOOTSTEP_BRICK
+                            GroundSurface.MUD -> AudioCue.SFX_FOOTSTEP_MUD
+                            GroundSurface.GRASS -> AudioCue.SFX_FOOTSTEP_GRASS
+                        }
+                        audioManager.triggerCue(cue)
                     },
                 )
-                worldDirty = true
+                focusX = characterController.posX
+                focusY = characterController.posY
+                focusZ = characterController.posZ
+                actorYawDegrees = characterController.yawDegrees
             }
-            val boatYawRad = Math.toRadians(boatController.yawDegrees.toDouble()).toFloat()
-            dressingRenderer?.setPondBoatOverride(
-                active = true,
-                x = boatController.x,
-                y = VillageTerrainMath.POND_WATER_Y + boatController.bobYOffset,
-                z = boatController.z,
-                yawRad = boatYawRad,
-                pitchRad = boatController.pitchRad,
-                rollRad = boatController.rollRad,
-            )
-            focusX = boatController.x
-            focusY = boatController.seatY
-            focusZ = boatController.z
-            actorYawDegrees = boatController.yawDegrees
-            animState = CharacterAnimState(0f, 0f, true, 0f, visualTimeSec, isSittingInBoat = true)
-        } else {
-            animState = characterController.update(
-                dt = if (frozen) 0f else dt,
-                input = input,
-                cameraYawDegrees = cameraController.yawDegrees,
-                cameraMode = cameraController.mode,
-                canMove = canSimulate && !fishingActive,
-                colliders = activeColliders,
-                onFootstep = {
-                    val cue = when (VillageTerrainMath.surfaceAt(characterController.posX, characterController.posZ)) {
-                        GroundSurface.WOOD -> AudioCue.SFX_FOOTSTEP_WOOD
-                        GroundSurface.BRICK -> AudioCue.SFX_FOOTSTEP_BRICK
-                        GroundSurface.MUD -> AudioCue.SFX_FOOTSTEP_MUD
-                        GroundSurface.GRASS -> AudioCue.SFX_FOOTSTEP_GRASS
-                    }
-                    audioManager.triggerCue(cue)
-                },
-            )
-            focusX = characterController.posX
-            focusY = characterController.posY
-            focusZ = characterController.posZ
-            actorYawDegrees = characterController.yawDegrees
         }
 
         if (canSimulate && liveFishingEngine.isActive) {
@@ -1065,6 +1348,9 @@ class FilamentVillageEngine(
             playerZ = focusZ,
             colliders = activeColliders,
         )
+        if (abs(cameraController.currentFovDegrees - lastAppliedFovDegrees) > 0.08f) {
+            updateCameraProjection()
+        }
         cam.lookAt(
             pose.eyeX.toDouble(),
             pose.eyeY.toDouble(),
@@ -1100,7 +1386,7 @@ class FilamentVillageEngine(
             syncStaticPlayerTransform(eng, scn, focusX, focusY, focusZ, actorYawDegrees, !pose.hideFullCharacter)
         }
 
-        val showHeldTool = isGameplayActive && !isPhotoModeActive && !liveFishingEngine.isActive
+        val showHeldTool = isGameplayActive && !isPhotoModeActive && !liveFishingEngine.isActive && !motorbikeController.isRiding
         heldToolRenderer?.let { htr ->
             runCatching {
                 htr.update(
@@ -1125,7 +1411,7 @@ class FilamentVillageEngine(
                 lfr.update(
                     fishing = liveFishingEngine,
                     selectedToolId = selectedToolId,
-                    isGameplayActive = isGameplayActive && !isPhotoModeActive,
+                    isGameplayActive = isGameplayActive && !isPhotoModeActive && !motorbikeController.isRiding,
                     animator = characterAnimator,
                     hideFullCharacter = pose.hideFullCharacter,
                     cameraPose = pose,
@@ -1196,6 +1482,8 @@ class FilamentVillageEngine(
             }
             farmPlotRenderer?.stepWind(visualTimeSec, windMultiplier, pose.eyeX, pose.eyeZ, lodProfile)
         }
+        motorbikeRenderer?.update(motorbikeController, pose.eyeX, pose.eyeZ, graphicsQuality, nightGlow)
+        dressingRenderer?.setReservedExternalLights(if (motorbikeRenderer?.isSpotLightActive == true) 1 else 0)
         dressingRenderer?.step(dt, timeOfDayMinutes, weather, frozen)
         lodManager?.update(dt, pose.eyeX, pose.eyeZ, graphicsQuality)
 
@@ -1218,6 +1506,11 @@ class FilamentVillageEngine(
         particleRenderer?.step(dt, windMultiplier, lighting.isRaining, frozen)
         updateRain(eng, scn, if (frozen) 0f else dt, lighting.isRaining, pose.eyeX, pose.eyeY, pose.eyeZ)
         audioManager.updateAmbience(dt, timeOfDayMinutes, weather)
+        audioManager.updateBikeEngine(
+            active = motorbikeController.isRiding && canSimulate,
+            rpmPitch = motorbikeController.enginePitch,
+            volumeScale = motorbikeController.engineVolume,
+        )
         if (!frozen) {
             ambientAnimalScheduler.step(
                 dtSeconds = dt,
@@ -1231,10 +1524,14 @@ class FilamentVillageEngine(
 
         val prevTarget = currentTargetedSubCell
         val prevCanCast = currentCanCastFishingRod
-        currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive &&
+        val prevNearBike = currentIsNearBike
+        currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive && !motorbikeController.isRiding &&
             LiveFishingEngine.canStartFishing(focusX, focusZ, boatController.isBoating)
+        currentIsNearBike = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
+            !liveFishingEngine.isActive &&
+            motorbikeController.canMountFrom(characterController.posX, characterController.posZ)
 
-        if (canSimulate && !boatController.isBoating && !liveFishingEngine.isActive) {
+        if (canSimulate && !boatController.isBoating && !motorbikeController.isRiding && !liveFishingEngine.isActive) {
             val zone = characterController.findNearestInteractable()
             val walkNpcId = npcController.findNearestWalkingNpcId(
                 characterController.posX,
@@ -1268,7 +1565,7 @@ class FilamentVillageEngine(
             input.consumeInteract()
             currentTargetedSubCell = null
             farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
-            if (!isGameplayActive || boatController.isBoating) {
+            if (!isGameplayActive || boatController.isBoating || motorbikeController.isRiding) {
                 currentInteractable = null
                 currentNearbyNpcId = null
                 farmPlotRenderer?.setHighlightedPlot(null)
@@ -1276,7 +1573,8 @@ class FilamentVillageEngine(
         }
         val targetChanged = prevTarget?.plotId != currentTargetedSubCell?.plotId ||
             prevTarget?.cellIndex != currentTargetedSubCell?.cellIndex ||
-            prevCanCast != currentCanCastFishingRod
+            prevCanCast != currentCanCastFishingRod ||
+            prevNearBike != currentIsNearBike
 
         fpsFrames += 1
         fpsTimer += dt
@@ -1287,7 +1585,8 @@ class FilamentVillageEngine(
         }
 
         hudEmitAccumulator += dt
-        if (targetChanged || hudEmitAccumulator >= 0.16f) {
+        val hudInterval = if (motorbikeController.isRiding) 0.10f else 0.16f
+        if (targetChanged || hudEmitAccumulator >= hudInterval) {
             hudEmitAccumulator = 0f
             emitHudSnapshot()
         }
@@ -1710,6 +2009,9 @@ class FilamentVillageEngine(
                 particleRenderer = VillageParticleRenderer(eng, scn, loader).also { pr ->
                     pr.applyLodProfile(initialLodProfile)
                 }
+                motorbikeRenderer = runCatching { MotorbikeRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "MotorbikeRenderer init skipped", it) }
+                    .getOrNull()
             }
             SceneLoadStage.CHARACTERS -> {
                 // Rain streak overlay, playable villager, and 5 villager NPCs (7 GLBs)
@@ -1764,6 +2066,20 @@ class FilamentVillageEngine(
                 }
                 pendingAnimals?.let { animals ->
                     animalAndFishRenderer?.syncAnimals(animals)
+                }
+                if (!motorbikeController.isRiding) {
+                    val savedBike = pendingBikeState
+                    if (savedBike != null) {
+                        motorbikeController.syncFromEntity(savedBike, activeColliders)
+                    } else {
+                        motorbikeController.placeSafelyAt(
+                            motorbikeController.x,
+                            motorbikeController.z,
+                            motorbikeController.yawDegrees,
+                            activeColliders,
+                        )
+                    }
+                    motorbikeRenderer?.setColor(motorbikeController.colorId)
                 }
                 lastAppliedWetness = -1f
                 applyEffectiveGraphicsQuality()
@@ -2113,12 +2429,30 @@ class FilamentVillageEngine(
                 nearbyInteractable = currentInteractable,
                 nearbyNpcId = currentNearbyNpcId,
                 isRunning = input.isRunToggled,
-                isGrounded = characterController.isGrounded || boatController.isBoating,
+                isGrounded = characterController.isGrounded || boatController.isBoating || motorbikeController.isRiding,
                 isBoating = boatController.isBoating,
                 activeCameraMode = cameraController.mode,
                 fpsEstimate = lastFps,
                 targetedSubCell = currentTargetedSubCell,
                 canCastFishingRod = currentCanCastFishingRod,
+                isRidingBike = motorbikeController.isRiding,
+                isNearBike = currentIsNearBike,
+                bikeSpeedKmh = motorbikeController.speedKmh,
+                bikeGear = motorbikeController.gear,
+                bikeHeadlightOn = motorbikeController.headlightOn,
+                bikeOdometerMeters = motorbikeController.odometerMeters,
+                bikeX = motorbikeController.x,
+                bikeZ = motorbikeController.z,
+                npcDots = buildList(npcController.count) {
+                    for (i in 0 until npcController.count) {
+                        val nx = npcController.posX[i]
+                        val nz = npcController.posZ[i]
+                        if (nx.isFinite() && nz.isFinite()) {
+                            val def = npcController.npcs[i]
+                            add(MinimapNpcDot(id = def.id, x = nx, z = nz, isStationary = def.isStationary))
+                        }
+                    }
+                },
             )
         )
     }
@@ -2154,6 +2488,7 @@ class FilamentVillageEngine(
         sunHighShadows = false
         colorGradingQuality = null
         if (scn != null) {
+            runCatching { motorbikeRenderer?.destroy() }
             runCatching { celestialRenderer?.destroy() }
             runCatching { particleRenderer?.destroy() }
             runCatching { dressingRenderer?.destroy() }
@@ -2163,6 +2498,8 @@ class FilamentVillageEngine(
             runCatching { scn.indirectLight = null }
             runCatching { scn.skybox = null }
         }
+        audioManager.stopBikeEngine()
+        motorbikeRenderer = null
         celestialRenderer = null
         particleRenderer = null
         dressingRenderer = null

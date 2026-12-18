@@ -27,6 +27,9 @@ data class CharacterAnimState(
     val actionAnim: CharacterActionAnim = CharacterActionAnim.NONE,
     val actionProgress: Float = 0f,
     val isSittingInBoat: Boolean = false,
+    val isRidingBike: Boolean = false,
+    val bikeSteerRatio: Float = 0f,
+    val bikeLeanRad: Float = 0f,
 )
 
 /**

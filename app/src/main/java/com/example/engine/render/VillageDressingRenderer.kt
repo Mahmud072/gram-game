@@ -45,6 +45,7 @@ class VillageDressingRenderer(
     private val pointLightEntities: IntArray
     private val pointLightInScene: BooleanArray
     private var maxAllowedPointLights: Int = 3
+    private var reservedExternalLights: Int = 0
 
     private var elapsedSec: Float = 0f
     private var lastAppliedGlow: Float = -1f
@@ -179,13 +180,29 @@ class VillageDressingRenderer(
 
     fun applyLodProfile(profile: LodProfile) {
         maxAllowedPointLights = profile.maxNightPointLights.coerceIn(0, pointLightEntities.size)
-        for (i in maxAllowedPointLights until pointLightEntities.size) {
+        trimExcessPointLights()
+        lastAppliedGlow = -1f
+    }
+
+    fun setReservedExternalLights(count: Int) {
+        val clamped = count.coerceIn(0, 1)
+        if (clamped == reservedExternalLights) return
+        reservedExternalLights = clamped
+        trimExcessPointLights()
+        lastAppliedGlow = -1f
+    }
+
+    private fun effectivePointLightBudget(): Int =
+        (maxAllowedPointLights - reservedExternalLights).coerceAtLeast(0)
+
+    private fun trimExcessPointLights() {
+        val budget = effectivePointLightBudget()
+        for (i in budget until pointLightEntities.size) {
             if (pointLightInScene[i]) {
                 runCatching { scene.removeEntity(pointLightEntities[i]) }
                 pointLightInScene[i] = false
             }
         }
-        lastAppliedGlow = -1f
     }
 
     fun setMainHouseLevel(level: Int) {
@@ -280,9 +297,10 @@ class VillageDressingRenderer(
         }
 
         val lm = engine.lightManager
+        val budget = effectivePointLightBudget()
         for (i in pointLightEntities.indices) {
             val entity = pointLightEntities[i]
-            val shouldEnable = active && i < maxAllowedPointLights
+            val shouldEnable = active && i < budget
             if (shouldEnable != pointLightInScene[i]) {
                 pointLightInScene[i] = shouldEnable
                 if (shouldEnable) scene.addEntity(entity) else runCatching { scene.removeEntity(entity) }

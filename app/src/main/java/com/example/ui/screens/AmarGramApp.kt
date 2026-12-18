@@ -7,7 +7,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -182,7 +186,12 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         )
                         else -> {
                             // Back button during active gameplay opens Pause instead of exiting abruptly
-                            if (state.overlay == OverlayScreen.PLAYING && state.liveFishing == null) {
+                            if (state.overlay == OverlayScreen.PLAYING &&
+                                !state.isExpandedMapOpen &&
+                                !state.isSmartphoneOpen &&
+                                state.liveFishing == null &&
+                                !state.hud.isRidingBike
+                            ) {
                                 BackHandler(onBack = viewModel::openPause)
                             }
 
@@ -233,6 +242,17 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onReleaseFarmTool = viewModel::releaseFarmTool,
                         onFishingButtonHeld = viewModel::setFishingButtonHeld,
                         onCancelLiveFishing = viewModel::cancelLiveFishing,
+                        bikeSteeringMode = state.settings.bikeSteeringMode,
+                        onMountBike = viewModel::mountBike,
+                        onDismountBike = viewModel::dismountBike,
+                        onHonkBike = viewModel::honkBikeHorn,
+                        onToggleBikeHeadlight = viewModel::toggleBikeHeadlight,
+                        onSlowDownToDismount = viewModel::onBikeDismountRejected,
+                        showMinimap = state.settings.showMinimap,
+                        activeWaypointId = state.activeWaypointId,
+                        onOpenExpandedMap = viewModel::openExpandedMap,
+                        onClearWaypoint = viewModel::clearWaypoint,
+                        onToggleSmartphone = viewModel::toggleSmartphone,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -249,11 +269,13 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onLanguageChange = viewModel::setLanguage,
                         onGraphicsChange = viewModel::setGraphicsQuality,
                         onCameraModeChange = viewModel::setCameraMode,
+                        onBikeSteeringModeChange = viewModel::setBikeSteeringMode,
                         onSensitivityChange = viewModel::setControlSensitivity,
                         onMusicVolumeChange = viewModel::setMusicVolume,
                         onSfxVolumeChange = viewModel::setSfxVolume,
                         onSfxVolumeChangeFinished = viewModel::previewSfxVolume,
                         onToggleHaptics = viewModel::setHapticsEnabled,
+                        onToggleShowMinimap = viewModel::setShowMinimap,
                         customCharacters = state.customCharacters,
                         importingCharacterSlotId = state.importingCharacterSlotId,
                         onImportCustomCharacter = viewModel::importCustomCharacter,
@@ -424,6 +446,64 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     )
                 }
 
+                val showExpandedMap = state.overlay == OverlayScreen.PLAYING &&
+                    state.isExpandedMapOpen &&
+                    state.liveFishing == null
+                AnimatedVisibility(
+                    visible = showExpandedMap,
+                    enter = fadeIn(tween(190)) + scaleIn(initialScale = 0.96f, animationSpec = tween(190)),
+                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.97f, animationSpec = tween(150)),
+                ) {
+                    ExpandedVillageMapOverlay(
+                        hud = state.hud,
+                        cropPlots = state.cropPlots,
+                        animals = state.animals,
+                        buildings = state.buildings,
+                        activeWaypointId = state.activeWaypointId,
+                        isBengali = isBengali,
+                        backEnabled = showExpandedMap,
+                        onSelectWaypoint = viewModel::setActiveWaypoint,
+                        onClearWaypoint = viewModel::clearWaypoint,
+                        onClose = viewModel::closeExpandedMap,
+                    )
+                }
+
+                val showSmartphone = state.overlay == OverlayScreen.PLAYING &&
+                    state.isSmartphoneOpen &&
+                    state.liveFishing == null &&
+                    !state.hud.isRidingBike &&
+                    !state.isExpandedMapOpen
+                AnimatedVisibility(
+                    visible = showSmartphone,
+                    enter = slideInHorizontally(animationSpec = tween(190)) { it / 2 } + fadeIn(tween(190)),
+                    exit = slideOutHorizontally(animationSpec = tween(150)) { it / 2 } + fadeOut(tween(150)),
+                ) {
+                    SmartphoneOverlay(
+                        activeApp = state.smartphoneApp,
+                        hud = state.hud,
+                        bike = state.bike,
+                        cropPlots = state.cropPlots,
+                        animals = state.animals,
+                        buildings = state.buildings,
+                        missions = state.missions,
+                        inventory = state.inventory,
+                        claimableMissionCount = state.claimableMissionCount,
+                        activeWaypointId = state.activeWaypointId,
+                        isBengali = isBengali,
+                        backEnabled = showSmartphone,
+                        onSelectApp = viewModel::selectSmartphoneApp,
+                        onBack = viewModel::navigateSmartphoneBack,
+                        onClose = viewModel::closeSmartphone,
+                        onOpenFullMap = viewModel::openExpandedMap,
+                        onSelectWaypoint = viewModel::setActiveWaypoint,
+                        onClearWaypoint = viewModel::clearWaypoint,
+                        onCallBike = viewModel::callBike,
+                        onSelectBikeColor = viewModel::setBikeColor,
+                        onClaimMission = viewModel::claimMission,
+                        onOpenPhotoMode = viewModel::openPhotoMode,
+                    )
+                }
+
                 val morningSummary = state.morningSummary
                 if (morningSummary != null && state.overlay == OverlayScreen.PLAYING) {
                     MorningSummaryOverlay(
@@ -454,10 +534,17 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     )
                 }
 
-                val popupTopOffsetDp = if (state.toast != null) {
-                    if (state.overlay == OverlayScreen.PLAYING) 108 else 52
-                } else {
-                    if (state.overlay == OverlayScreen.PLAYING) 66 else 10
+                val waypointChipVisible = state.overlay == OverlayScreen.PLAYING &&
+                    state.activeWaypointId.isNotEmpty() &&
+                    state.liveFishing == null &&
+                    !state.isExpandedMapOpen
+                val popupTopOffsetDp = when {
+                    state.toast != null && state.overlay == OverlayScreen.PLAYING && waypointChipVisible -> 146
+                    state.toast != null && state.overlay == OverlayScreen.PLAYING -> 108
+                    state.toast != null -> 52
+                    state.overlay == OverlayScreen.PLAYING && waypointChipVisible -> 106
+                    state.overlay == OverlayScreen.PLAYING -> 66
+                    else -> 10
                 }
                 FloatingPopupsOverlay(
                     popups = state.floatingPopups,
@@ -467,10 +554,11 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     }
 
                     // Non-intrusive top-center status toast visible on all screens including recovery/error overlays
-                    val toastTopPadding = if (state.isRendererReady && state.overlay == OverlayScreen.PLAYING) {
-                        66.dp
-                    } else {
-                        10.dp
+                    val toastTopPadding = when {
+                        state.isRendererReady && state.overlay == OverlayScreen.PLAYING &&
+                            state.activeWaypointId.isNotEmpty() && state.liveFishing == null && !state.isExpandedMapOpen -> 106.dp
+                        state.isRendererReady && state.overlay == OverlayScreen.PLAYING -> 66.dp
+                        else -> 10.dp
                     }
                     AnimatedVisibility(
                         visible = state.toast != null,

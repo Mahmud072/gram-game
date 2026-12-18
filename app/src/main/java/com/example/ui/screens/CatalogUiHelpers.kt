@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.example.R
 import com.example.data.db.AnimalType
+import com.example.data.db.BikeColors
 import com.example.data.db.CropType
 import com.example.data.db.ItemCategory
 import com.example.domain.BangladeshSeason
@@ -39,6 +40,7 @@ import com.example.domain.MissionIds
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PhotoFilter
 import com.example.domain.UiToast
+import com.example.domain.WaypointIds
 import com.example.domain.formatNumberLocalized
 
 @StringRes
@@ -452,5 +454,52 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
     UiToast.NeedWaterToFish -> stringResource(R.string.toast_need_water_to_fish)
     UiToast.LineSnapped -> stringResource(R.string.toast_line_snapped)
     UiToast.BiteMissed -> stringResource(R.string.toast_bite_missed)
+    UiToast.MountedBike -> stringResource(R.string.toast_mounted_bike)
+    UiToast.DismountedBike -> stringResource(R.string.toast_dismounted_bike)
+    UiToast.SlowDownToDismount -> stringResource(R.string.toast_slow_down_dismount)
+    UiToast.BikeHeadlightOn -> stringResource(R.string.toast_bike_headlight_on)
+    UiToast.BikeHeadlightOff -> stringResource(R.string.toast_bike_headlight_off)
+    is UiToast.WaypointSet -> stringResource(
+        R.string.toast_waypoint_set,
+        stringResource(waypointNameRes(toast.waypointId)),
+    )
+    UiToast.WaypointCleared -> stringResource(R.string.toast_waypoint_cleared)
+    is UiToast.WaypointArrived -> stringResource(
+        R.string.toast_waypoint_arrived,
+        stringResource(waypointNameRes(toast.waypointId)),
+    )
+    UiToast.BikeRecalledNearby -> stringResource(R.string.toast_bike_recalled_nearby)
+    UiToast.BikeRecalledCourtyard -> stringResource(R.string.toast_bike_recalled_courtyard)
+    UiToast.BikeAlreadyNearby -> stringResource(R.string.toast_bike_already_nearby)
+    UiToast.BikeCallOnBoat -> stringResource(R.string.toast_bike_call_on_boat)
+    UiToast.BikeCallAlreadyRiding -> stringResource(R.string.toast_bike_call_already_riding)
+    is UiToast.BikeColorChanged -> stringResource(
+        R.string.toast_bike_color_changed,
+        stringResource(bikeColorNameRes(toast.colorId)),
+    )
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
+}
+
+@StringRes
+fun waypointNameRes(waypointId: String): Int = when (waypointId) {
+    WaypointIds.BIKE -> R.string.waypoint_bike
+    WaypointIds.HOME -> R.string.waypoint_home
+    WaypointIds.KITCHEN -> R.string.waypoint_kitchen
+    WaypointIds.FARMLAND -> R.string.waypoint_farmland
+    WaypointIds.POND -> R.string.waypoint_pond
+    WaypointIds.CHICKEN_SHELTER -> R.string.waypoint_chicken_shelter
+    WaypointIds.COW_SHED -> R.string.waypoint_cow_shed
+    WaypointIds.TEA_STALL -> R.string.waypoint_tea_stall
+    WaypointIds.MARKET -> R.string.waypoint_market
+    WaypointIds.MOSQUE -> R.string.waypoint_mosque
+    WaypointIds.SCHOOL -> R.string.waypoint_school
+    else -> R.string.waypoint_home
+}
+
+@StringRes
+fun bikeColorNameRes(colorId: String): Int = when (BikeColors.normalize(colorId)) {
+    BikeColors.COBALT -> R.string.bike_color_cobalt
+    BikeColors.OBSIDIAN -> R.string.bike_color_obsidian
+    BikeColors.EMERALD -> R.string.bike_color_emerald
+    else -> R.string.bike_color_crimson
 }

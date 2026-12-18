@@ -17,6 +17,18 @@ class TouchInputState {
     @Volatile
     var sensitivity: Float = 1.0f
 
+    @Volatile
+    var bikeThrottle: Float = 0f
+        private set
+
+    @Volatile
+    var bikeBrake: Float = 0f
+        private set
+
+    @Volatile
+    var bikeSteerButtons: Float = 0f
+        private set
+
     private var pendingLookDx: Float = 0f
     private var pendingLookDy: Float = 0f
     private var jumpRequested: Boolean = false
@@ -31,6 +43,24 @@ class TouchInputState {
     fun clearJoystick() {
         moveX = 0f
         moveY = 0f
+    }
+
+    fun setBikeThrottle(value: Float) {
+        bikeThrottle = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+    }
+
+    fun setBikeBrake(value: Float) {
+        bikeBrake = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+    }
+
+    fun setBikeSteerButtons(value: Float) {
+        bikeSteerButtons = if (value.isFinite()) value.coerceIn(-1f, 1f) else 0f
+    }
+
+    fun clearBikeInputs() {
+        bikeThrottle = 0f
+        bikeBrake = 0f
+        bikeSteerButtons = 0f
     }
 
     fun addLookDelta(dxPixels: Float, dyPixels: Float) {
@@ -77,6 +107,7 @@ class TouchInputState {
 
     fun clearTransient() {
         clearJoystick()
+        clearBikeInputs()
         synchronized(lock) {
             pendingLookDx = 0f
             pendingLookDy = 0f

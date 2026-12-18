@@ -23,6 +23,14 @@ data class PlayerEntity(
     val lastWellRefreshDay: Int = 0,
     @ColumnInfo(defaultValue = "0")
     val lastMosqueRestDay: Int = 0,
+    @ColumnInfo(defaultValue = "")
+    val activeWaypointId: String = "",
+    @ColumnInfo(defaultValue = "")
+    val petType: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val petLastFedDay: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val petLastPetDay: Int = 0,
 ) {
     companion object {
         const val SINGLETON_ID = 1
@@ -159,6 +167,10 @@ data class GameSettingsEntity(
     val controlSensitivity: Float = 1.0f,
     @ColumnInfo(defaultValue = "1")
     val hapticsEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "JOYSTICK")
+    val bikeSteeringMode: String = BikeSteeringMode.JOYSTICK,
+    @ColumnInfo(defaultValue = "1")
+    val showMinimap: Boolean = true,
 ) {
     companion object {
         const val SINGLETON_ID = 1
@@ -173,3 +185,44 @@ data class NpcRelationshipEntity(
     val lastGiftDay: Int = 0,
     val totalGiftsGiven: Int = 0,
 )
+
+object VehicleIds {
+    const val BIKE_COMMUTER_125 = "bike_commuter_125"
+}
+
+object BikeColors {
+    const val CRIMSON = "crimson"
+    const val COBALT = "cobalt"
+    const val OBSIDIAN = "obsidian"
+    const val EMERALD = "emerald"
+
+    val ALL: List<String> = listOf(CRIMSON, COBALT, OBSIDIAN, EMERALD)
+
+    fun normalize(raw: String?): String = if (raw in ALL) raw!! else CRIMSON
+}
+
+object BikeSteeringMode {
+    const val JOYSTICK = "JOYSTICK"
+    const val BUTTONS = "BUTTONS"
+
+    fun normalize(raw: String?): String = if (raw == BUTTONS) BUTTONS else JOYSTICK
+}
+
+@Entity(tableName = "vehicle_state")
+data class VehicleStateEntity(
+    @PrimaryKey val vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    val posX: Float = DEFAULT_BIKE_X,
+    val posZ: Float = DEFAULT_BIKE_Z,
+    val yawDegrees: Float = DEFAULT_BIKE_YAW_DEGREES,
+    val fuelPercent: Float = 100.0f,
+    val colorId: String = BikeColors.CRIMSON,
+    val odometerMeters: Double = 0.0,
+    val headlightOn: Boolean = false,
+    val isUnlocked: Boolean = true,
+) {
+    companion object {
+        const val DEFAULT_BIKE_X = 1.2f
+        const val DEFAULT_BIKE_Z = 20.0f
+        const val DEFAULT_BIKE_YAW_DEGREES = 180.0f
+    }
+}

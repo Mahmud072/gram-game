@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৭ · বাস্তব চাষ ও মাছ ধরা</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৮ · ইন-গেম স্মার্টফোন</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">আমার গ্রাম সম্পর্কে</string>
-    <string name="about_version">সংস্করণ ০.৭.০-m7a (মাইলস্টোন ৭ · বাস্তব চাষ ও মাছ ধরা)</string>
+    <string name="about_version">সংস্করণ ০.৮.২-m8c (মাইলস্টোন ৮ · ইন-গেম স্মার্টফোন)</string>
     <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
     <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
     <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
     <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
-    <string name="about_assets_note">বর্তমান সব ৯৭টি স্টার্টার .glb মডেল (নতুন ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ১৭টি অফলাইন .ogg অডিও নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
+    <string name="about_assets_note">বর্তমান সব ১০২টি স্টার্টার .glb মডেল (৫টি ১২৫ সিসি কমিউটার মোটরসাইকেল অংশ — ফ্রেম, হ্যান্ডেলবার ফর্ক, চাকা, স্ট্যান্ড ও হেডলাইট বিম — ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ২০টি অফলাইন .ogg অডিও (১২৫ সিসি ইঞ্জিন, স্টার্টার ও হর্নসহ) নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
@@ -759,4 +759,128 @@
     <string name="fishing_meter_catch">মাছ</string>
     <string name="cd_fishing_cancel">মাছ ধরা বাতিল করুন</string>
     <string name="cd_fishing_action">ছিপ নিয়ন্ত্রণ: %1$s</string>
+
+    <!-- Motorbike (Milestone 8 · Step 1) -->
+    <string name="bike_action_mount">বাইকে উঠুন</string>
+    <string name="bike_action_dismount">নামুন</string>
+    <string name="bike_btn_gas">পিকআপ</string>
+    <string name="bike_btn_brake">ব্রেক</string>
+    <string name="bike_btn_horn">হর্ন</string>
+    <string name="bike_btn_light">লাইট</string>
+    <string name="bike_unit_kmh">কিমি/ঘ</string>
+    <string name="bike_unit_km">%1$s কিমি</string>
+    <string name="bike_gear_neutral">N</string>
+    <string name="bike_gear_format">G%1$s</string>
+    <string name="settings_bike_steering">বাইক স্টিয়ারিং</string>
+    <string name="settings_bike_steer_joystick">জয়স্টিক</string>
+    <string name="settings_bike_steer_buttons">বাম / ডান বাটন</string>
+    <string name="toast_mounted_bike">বাইক স্টার্ট হয়েছে! চালাতে পিকআপ ধরে রাখুন।</string>
+    <string name="toast_dismounted_bike">বাইক নিরাপদে পার্ক করা হয়েছে।</string>
+    <string name="toast_slow_down_dismount">নামার আগে গতি কমান।</string>
+    <string name="toast_bike_headlight_on">হেডলাইট চালু হয়েছে।</string>
+    <string name="toast_bike_headlight_off">হেডলাইট বন্ধ হয়েছে।</string>
+    <string name="cd_bike_gas">গতি বাড়াতে ধরে রাখুন</string>
+    <string name="cd_bike_brake">ব্রেক বা পেছনে নিতে ধরে রাখুন</string>
+    <string name="cd_bike_horn">বাইকের হর্ন বাজান</string>
+    <string name="cd_bike_headlight">হেডলাইট চালু বা বন্ধ করুন</string>
+    <string name="cd_bike_dismount">বাইক থেকে নামুন</string>
+    <string name="cd_bike_steer_left">বামে ঘুরাতে ধরে রাখুন</string>
+    <string name="cd_bike_steer_right">ডানে ঘুরাতে ধরে রাখুন</string>
+    <string name="cd_bike_speedometer">গতি ঘণ্টায় %1$s কিলোমিটার, গিয়ার %2$s, দূরত্ব %3$s কিলোমিটার</string>
+
+    <!-- Minimap & Navigation (Milestone 8 · Step 2) -->
+    <string name="map_compass_north">উ</string>
+    <string name="map_expanded_title">গ্রামের মানচিত্র</string>
+    <string name="map_expanded_subtitle">গন্তব্য ঠিক করতে পিন বা তালিকায় ট্যাপ করুন</string>
+    <string name="map_distance_meters">%1$s মি.</string>
+    <string name="map_active_destination_label">গন্তব্য</string>
+    <string name="map_no_destination">কোনো গন্তব্য নির্ধারিত নয়</string>
+    <string name="map_action_clear">মুছুন</string>
+    <string name="map_action_close">বন্ধ</string>
+    <string name="map_ready_tag">প্রস্তুত</string>
+    <string name="map_legend_you">আপনি</string>
+    <string name="map_legend_bike">বাইক</string>
+    <string name="map_legend_villager">গ্রামবাসী</string>
+    <string name="map_legend_ready">প্রস্তুত</string>
+    <string name="waypoint_bike">আমার বাইক</string>
+    <string name="waypoint_home">বাড়ি</string>
+    <string name="waypoint_kitchen">রান্নাঘর</string>
+    <string name="waypoint_farmland">ফসলের জমি</string>
+    <string name="waypoint_pond">পুকুর ঘাট</string>
+    <string name="waypoint_chicken_shelter">মুরগির ঘর</string>
+    <string name="waypoint_cow_shed">গোয়ালঘর</string>
+    <string name="waypoint_tea_stall">চায়ের দোকান</string>
+    <string name="waypoint_market">বাজার</string>
+    <string name="waypoint_mosque">মসজিদ</string>
+    <string name="waypoint_school">স্কুল</string>
+    <string name="toast_waypoint_set">গন্তব্য নির্ধারিত: %1$s</string>
+    <string name="toast_waypoint_cleared">গন্তব্য বাতিল করা হয়েছে।</string>
+    <string name="toast_waypoint_arrived">%1$s-এ পৌঁছে গেছেন!</string>
+    <string name="settings_show_minimap">মিনিম্যাপ দেখান</string>
+    <string name="settings_show_minimap_desc">উপরের বাম কোণে উত্তর-মুখী গ্রামের মিনিম্যাপ দেখাবে।</string>
+    <string name="cd_minimap_open">বড় গ্রামের মানচিত্র খুলুন</string>
+    <string name="cd_waypoint_clear">গন্তব্য মার্কার মুছুন</string>
+    <string name="cd_waypoint_open_map">গন্তব্য %1$s, %2$s দূরে। মানচিত্র খুলতে ট্যাপ করুন।</string>
+    <string name="cd_map_close">মানচিত্র বন্ধ করুন</string>
+    <string name="cd_map_pin">%1$s, %2$s দূরে</string>
+
+    <!-- ইন-গেম স্মার্টফোন (মাইলস্টোন ৮ ধাপ ৩) -->
+    <string name="phone_title">গ্রামফোন</string>
+    <string name="phone_home_subtitle">দিন %1$s · %2$s</string>
+    <string name="phone_alerts_count">%1$sটি প্রস্তুত</string>
+    <string name="phone_app_map">মানচিত্র</string>
+    <string name="phone_app_map_active">গন্তব্য চালু</string>
+    <string name="phone_app_map_sub">পথ ও চিহ্ন</string>
+    <string name="phone_app_call_bike">বাইক ডাকুন</string>
+    <string name="phone_app_weather">আবহাওয়া</string>
+    <string name="phone_app_market">বাজারদর</string>
+    <string name="phone_app_market_sub">আজকের দাম</string>
+    <string name="phone_app_missions">মিশন</string>
+    <string name="phone_app_missions_sub">কাজ ও খামার</string>
+    <string name="phone_app_garage">গ্যারেজ</string>
+    <string name="phone_bike_model">দেশি কমিউটার ১২৫ সিসি</string>
+    <string name="phone_bike_status_boat">বাইক ডাকার আগে নৌকা থেকে পাড়ে নামুন।</string>
+    <string name="phone_bike_status_nearby">আপনার একদম পাশেই রাখা আছে।</string>
+    <string name="phone_bike_status_parked">আপনার থেকে %1$s দূরে রাখা আছে।</string>
+    <string name="phone_call_bike_action">বাইক কাছে আনুন</string>
+    <string name="phone_pin_bike_action">মানচিত্রে বাইক চিহ্নিত করুন</string>
+    <string name="phone_unpin_bike_action">বাইক চিহ্ন মুছুন</string>
+    <string name="phone_call_bike_hint">আশেপাশের সমতল নিরাপদ জায়গায় বাইক আসবে। জায়গা সংকীর্ণ হলে বাড়ির উঠোনে রেখে দেওয়া হবে।</string>
+    <string name="phone_weather_today">আজ</string>
+    <string name="phone_weather_tomorrow">আগামীকাল</string>
+    <string name="phone_weather_day_after">পরশু</string>
+    <string name="phone_weather_today_meta">%1$s (%2$s/%3$s) · বাকি %4$s</string>
+    <string name="phone_weather_future_meta">দিন %1$s · %2$s</string>
+    <string name="phone_weather_rain_chance">বৃষ্টি %1$s%%</string>
+    <string name="phone_weather_seasons_title">বাংলার ছয় ঋতু</string>
+    <string name="phone_season_crop_bonus">%1$s (+২০%%)</string>
+    <string name="phone_weather_note">পূর্বাভাস প্রতিটি ঋতুর বৃষ্টির সম্ভাবনার ওপর ভিত্তি করে তৈরি। প্রকৃত আবহাওয়া কিছুটা বদলাতে পারে।</string>
+    <string name="phone_market_featured_line">বিশেষ দর (+৩০%%): %1$s</string>
+    <string name="phone_market_tab_buy">কেনা</string>
+    <string name="phone_market_tab_sell">বেচা</string>
+    <string name="phone_market_in_bag">ব্যাগে: %1$s</string>
+    <string name="phone_market_route_action">বাজারের পথ দেখান</string>
+    <string name="phone_ready_alerts_title">খামারে প্রস্তুত</string>
+    <string name="phone_ready_alerts_empty">এই মুহূর্তে সংগ্রহের কিছু প্রস্তুত নেই।</string>
+    <string name="phone_ready_item_format">%1$s প্রস্তুত</string>
+    <string name="phone_mission_claimed_cd">মিশনের পুরস্কার নেওয়া হয়েছে</string>
+    <string name="phone_mission_claim_action">পুরস্কার নিন</string>
+    <string name="phone_garage_paint_title">বাইকের রঙ</string>
+    <string name="phone_garage_light_on">হেডলাইট চালু</string>
+    <string name="phone_garage_light_off">হেডলাইট বন্ধ</string>
+    <string name="phone_garage_open_photo">ফটো মোড খুলুন</string>
+    <string name="bike_color_crimson">গাঢ় লাল</string>
+    <string name="bike_color_cobalt">কোবাল্ট নীল</string>
+    <string name="bike_color_obsidian">কালো</string>
+    <string name="bike_color_emerald">পান্না সবুজ</string>
+    <string name="toast_bike_recalled_nearby">বাইক আপনার কাছে আনা হয়েছে।</string>
+    <string name="toast_bike_recalled_courtyard">জায়গা সংকীর্ণ — বাইক বাড়ির উঠোনে রাখা হয়েছে।</string>
+    <string name="toast_bike_already_nearby">আপনার বাইক ইতিমধ্যেই পাশেই আছে।</string>
+    <string name="toast_bike_call_on_boat">বাইক ডাকার আগে নৌকা থেকে নামুন।</string>
+    <string name="toast_bike_call_already_riding">আপনি ইতিমধ্যেই বাইক চালাচ্ছেন।</string>
+    <string name="toast_bike_color_changed">বাইকের রঙ বদলানো হয়েছে: %1$s</string>
+    <string name="cd_open_phone">ইন-গেম স্মার্টফোন খুলুন</string>
+    <string name="cd_phone_back">ফোনের হোমে ফিরুন</string>
+    <string name="cd_phone_close">স্মার্টফোন বন্ধ করুন</string>
+    <string name="cd_phone_open_full_map">পূর্ণ গ্রামের মানচিত্র খুলুন</string>
 </resources>

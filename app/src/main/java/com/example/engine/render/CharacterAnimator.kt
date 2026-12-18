@@ -245,6 +245,9 @@ class CharacterAnimator(
             actionAnim = anim.actionAnim,
             actionProgress = anim.actionProgress,
             isSittingInBoat = anim.isSittingInBoat,
+            isRidingBike = anim.isRidingBike,
+            bikeSteerRatio = anim.bikeSteerRatio,
+            bikeLeanRad = anim.bikeLeanRad,
         )
     }
 
@@ -262,6 +265,9 @@ class CharacterAnimator(
         actionAnim: CharacterActionAnim = CharacterActionAnim.NONE,
         actionProgress: Float = 0f,
         isSittingInBoat: Boolean = false,
+        isRidingBike: Boolean = false,
+        bikeSteerRatio: Float = 0f,
+        bikeLeanRad: Float = 0f,
     ) {
         val rootInst = tm.getInstance(asset.root)
         if (rootInst != 0) {
@@ -281,7 +287,7 @@ class CharacterAnimator(
         val safeDt = if (dtSec.isFinite()) dtSec.coerceIn(0f, MAX_DT_SEC) else DEFAULT_DT_SEC
 
         if (hasEmbeddedClips) {
-            updateEmbeddedClips(speedRatio, interactProgress, safeDt, isSittingInBoat)
+            updateEmbeddedClips(speedRatio, interactProgress, safeDt, isSittingInBoat || isRidingBike)
             return
         }
 
@@ -299,6 +305,9 @@ class CharacterAnimator(
             actionAnim = actionAnim,
             actionProgress = actionProgress,
             isSittingInBoat = isSittingInBoat,
+            isRidingBike = isRidingBike,
+            bikeSteerRatio = bikeSteerRatio,
+            bikeLeanRad = bikeLeanRad,
         )
     }
 
@@ -383,8 +392,11 @@ class CharacterAnimator(
         actionAnim: CharacterActionAnim = CharacterActionAnim.NONE,
         actionProgress: Float = 0f,
         isSittingInBoat: Boolean = false,
+        isRidingBike: Boolean = false,
+        bikeSteerRatio: Float = 0f,
+        bikeLeanRad: Float = 0f,
     ) {
-        val moveAmt = if (isSittingInBoat) 0f else speedRatio.coerceIn(0f, 1f)
+        val moveAmt = if (isSittingInBoat || isRidingBike) 0f else speedRatio.coerceIn(0f, 1f)
         val runBoost = ((moveAmt - 0.62f) / 0.38f).coerceIn(0f, 1f)
         val strideSin = sin(stridePhase)
         val strideCos = cos(stridePhase)
@@ -542,8 +554,24 @@ class CharacterAnimator(
             CharacterActionAnim.NONE -> Unit
         }
 
-        // Subtle pelvis bob + seated boat drop
+        if (isRidingBike) {
+            val steer = bikeSteerRatio.coerceIn(-1f, 1f)
+            extraTorsoX = 0.26f
+            extraTorsoY = -steer * 0.08f
+            // Starter rig names -X as arm_left (rider's right grip) and +X as arm_right (left grip)
+            leftArmX = -0.92f + steer * 0.14f
+            rightArmX = -0.92f - steer * 0.14f
+            leftArmY = -0.18f
+            rightArmY = 0.18f
+            leftArmZ = -0.18f
+            rightArmZ = 0.18f
+            leftElbowOverride = -0.44f
+            rightElbowOverride = -0.44f
+        }
+
+        // Subtle pelvis bob + seated boat/bike drop
         val bobY = when {
+            isRidingBike -> pelvisBind[1] - 0.30f + breathe * 0.005f
             isSittingInBoat -> pelvisBind[1] - 0.30f + breathe * 0.006f
             isGrounded -> pelvisBind[1] + abs(strideCos) * (0.036f + 0.016f * runBoost) * moveAmt + breathe * 0.007f + extraPelvisY
             else -> pelvisBind[1] + 0.045f + extraPelvisY
@@ -554,9 +582,13 @@ class CharacterAnimator(
             swayX,
             bobY,
             pelvisBind[2] + if (isSittingInBoat) -0.06f else 0f,
-            rotX = if (isSittingInBoat) -0.04f else 0f,
+            rotX = when {
+                isRidingBike -> 0.06f
+                isSittingInBoat -> -0.04f
+                else -> 0f
+            },
             rotY = strideSin * 0.065f * moveAmt,
-            rotZ = -strideSin * 0.025f * moveAmt * legStrideScale,
+            rotZ = if (isRidingBike) bikeLeanRad.coerceIn(-0.35f, 0.35f) * 0.65f else -strideSin * 0.025f * moveAmt * legStrideScale,
         )
 
         // Forward lean + gentle breathing twist in torso, counter-stabilized neck & head
@@ -586,6 +618,12 @@ class CharacterAnimator(
         // Thigh swing + anatomically bent knee (+rotX flexes shin backward -Z)
         val legAmp = (0.64f + 0.20f * runBoost) * moveAmt * legStrideScale
         when {
+            isRidingBike -> {
+                setLocal(legLeft, legLeftBind[0], legLeftBind[1], legLeftBind[2], rotX = -1.02f, rotY = -0.26f)
+                setLocal(legRight, legRightBind[0], legRightBind[1], legRightBind[2], rotX = -1.02f, rotY = 0.26f)
+                setLocal(shinLeft, shinLeftBind[0], shinLeftBind[1], shinLeftBind[2], rotX = 1.24f)
+                setLocal(shinRight, shinRightBind[0], shinRightBind[1], shinRightBind[2], rotX = 1.24f)
+            }
             isSittingInBoat -> {
                 setLocal(legLeft, legLeftBind[0], legLeftBind[1], legLeftBind[2], rotX = -1.32f, rotY = -0.10f)
                 setLocal(legRight, legRightBind[0], legRightBind[1], legRightBind[2], rotX = -1.32f, rotY = 0.10f)

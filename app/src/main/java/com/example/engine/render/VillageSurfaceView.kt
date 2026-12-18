@@ -50,6 +50,11 @@ fun VillageSurfaceView(
             onStartupHealthy = viewModel::onRendererStartupHealthy,
             onLiveFishingChanged = viewModel::onLiveFishingHudChanged,
             onLiveFishingEvent = viewModel::onLiveFishingEvent,
+            onBikePoseSaved = viewModel::onBikePosePersisted,
+            onBikeHeadlightChanged = viewModel::onBikeHeadlightChanged,
+            onBikeDismountRejected = viewModel::onBikeDismountRejected,
+            onBikeRideStateChanged = viewModel::onBikeRideStateChanged,
+            onBikeRecallResult = viewModel::onBikeRecallResult,
         )
     }
 
@@ -98,6 +103,14 @@ fun VillageSurfaceView(
                     EngineCommand.ApproveFishingCast -> villageEngine.approveFishingCast()
                     EngineCommand.RejectFishingCast -> villageEngine.rejectFishingCast()
                     EngineCommand.CancelLiveFishing -> villageEngine.cancelLiveFishing()
+                    is EngineCommand.SyncBikeState -> villageEngine.syncBikeState(cmd.bike)
+                    is EngineCommand.SetBikeSteeringMode -> villageEngine.setBikeSteeringMode(cmd.mode)
+                    EngineCommand.MountBike -> villageEngine.mountBike()
+                    EngineCommand.DismountBike -> villageEngine.dismountBike()
+                    EngineCommand.HonkBikeHorn -> villageEngine.honkBikeHorn()
+                    EngineCommand.ToggleBikeHeadlight -> villageEngine.toggleBikeHeadlight()
+                    is EngineCommand.SetBikeColor -> villageEngine.setBikeColor(cmd.colorId)
+                    EngineCommand.RecallBike -> villageEngine.recallBikeNearPlayer()
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

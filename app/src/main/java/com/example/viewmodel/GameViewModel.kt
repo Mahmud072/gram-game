@@ -19,12 +19,15 @@ import com.example.data.db.AmarGramDatabase
 import com.example.data.db.AnimalEntity
 import com.example.data.db.AnimalType
 import com.example.data.db.AppLanguage
+import com.example.data.db.BikeColors
+import com.example.data.db.BikeSteeringMode
 import com.example.data.db.BuildingEntity
 import com.example.data.db.CameraMode
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.CropPlotEntity
 import com.example.data.db.CropType
 import com.example.data.db.GraphicsQuality
+import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.repository.CookingResult
 import com.example.data.repository.CustomCharacterRepository
@@ -36,6 +39,7 @@ import com.example.data.repository.RodFishCatchResult
 import com.example.data.repository.RodFishStartResult
 import com.example.data.repository.StartupSafetyGuard
 import com.example.domain.AnimalZones
+import com.example.domain.BikeRecallOutcome
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
 import com.example.domain.CharacterActionAnim
@@ -73,11 +77,14 @@ import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
 import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
+import com.example.domain.SmartphoneApp
 import com.example.domain.SubCellAction
 import com.example.domain.SubCellFarmingEngine
 import com.example.domain.TargetedSubCell
 import com.example.domain.UiToast
 import com.example.domain.VillageConstants
+import com.example.domain.WaypointCatalog
+import com.example.domain.WaypointIds
 import com.example.domain.formatNumberLocalized
 import com.example.engine.input.TouchInputState
 import com.example.engine.render.PhotoCaptureHelper
@@ -140,6 +147,14 @@ sealed interface EngineCommand {
     data object ApproveFishingCast : EngineCommand
     data object RejectFishingCast : EngineCommand
     data object CancelLiveFishing : EngineCommand
+    data class SyncBikeState(val bike: VehicleStateEntity) : EngineCommand
+    data class SetBikeSteeringMode(val mode: String) : EngineCommand
+    data object MountBike : EngineCommand
+    data object DismountBike : EngineCommand
+    data object HonkBikeHorn : EngineCommand
+    data object ToggleBikeHeadlight : EngineCommand
+    data class SetBikeColor(val colorId: String) : EngineCommand
+    data object RecallBike : EngineCommand
 }
 
 class GameViewModel(
@@ -182,6 +197,8 @@ class GameViewModel(
     private var lockedRepeatFarmAction: SubCellAction? = null
     private var lastFarmFeedbackMs: Long = 0L
     private var lastObservedDbToolId: String? = null
+    private var lastObservedDbWaypointId: String? = null
+    private var lastObservedDbBikeColor: String? = null
     private var lastReticlePlotId: Int = -1
     private var lastReticleCellIndex: Int = -1
     private var lastReticleStatus: ReticleStatus = ReticleStatus.HIDDEN
@@ -192,6 +209,16 @@ class GameViewModel(
 
         viewModelScope.launch {
             _uiState.map { it.overlay }.distinctUntilChanged().collectLatest { overlay ->
+                val cur = _uiState.value
+                if (overlay != OverlayScreen.PLAYING && (cur.isExpandedMapOpen || cur.isSmartphoneOpen)) {
+                    _uiState.update {
+                        it.copy(
+                            isExpandedMapOpen = false,
+                            isSmartphoneOpen = false,
+                            smartphoneApp = SmartphoneApp.HOME,
+                        )
+                    }
+                }
                 val duck = when (overlay) {
                     OverlayScreen.MAIN_MENU, OverlayScreen.PLAYING, OverlayScreen.PHOTO_MODE -> AudioDuckMode.NORMAL
                     OverlayScreen.SETTINGS -> AudioDuckMode.SETTINGS_PREVIEW
@@ -248,7 +275,11 @@ class GameViewModel(
                 lastLoadedSnapshot = existingSave
                 val initialToolId = existingSave?.player?.selectedToolId?.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
                 val initialSeedCrop = seedCropForTool(initialToolId) ?: CropType.RICE
+                val initialWaypointId = WaypointCatalog.normalizeId(existingSave?.player?.activeWaypointId)
+                val initialBike = existingSave?.bike ?: VehicleStateEntity()
                 lastObservedDbToolId = existingSave?.player?.selectedToolId
+                lastObservedDbWaypointId = existingSave?.player?.activeWaypointId
+                lastObservedDbBikeColor = BikeColors.normalize(initialBike.colorId)
                 _uiState.update {
                     it.copy(
                         isInitialized = true,
@@ -259,9 +290,15 @@ class GameViewModel(
                         energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
                         selectedToolId = initialToolId,
                         selectedSeedCrop = initialSeedCrop,
+                        activeWaypointId = initialWaypointId,
+                        isExpandedMapOpen = false,
+                        isSmartphoneOpen = false,
+                        smartphoneApp = SmartphoneApp.HOME,
                         customCharacters = customOverrides,
+                        bike = initialBike,
                     )
                 }
+                dispatchEngine(EngineCommand.SetBikeSteeringMode(initialSettings.bikeSteeringMode))
                 if (existingSave != null) {
                     lastObservedWeather = existingSave.world.weather
                     dispatchEngine(EngineCommand.LoadSnapshot(existingSave, enterGameplay = false))
@@ -269,6 +306,7 @@ class GameViewModel(
                     dispatchEngine(EngineCommand.ApplyGraphics(initialSettings.graphicsQuality))
                     dispatchEngine(EngineCommand.SetCameraMode(initialSettings.cameraMode, animate = false))
                     dispatchEngine(EngineCommand.SetThirdPersonDistance(initialSettings.thirdPersonDistance))
+                    dispatchEngine(EngineCommand.SyncBikeState(VehicleStateEntity()))
                 }
                 dispatchEngine(EngineCommand.EnterMenuOrbit)
             } catch (ce: CancellationException) {
@@ -288,7 +326,29 @@ class GameViewModel(
                     .collectLatest { settings ->
                         inputState.sensitivity = settings.controlSensitivity
                         audioManager.updateVolumes(settings.musicVolume, settings.sfxVolume)
+                        dispatchEngine(EngineCommand.SetBikeSteeringMode(settings.bikeSteeringMode))
                         _uiState.update { it.copy(settings = settings) }
+                    }
+            }
+            launch {
+                repository.bikeFlow
+                    .catch { reportDatabaseStartupError("bikeFlow", it) }
+                    .collectLatest { bike ->
+                        val dbColor = BikeColors.normalize(bike.colorId)
+                        val colorChangedInDb = dbColor != lastObservedDbBikeColor
+                        if (colorChangedInDb) {
+                            lastObservedDbBikeColor = dbColor
+                        }
+                        var effectiveBike = bike
+                        _uiState.update { state ->
+                            effectiveBike = if (colorChangedInDb) {
+                                bike.copy(colorId = dbColor)
+                            } else {
+                                bike.copy(colorId = BikeColors.normalize(state.bike.colorId))
+                            }
+                            state.copy(bike = effectiveBike)
+                        }
+                        lastLoadedSnapshot = lastLoadedSnapshot?.copy(bike = effectiveBike)
                     }
             }
             launch {
@@ -308,14 +368,25 @@ class GameViewModel(
                             if (toolChangedInDb) {
                                 lastObservedDbToolId = dbTool
                             }
+                            val dbWaypointRaw = player.activeWaypointId
+                            val waypointChangedInDb = dbWaypointRaw != lastObservedDbWaypointId
+                            if (waypointChangedInDb) {
+                                lastObservedDbWaypointId = dbWaypointRaw
+                            }
                             _uiState.update { state ->
                                 val nextTool = if (toolChangedInDb) dbTool else state.selectedToolId
                                 val nextSeed = seedCropForTool(nextTool) ?: state.selectedSeedCrop
+                                val nextWaypoint = if (waypointChangedInDb) {
+                                    WaypointCatalog.normalizeId(dbWaypointRaw)
+                                } else {
+                                    state.activeWaypointId
+                                }
                                 state.copy(
                                     moneyTaka = player.moneyTaka,
                                     energyCondition = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
                                     selectedToolId = nextTool,
                                     selectedSeedCrop = nextSeed,
+                                    activeWaypointId = nextWaypoint,
                                 )
                             }
                             if (toolChangedInDb) {
@@ -429,14 +500,17 @@ class GameViewModel(
             onCommand(EngineCommand.ApplyGraphics(snapshot.settings.graphicsQuality))
             onCommand(EngineCommand.SetCameraMode(snapshot.settings.cameraMode, animate = false))
             onCommand(EngineCommand.SetThirdPersonDistance(snapshot.settings.thirdPersonDistance))
+            onCommand(EngineCommand.SetBikeSteeringMode(snapshot.settings.bikeSteeringMode))
             val saved = lastLoadedSnapshot
             if (saved != null) {
                 onCommand(
                     EngineCommand.LoadSnapshot(
-                        snapshot = saved.copy(settings = snapshot.settings),
+                        snapshot = saved.copy(settings = snapshot.settings, bike = snapshot.bike),
                         enterGameplay = snapshot.overlay != OverlayScreen.MAIN_MENU,
                     )
                 )
+            } else {
+                onCommand(EngineCommand.SyncBikeState(snapshot.bike))
             }
             when (snapshot.overlay) {
                 OverlayScreen.MAIN_MENU -> onCommand(EngineCommand.EnterMenuOrbit)
@@ -612,6 +686,26 @@ class GameViewModel(
         val prevWeather = lastObservedWeather
         lastObservedWeather = snapshot.weather
         _uiState.update { it.copy(hud = snapshot) }
+        val current = _uiState.value
+        val activeWaypoint = current.activeWaypointId
+        if (activeWaypoint.isNotEmpty() && current.overlay == OverlayScreen.PLAYING) {
+            if (activeWaypoint == WaypointIds.BIKE && snapshot.isRidingBike) {
+                clearActiveWaypointInternal(showClearedToast = false, arrivedWaypointId = null)
+            } else {
+                val resolved = WaypointCatalog.resolve(
+                    id = activeWaypoint,
+                    playerX = snapshot.posX,
+                    playerZ = snapshot.posZ,
+                    bikeX = snapshot.bikeX,
+                    bikeZ = snapshot.bikeZ,
+                    isRidingBike = snapshot.isRidingBike,
+                    activeId = activeWaypoint,
+                )
+                if (resolved != null && WaypointCatalog.hasArrived(resolved.distanceMeters)) {
+                    clearActiveWaypointInternal(showClearedToast = false, arrivedWaypointId = activeWaypoint)
+                }
+            }
+        }
         refreshSubCellReticle(_uiState.value)
         if (prevWeather != WeatherType.RAINY && snapshot.weather == WeatherType.RAINY && _uiState.value.hasActiveSave) {
             viewModelScope.launch {
@@ -622,7 +716,7 @@ class GameViewModel(
 
     fun onInteractTriggered(zone: InteractableZone) {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
-        if (_uiState.value.liveFishing != null) return
+        if (_uiState.value.liveFishing != null || _uiState.value.hud.isRidingBike) return
         when (zone.type) {
             InteractableType.MARKET_STALL -> openMarket()
             InteractableType.KITCHEN -> openKitchen()
@@ -678,6 +772,9 @@ class GameViewModel(
                     it.copy(
                         overlay = OverlayScreen.INTERACT,
                         activeInteractable = zone,
+                        isExpandedMapOpen = false,
+                        isSmartphoneOpen = false,
+                        smartphoneApp = SmartphoneApp.HOME,
                     )
                 }
             }
@@ -685,7 +782,7 @@ class GameViewModel(
     }
 
     fun openPlotSheet(plotId: Int) {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
@@ -693,6 +790,9 @@ class GameViewModel(
             it.copy(
                 overlay = OverlayScreen.FARM_PLOT,
                 selectedPlotId = plotId,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
             )
         }
         viewModelScope.launch {
@@ -701,37 +801,58 @@ class GameViewModel(
     }
 
     fun openInventory() {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.INVENTORY) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.INVENTORY,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun openMarket() {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.MARKET) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.MARKET,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
         viewModelScope.launch {
             persistCurrentState(showToast = false)
         }
     }
 
     fun openPondGhat() {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.POND_GHAT) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.POND_GHAT,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
         viewModelScope.launch {
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
         }
     }
 
     fun openAnimalShelter(buildingId: String) {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
@@ -739,6 +860,9 @@ class GameViewModel(
             it.copy(
                 overlay = OverlayScreen.ANIMAL_SHELTER,
                 selectedShelterBuildingId = buildingId,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
             )
         }
         viewModelScope.launch {
@@ -747,19 +871,34 @@ class GameViewModel(
     }
 
     fun openMissions() {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.MISSIONS) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.MISSIONS,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun openKitchen() {
-        if (_uiState.value.overlay != OverlayScreen.PLAYING) return
+        if (_uiState.value.overlay != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.KITCHEN, activeInteractable = null) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.KITCHEN,
+                activeInteractable = null,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun openNpcDialogue(npcId: String, playClick: Boolean = true) {
@@ -768,6 +907,7 @@ class GameViewModel(
             current != OverlayScreen.INTERACT &&
             current != OverlayScreen.MARKET
         ) return
+        if (_uiState.value.hud.isRidingBike) return
         if (NpcCatalog.byId(npcId) == null) return
         if (playClick) audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
@@ -776,6 +916,9 @@ class GameViewModel(
             it.copy(
                 overlay = OverlayScreen.NPC_DIALOGUE,
                 activeInteractable = null,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
                 activeNpcId = npcId,
                 npcDialogueTopic = DialogueTopic.GREETING,
                 npcDialogueIndex = 0,
@@ -867,7 +1010,11 @@ class GameViewModel(
 
     fun useFarmTool(isRepeat: Boolean = false, ridgeMode: Boolean = false) {
         val state = _uiState.value
-        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null || state.hud.isBoating) {
+        if (state.overlay != OverlayScreen.PLAYING ||
+            state.liveFishing != null ||
+            state.hud.isBoating ||
+            state.hud.isRidingBike
+        ) {
             lockedRepeatFarmAction = null
             return
         }
@@ -1445,7 +1592,7 @@ class GameViewModel(
 
     fun boardPondBoat() {
         val ov = _uiState.value.overlay
-        if (ov != OverlayScreen.PLAYING && ov != OverlayScreen.POND_GHAT) return
+        if ((ov != OverlayScreen.PLAYING && ov != OverlayScreen.POND_GHAT) || _uiState.value.hud.isRidingBike) return
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetBoating(true))
         dispatchEngine(EngineCommand.SetPaused(false))
@@ -1470,6 +1617,283 @@ class GameViewModel(
         emitToast(UiToast.SteppedAshore)
     }
 
+    fun mountBike() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING ||
+            state.liveFishing != null ||
+            state.hud.isBoating ||
+            state.hud.isRidingBike
+        ) return
+        inputState.clearBikeInputs()
+        dispatchEngine(EngineCommand.MountBike)
+    }
+
+    fun dismountBike() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || !state.hud.isRidingBike) return
+        dispatchEngine(EngineCommand.DismountBike)
+    }
+
+    fun honkBikeHorn() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || !state.hud.isRidingBike) return
+        emitHaptic(HapticKind.LIGHT)
+        dispatchEngine(EngineCommand.HonkBikeHorn)
+    }
+
+    fun toggleBikeHeadlight() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || !state.hud.isRidingBike) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.1f)
+        emitHaptic(HapticKind.LIGHT)
+        dispatchEngine(EngineCommand.ToggleBikeHeadlight)
+    }
+
+    fun setBikeSteeringMode(mode: String) {
+        val normalized = BikeSteeringMode.normalize(mode)
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.clearBikeInputs()
+        dispatchEngine(EngineCommand.SetBikeSteeringMode(normalized))
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(bikeSteeringMode = normalized) }
+        }
+    }
+
+    fun onBikePosePersisted(x: Float, z: Float, yawDegrees: Float, odometerMeters: Double) {
+        if (!_uiState.value.hasActiveSave) return
+        if (!x.isFinite() || !z.isFinite() || !yawDegrees.isFinite()) return
+        val safeOdo = if (odometerMeters.isFinite() && odometerMeters >= 0.0) {
+            odometerMeters
+        } else {
+            _uiState.value.bike.odometerMeters
+        }
+        viewModelScope.launch {
+            repository.saveBikePose(x, z, yawDegrees, safeOdo)
+        }
+    }
+
+    fun onBikeHeadlightChanged(headlightOn: Boolean) {
+        val prev = _uiState.value
+        val changed = prev.bike.headlightOn != headlightOn || prev.hud.bikeHeadlightOn != headlightOn
+        _uiState.update { state ->
+            state.copy(
+                bike = state.bike.copy(headlightOn = headlightOn),
+                hud = state.hud.copy(bikeHeadlightOn = headlightOn),
+            )
+        }
+        if (changed && prev.overlay == OverlayScreen.PLAYING) {
+            emitToast(if (headlightOn) UiToast.BikeHeadlightOn else UiToast.BikeHeadlightOff)
+        }
+        if (prev.hasActiveSave) {
+            viewModelScope.launch {
+                repository.updateBikeHeadlight(headlightOn)
+            }
+        }
+    }
+
+    fun onBikeRideStateChanged(isRiding: Boolean) {
+        val prev = _uiState.value
+        val changed = prev.hud.isRidingBike != isRiding
+        inputState.clearBikeInputs()
+        _uiState.update { state ->
+            state.copy(
+                isSmartphoneOpen = if (isRiding) false else state.isSmartphoneOpen,
+                smartphoneApp = if (isRiding) SmartphoneApp.HOME else state.smartphoneApp,
+                hud = state.hud.copy(
+                    isRidingBike = isRiding,
+                    isRunning = if (isRiding) false else state.hud.isRunning,
+                    bikeSpeedKmh = if (isRiding) state.hud.bikeSpeedKmh else 0,
+                    bikeGear = if (isRiding) state.hud.bikeGear else 0,
+                ),
+            )
+        }
+        refreshSubCellReticle(_uiState.value)
+        if (isRiding && prev.activeWaypointId == WaypointIds.BIKE) {
+            clearActiveWaypointInternal(showClearedToast = false, arrivedWaypointId = null)
+        }
+        if (changed && prev.overlay == OverlayScreen.PLAYING) {
+            emitHaptic(HapticKind.LIGHT)
+            emitToast(if (isRiding) UiToast.MountedBike else UiToast.DismountedBike)
+        }
+    }
+
+    fun onBikeDismountRejected() {
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.SlowDownToDismount)
+    }
+
+    fun openExpandedMap() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null || state.isExpandedMapOpen) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        _uiState.update {
+            it.copy(
+                isExpandedMapOpen = true,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
+    }
+
+    fun closeExpandedMap() {
+        if (!_uiState.value.isExpandedMapOpen) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.95f)
+        _uiState.update { it.copy(isExpandedMapOpen = false) }
+    }
+
+    fun toggleSmartphone() {
+        if (_uiState.value.isSmartphoneOpen) closeSmartphone() else openSmartphone()
+    }
+
+    fun openSmartphone(initialApp: SmartphoneApp = SmartphoneApp.HOME) {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null || state.hud.isRidingBike) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.12f)
+        emitHaptic(HapticKind.LIGHT)
+        _uiState.update {
+            it.copy(
+                isSmartphoneOpen = true,
+                smartphoneApp = initialApp,
+                isExpandedMapOpen = false,
+            )
+        }
+    }
+
+    fun closeSmartphone() {
+        if (!_uiState.value.isSmartphoneOpen) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.94f)
+        _uiState.update { it.copy(isSmartphoneOpen = false, smartphoneApp = SmartphoneApp.HOME) }
+    }
+
+    fun selectSmartphoneApp(app: SmartphoneApp) {
+        val state = _uiState.value
+        if (!state.isSmartphoneOpen || state.smartphoneApp == app) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.06f)
+        _uiState.update { it.copy(smartphoneApp = app) }
+    }
+
+    fun navigateSmartphoneBack() {
+        val state = _uiState.value
+        if (!state.isSmartphoneOpen) return
+        if (state.smartphoneApp != SmartphoneApp.HOME) {
+            selectSmartphoneApp(SmartphoneApp.HOME)
+        } else {
+            closeSmartphone()
+        }
+    }
+
+    fun callBike() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null) return
+        if (state.hud.isRidingBike) {
+            emitToast(UiToast.BikeCallAlreadyRiding)
+            return
+        }
+        if (state.hud.isBoating) {
+            emitToast(UiToast.BikeCallOnBoat)
+            return
+        }
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.08f)
+        dispatchEngine(EngineCommand.RecallBike)
+    }
+
+    fun onBikeRecallResult(outcome: BikeRecallOutcome, bikeX: Float, bikeZ: Float) {
+        val finiteCoords = bikeX.isFinite() && bikeZ.isFinite()
+        if ((outcome == BikeRecallOutcome.DELIVERED_NEARBY || outcome == BikeRecallOutcome.RESCUED_TO_COURTYARD) && finiteCoords) {
+            _uiState.update { state ->
+                state.copy(
+                    bike = state.bike.copy(posX = bikeX, posZ = bikeZ),
+                    hud = state.hud.copy(bikeX = bikeX, bikeZ = bikeZ),
+                )
+            }
+            if (outcome == BikeRecallOutcome.DELIVERED_NEARBY && _uiState.value.activeWaypointId == WaypointIds.BIKE) {
+                clearActiveWaypointInternal(showClearedToast = false, arrivedWaypointId = null)
+            }
+        }
+        when (outcome) {
+            BikeRecallOutcome.DELIVERED_NEARBY -> {
+                emitHaptic(HapticKind.CONFIRM)
+                emitToast(UiToast.BikeRecalledNearby)
+            }
+            BikeRecallOutcome.RESCUED_TO_COURTYARD -> {
+                emitHaptic(HapticKind.LIGHT)
+                emitToast(UiToast.BikeRecalledCourtyard)
+            }
+            BikeRecallOutcome.ALREADY_NEARBY -> emitToast(UiToast.BikeAlreadyNearby)
+            BikeRecallOutcome.ON_BOAT -> emitToast(UiToast.BikeCallOnBoat)
+            BikeRecallOutcome.ALREADY_RIDING -> emitToast(UiToast.BikeCallAlreadyRiding)
+        }
+    }
+
+    fun setBikeColor(colorId: String) {
+        val normalized = BikeColors.normalize(colorId)
+        val state = _uiState.value
+        if (BikeColors.normalize(state.bike.colorId) == normalized) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.12f)
+        emitHaptic(HapticKind.CONFIRM)
+        lastObservedDbBikeColor = normalized
+        _uiState.update { it.copy(bike = it.bike.copy(colorId = normalized)) }
+        lastLoadedSnapshot = lastLoadedSnapshot?.let { snap ->
+            snap.copy(bike = snap.bike.copy(colorId = normalized))
+        }
+        dispatchEngine(EngineCommand.SetBikeColor(normalized))
+        emitToast(UiToast.BikeColorChanged(normalized))
+        if (state.hasActiveSave) {
+            viewModelScope.launch {
+                repository.updateBikeColor(normalized)
+            }
+        }
+    }
+
+    fun setActiveWaypoint(waypointId: String?) {
+        val state = _uiState.value
+        val normalized = WaypointCatalog.normalizeId(waypointId)
+        if (normalized.isEmpty()) {
+            clearWaypoint()
+            return
+        }
+        if (normalized == WaypointIds.BIKE && state.hud.isRidingBike) return
+        if (normalized == state.activeWaypointId) {
+            clearWaypoint()
+            return
+        }
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.06f)
+        emitHaptic(HapticKind.LIGHT)
+        lastObservedDbWaypointId = normalized
+        _uiState.update { it.copy(activeWaypointId = normalized) }
+        emitToast(UiToast.WaypointSet(normalized))
+        if (state.hasActiveSave) {
+            viewModelScope.launch {
+                repository.updateActiveWaypoint(normalized)
+            }
+        }
+    }
+
+    fun clearWaypoint() {
+        if (_uiState.value.activeWaypointId.isEmpty()) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.94f)
+        clearActiveWaypointInternal(showClearedToast = true, arrivedWaypointId = null)
+    }
+
+    private fun clearActiveWaypointInternal(showClearedToast: Boolean, arrivedWaypointId: String?) {
+        val state = _uiState.value
+        if (state.activeWaypointId.isEmpty()) return
+        lastObservedDbWaypointId = ""
+        _uiState.update { it.copy(activeWaypointId = "") }
+        if (arrivedWaypointId != null) {
+            audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.18f)
+            emitHaptic(HapticKind.CONFIRM)
+            emitToast(UiToast.WaypointArrived(arrivedWaypointId))
+        } else if (showClearedToast) {
+            emitToast(UiToast.WaypointCleared)
+        }
+        if (state.hasActiveSave) {
+            viewModelScope.launch {
+                repository.updateActiveWaypoint("")
+            }
+        }
+    }
+
     fun startRodFishing() {
         startLiveFishing()
     }
@@ -1477,10 +1901,26 @@ class GameViewModel(
     fun startLiveFishing() {
         val state = _uiState.value
         if (state.overlay != OverlayScreen.POND_GHAT && state.overlay != OverlayScreen.PLAYING) return
-        if (state.liveFishing != null) return
+        if (state.liveFishing != null || state.hud.isRidingBike) return
         if (state.overlay == OverlayScreen.POND_GHAT) {
             dispatchEngine(EngineCommand.SetPaused(false))
-            _uiState.update { it.copy(overlay = OverlayScreen.PLAYING, activeInteractable = null) }
+            _uiState.update {
+                it.copy(
+                    overlay = OverlayScreen.PLAYING,
+                    activeInteractable = null,
+                    isExpandedMapOpen = false,
+                    isSmartphoneOpen = false,
+                    smartphoneApp = SmartphoneApp.HOME,
+                )
+            }
+        } else if (state.isExpandedMapOpen || state.isSmartphoneOpen) {
+            _uiState.update {
+                it.copy(
+                    isExpandedMapOpen = false,
+                    isSmartphoneOpen = false,
+                    smartphoneApp = SmartphoneApp.HOME,
+                )
+            }
         }
         if (state.selectedToolId != ItemIds.TOOL_FISHING_ROD) {
             selectTool(ItemIds.TOOL_FISHING_ROD)
@@ -1502,7 +1942,17 @@ class GameViewModel(
 
     fun onLiveFishingHudChanged(state: LiveFishingHudState?) {
         _uiState.update { current ->
-            if (current.liveFishing == state) current else current.copy(liveFishing = state)
+            val closeUnpaused = state != null && (current.isExpandedMapOpen || current.isSmartphoneOpen)
+            if (current.liveFishing == state && !closeUnpaused) {
+                current
+            } else {
+                current.copy(
+                    liveFishing = state,
+                    isExpandedMapOpen = if (state != null) false else current.isExpandedMapOpen,
+                    isSmartphoneOpen = if (state != null) false else current.isSmartphoneOpen,
+                    smartphoneApp = if (state != null) SmartphoneApp.HOME else current.smartphoneApp,
+                )
+            }
         }
         if (state == null) {
             refreshSubCellReticle(_uiState.value)
@@ -1633,6 +2083,9 @@ class GameViewModel(
                 overlay = OverlayScreen.PHOTO_MODE,
                 photoMode = fresh,
                 morningSummary = null,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
             )
         }
     }
@@ -1746,8 +2199,12 @@ class GameViewModel(
             lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
             val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
+            val loadedWaypoint = WaypointCatalog.normalizeId(snapshot.player.activeWaypointId)
             lastObservedDbToolId = snapshot.player.selectedToolId
+            lastObservedDbWaypointId = snapshot.player.activeWaypointId
+            lastObservedDbBikeColor = BikeColors.normalize(snapshot.bike.colorId)
             cancelLiveFishingIfActive()
+            inputState.clearBikeInputs()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
             dispatchEngine(EngineCommand.SelectTool(loadedTool))
@@ -1758,6 +2215,22 @@ class GameViewModel(
                     energyCondition = snapshot.player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
                     selectedToolId = loadedTool,
                     selectedSeedCrop = seedCropForTool(loadedTool) ?: CropType.RICE,
+                    activeWaypointId = loadedWaypoint,
+                    isExpandedMapOpen = false,
+                    isSmartphoneOpen = false,
+                    smartphoneApp = SmartphoneApp.HOME,
+                    bike = snapshot.bike,
+                    hud = it.hud.copy(
+                        posX = snapshot.player.posX,
+                        posZ = snapshot.player.posZ,
+                        yawDegrees = snapshot.player.yawDegrees,
+                        bikeX = snapshot.bike.posX,
+                        bikeZ = snapshot.bike.posZ,
+                        isRidingBike = false,
+                        bikeSpeedKmh = 0,
+                        bikeGear = 0,
+                        bikeHeadlightOn = snapshot.bike.headlightOn,
+                    ),
                     showNewGameConfirm = false,
                     activeInteractable = null,
                     selectedPlotId = null,
@@ -1796,7 +2269,10 @@ class GameViewModel(
             lastObservedWeather = snapshot.world.weather
             val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
             lastObservedDbToolId = snapshot.player.selectedToolId
+            lastObservedDbWaypointId = ""
+            lastObservedDbBikeColor = BikeColors.normalize(snapshot.bike.colorId)
             cancelLiveFishingIfActive()
+            inputState.clearBikeInputs()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.LoadSnapshot(snapshot, enterGameplay = true))
             dispatchEngine(EngineCommand.SelectTool(loadedTool))
@@ -1808,6 +2284,22 @@ class GameViewModel(
                     energyCondition = snapshot.player.energyCondition,
                     selectedToolId = loadedTool,
                     selectedSeedCrop = seedCropForTool(loadedTool) ?: CropType.RICE,
+                    activeWaypointId = "",
+                    isExpandedMapOpen = false,
+                    isSmartphoneOpen = false,
+                    smartphoneApp = SmartphoneApp.HOME,
+                    bike = snapshot.bike,
+                    hud = it.hud.copy(
+                        posX = snapshot.player.posX,
+                        posZ = snapshot.player.posZ,
+                        yawDegrees = snapshot.player.yawDegrees,
+                        bikeX = snapshot.bike.posX,
+                        bikeZ = snapshot.bike.posZ,
+                        isRidingBike = false,
+                        bikeSpeedKmh = 0,
+                        bikeGear = 0,
+                        bikeHeadlightOn = snapshot.bike.headlightOn,
+                    ),
                     showNewGameConfirm = false,
                     activeInteractable = null,
                     selectedPlotId = null,
@@ -1829,9 +2321,17 @@ class GameViewModel(
     fun openPause() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
         cancelLiveFishingIfActive()
+        inputState.clearBikeInputs()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
-        _uiState.update { it.copy(overlay = OverlayScreen.PAUSED) }
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PAUSED,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun resumeGame() {
@@ -1843,6 +2343,9 @@ class GameViewModel(
         _uiState.update {
             it.copy(
                 overlay = OverlayScreen.PLAYING,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
                 activeInteractable = null,
                 selectedPlotId = null,
                 selectedShelterBuildingId = null,
@@ -1858,13 +2361,29 @@ class GameViewModel(
     fun openSettings() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         val prev = _uiState.value.overlay
-        _uiState.update { it.copy(previousOverlay = prev, overlay = OverlayScreen.SETTINGS) }
+        _uiState.update {
+            it.copy(
+                previousOverlay = prev,
+                overlay = OverlayScreen.SETTINGS,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun openAbout() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         val prev = _uiState.value.overlay
-        _uiState.update { it.copy(previousOverlay = prev, overlay = OverlayScreen.ABOUT) }
+        _uiState.update {
+            it.copy(
+                previousOverlay = prev,
+                overlay = OverlayScreen.ABOUT,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
     }
 
     fun closeSecondaryOverlay() {
@@ -1892,11 +2411,16 @@ class GameViewModel(
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
             fishingResolved.set(true)
             cancelLiveFishingIfActive()
+            inputState.clearBikeInputs()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.EnterMenuOrbit)
             _uiState.update {
                 it.copy(
                     overlay = OverlayScreen.MAIN_MENU,
+                    isExpandedMapOpen = false,
+                    isSmartphoneOpen = false,
+                    smartphoneApp = SmartphoneApp.HOME,
+                    hud = it.hud.copy(isRidingBike = false, bikeSpeedKmh = 0, bikeGear = 0),
                     activeInteractable = null,
                     selectedPlotId = null,
                     selectedShelterBuildingId = null,
@@ -2006,6 +2530,13 @@ class GameViewModel(
                 val id = hapticSeq
                 _uiState.update { it.copy(hapticSignal = HapticSignal(id, HapticKind.LIGHT)) }
             }
+        }
+    }
+
+    fun setShowMinimap(enabled: Boolean) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(showMinimap = enabled) }
         }
     }
 
@@ -2167,6 +2698,7 @@ class GameViewModel(
     fun onAppBackgrounded() {
         audioManager.pauseAll()
         cancelLiveFishingIfActive()
+        inputState.clearBikeInputs()
         val state = _uiState.value
         val inWorld = state.overlay in setOf(
             OverlayScreen.PLAYING,
@@ -2276,6 +2808,7 @@ class GameViewModel(
                         totalElapsedGameMinutes = payload.totalElapsedGameMinutes,
                     ),
                     settings = _uiState.value.settings,
+                    bike = _uiState.value.bike,
                 )
             }
             markSavedCallback?.invoke()
@@ -2337,6 +2870,7 @@ class GameViewModel(
             state.overlay == OverlayScreen.PLAYING &&
             state.liveFishing == null &&
             !state.hud.isBoating &&
+            !state.hud.isRidingBike &&
             state.selectedToolId != ItemIds.TOOL_FISHING_ROD
         ) {
             state.hud.targetedSubCell

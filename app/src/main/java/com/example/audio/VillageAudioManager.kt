@@ -42,6 +42,9 @@ enum class AudioCue(
     SFX_ANIMAL_DUCK("sfx_animal_duck.ogg", AudioChannel.SFX, false),
     SFX_ANIMAL_COW("sfx_animal_cow.ogg", AudioChannel.SFX, false),
     SFX_UI_CLICK("sfx_ui_click.ogg", AudioChannel.SFX, false),
+    SFX_BIKE_ENGINE("sfx_bike_engine.ogg", AudioChannel.SFX, true),
+    SFX_BIKE_HORN("sfx_bike_horn.ogg", AudioChannel.SFX, false),
+    SFX_BIKE_START("sfx_bike_start.ogg", AudioChannel.SFX, false),
 }
 
 /**
@@ -121,6 +124,16 @@ class VillageAudioManager(
     private var pitchRngState: Int = 0x13579BDF
     private var focusRequest: Any? = null
 
+    private var bikeEngineStreamId: Int = 0
+    private var lastEngineRate: Float = -1f
+    private var lastEngineVol: Float = -1f
+    private var lastEngineUpdateMs: Long = 0L
+    private var lastHornMs: Long = 0L
+
+    @Volatile
+    var isBikeEnginePlaying: Boolean = false
+        private set
+
     private val gameAudioAttributes: AudioAttributes? by lazy {
         runCatching {
             AudioAttributes.Builder()
@@ -149,6 +162,7 @@ class VillageAudioManager(
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasAudioFocus = false
                 focusGain = 0f
+                stopBikeEngine()
                 pauseAmbiencePlayersOnly()
                 runCatching { soundPool?.autoPause() }
             }
@@ -158,6 +172,9 @@ class VillageAudioManager(
     fun updateVolumes(music: Float, sfx: Float) {
         musicVolume = music.coerceIn(0f, 1f)
         sfxVolume = sfx.coerceIn(0f, 1f)
+        if (sfxVolume <= SILENCE_THRESHOLD) {
+            stopBikeEngine()
+        }
         if (isForeground && !isReleased) {
             if (musicVolume > SILENCE_THRESHOLD || sfxVolume > SILENCE_THRESHOLD) {
                 requestFocusIfNeeded()
@@ -214,6 +231,90 @@ class VillageAudioManager(
         }
     }
 
+    fun triggerBikeHorn() {
+        if (isReleased) return
+        val nowMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        if (lastHornMs > 0L && nowMs > 0L && nowMs - lastHornMs < HORN_COOLDOWN_MS) return
+        lastHornMs = nowMs
+        triggerCue(
+            cue = AudioCue.SFX_BIKE_HORN,
+            volumeScale = 0.92f,
+            allowPitchJitter = false,
+        )
+    }
+
+    fun updateBikeEngine(active: Boolean, rpmPitch: Float, volumeScale: Float) {
+        val safeScale = if (volumeScale.isFinite()) volumeScale.coerceIn(0f, 1f) else 0f
+        val safePitch = if (rpmPitch.isFinite() && rpmPitch > 0f) rpmPitch.coerceIn(0.5f, 2.0f) else 1.0f
+        val finalVol = (sfxVolume * safeScale * focusGain).coerceIn(0f, 1f)
+        val shouldPlay = active &&
+            !isReleased &&
+            isForeground &&
+            hasAudioFocus &&
+            finalVol > SILENCE_THRESHOLD &&
+            isCueAssetPresent(AudioCue.SFX_BIKE_ENGINE)
+
+        if (!shouldPlay) {
+            stopBikeEngine()
+            return
+        }
+
+        isBikeEnginePlaying = true
+        if (!enableNativePlayback) {
+            lastEngineRate = safePitch
+            lastEngineVol = finalVol
+            return
+        }
+
+        ensureSfxPoolInitialized()
+        synchronized(sfxLock) {
+            val pool = soundPool ?: return
+            val soundId = soundIds[AudioCue.SFX_BIKE_ENGINE] ?: return
+            if (!loadedSoundIds.contains(soundId)) return
+            val nowMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+            if (bikeEngineStreamId == 0) {
+                val sid = runCatching {
+                    pool.play(soundId, finalVol, finalVol, 2, -1, safePitch)
+                }.getOrDefault(0)
+                if (sid != 0) {
+                    bikeEngineStreamId = sid
+                    lastEngineRate = safePitch
+                    lastEngineVol = finalVol
+                    lastEngineUpdateMs = nowMs
+                }
+            } else {
+                val elapsedOk = nowMs <= 0L || nowMs - lastEngineUpdateMs >= ENGINE_UPDATE_INTERVAL_MS
+                val deltaOk = abs(safePitch - lastEngineRate) > 0.02f || abs(finalVol - lastEngineVol) > 0.02f
+                if (elapsedOk && deltaOk) {
+                    runCatching {
+                        pool.setRate(bikeEngineStreamId, safePitch)
+                        pool.setVolume(bikeEngineStreamId, finalVol, finalVol)
+                    }
+                    lastEngineRate = safePitch
+                    lastEngineVol = finalVol
+                    lastEngineUpdateMs = nowMs
+                }
+            }
+        }
+    }
+
+    fun stopBikeEngine() {
+        isBikeEnginePlaying = false
+        synchronized(sfxLock) {
+            stopBikeEngineLocked()
+        }
+    }
+
+    private fun stopBikeEngineLocked() {
+        val sid = bikeEngineStreamId
+        bikeEngineStreamId = 0
+        lastEngineRate = -1f
+        lastEngineVol = -1f
+        if (sid != 0) {
+            runCatching { soundPool?.stop(sid) }
+        }
+    }
+
     fun updateAmbience(
         dtSeconds: Float,
         timeOfDayMinutes: Float,
@@ -255,6 +356,7 @@ class VillageAudioManager(
 
     fun pauseAll() {
         isForeground = false
+        stopBikeEngine()
         pauseAmbiencePlayersOnly()
         runCatching { soundPool?.autoPause() }
         abandonFocus()
@@ -281,12 +383,14 @@ class VillageAudioManager(
             }
         }
         synchronized(sfxLock) {
+            stopBikeEngineLocked()
             runCatching { soundPool?.release() }
             soundPool = null
             soundIds.clear()
             loadedSoundIds.clear()
             sfxInitialized.set(false)
         }
+        isBikeEnginePlaying = false
         triggeredCounts.clear()
         lastPlayedMs.clear()
     }
@@ -502,6 +606,8 @@ class VillageAudioManager(
         private const val SILENCE_THRESHOLD = 0.002f
         private const val VOLUME_APPLY_EPSILON = 0.003f
         private const val UI_CLICK_COOLDOWN_MS = 35L
+        private const val ENGINE_UPDATE_INTERVAL_MS = 50L
+        private const val HORN_COOLDOWN_MS = 350L
 
         val AMBIENCE_CUES: List<AudioCue> = listOf(
             AudioCue.AMBIENCE_VILLAGE_DAY,

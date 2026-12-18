@@ -1,69 +1,44 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Phishing
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AnimalEntity
 import com.example.data.db.AnimalType
 import com.example.data.db.AppLanguage
+import com.example.data.db.BikeSteeringMode
 import com.example.data.db.BuildingEntity
 import com.example.data.db.CameraMode
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.CropPlotEntity
 import com.example.data.db.CropType
 import com.example.data.db.InventoryEntity
-import com.example.data.db.WeatherType
 import com.example.domain.AnimalZones
 import com.example.domain.BuildingIds
 import com.example.domain.CropGrowthEngine
-import com.example.domain.DayPeriod
-import com.example.domain.FarmingBalance
 import com.example.domain.GameCatalog
 import com.example.domain.InteractableType
 import com.example.domain.ItemIds
@@ -71,18 +46,19 @@ import com.example.domain.LiveFishingHudState
 import com.example.domain.LiveFishingPhase
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PlotQuickAction
-import com.example.domain.SeasonCalendar
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.SubCellAction
 import com.example.domain.SubCellFarmingEngine
-import com.example.domain.formatGameClock
+import com.example.domain.WaypointCatalog
 import com.example.domain.formatNumberLocalized
 import com.example.engine.input.TouchInputState
 import com.example.ui.controls.ActionButtonsCluster
+import com.example.ui.controls.BikeDrivingHudOverlay
 import com.example.ui.controls.CameraLookPad
 import com.example.ui.controls.LiveFishingHudOverlay
 import com.example.ui.controls.ToolbeltBar
 import com.example.ui.controls.VirtualJoystick
+import com.example.ui.controls.computeReadyWaypointIds
 import com.example.ui.controls.farmSubCellActionIcon
 import com.example.ui.controls.farmSubCellActionLabel
 
@@ -124,11 +100,54 @@ fun GameplayHudOverlay(
     onReleaseFarmTool: () -> Unit = {},
     onFishingButtonHeld: (Boolean) -> Unit = {},
     onCancelLiveFishing: () -> Unit = {},
+    bikeSteeringMode: String = BikeSteeringMode.JOYSTICK,
+    onMountBike: () -> Unit = {},
+    onDismountBike: () -> Unit = {},
+    onHonkBike: () -> Unit = {},
+    onToggleBikeHeadlight: () -> Unit = {},
+    onSlowDownToDismount: () -> Unit = {},
+    showMinimap: Boolean = true,
+    activeWaypointId: String = "",
+    onOpenExpandedMap: () -> Unit = {},
+    onClearWaypoint: () -> Unit = {},
+    onToggleSmartphone: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
-    val clampedEnergy = energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
-    val energyFrac = clampedEnergy.toFloat() / FarmingBalance.ENERGY_MAX.toFloat()
-    val energyColor = energyTintFor(clampedEnergy)
+    val chickenBuilt = remember(buildings) {
+        buildings.firstOrNull { it.buildingId == BuildingIds.CHICKEN_SHELTER }
+            ?.constructionStatus == ConstructionStatus.BUILT
+    }
+    val cowBuilt = remember(buildings) {
+        buildings.firstOrNull { it.buildingId == BuildingIds.COW_SHED }
+            ?.constructionStatus == ConstructionStatus.BUILT
+    }
+    val readyWaypointIds = remember(cropPlots, animals, buildings) {
+        computeReadyWaypointIds(cropPlots, animals, buildings)
+    }
+    val activeWaypoint = remember(
+        activeWaypointId,
+        hud.posX,
+        hud.posZ,
+        hud.bikeX,
+        hud.bikeZ,
+        hud.isRidingBike,
+        readyWaypointIds,
+    ) {
+        if (activeWaypointId.isEmpty()) {
+            null
+        } else {
+            WaypointCatalog.resolve(
+                id = activeWaypointId,
+                playerX = hud.posX,
+                playerZ = hud.posZ,
+                bikeX = hud.bikeX,
+                bikeZ = hud.bikeZ,
+                isRidingBike = hud.isRidingBike,
+                activeId = activeWaypointId,
+                readyIds = readyWaypointIds,
+            )
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Full right-side camera drag pad beneath buttons (allows sweeping view without conflicts)
@@ -161,339 +180,65 @@ fun GameplayHudOverlay(
         ) {
             // Top bar laid out as a single responsive row (hidden during live 3D fishing to keep the water unobstructed)
             if (liveFishing == null) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Top-left compact status pill: Money, Energy, Day, Clock, Weather
-                Surface(
+                HudTopBar(
+                    hud = hud,
+                    moneyTaka = moneyTaka,
+                    energyCondition = energyCondition,
+                    claimableMissionCount = claimableMissionCount,
+                    isBengali = isBengali,
+                    showMinimap = showMinimap,
+                    activeWaypoint = activeWaypoint,
+                    readyWaypointIds = readyWaypointIds,
+                    chickenBuilt = chickenBuilt,
+                    cowBuilt = cowBuilt,
+                    onOpenExpandedMap = onOpenExpandedMap,
+                    onClearWaypoint = onClearWaypoint,
+                    onOpenPhotoMode = onOpenPhotoMode,
+                    onOpenMissions = onOpenMissions,
+                    onOpenInventory = onOpenInventory,
+                    onSwitchCamera = onSwitchCamera,
+                    onPause = onPause,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    hasPhoneAlert = claimableMissionCount > 0 || readyWaypointIds.isNotEmpty(),
+                    onToggleSmartphone = onToggleSmartphone,
+                )
+            }
+
+            // Bottom-left: Virtual Joystick (hidden only when riding the bike with left/right steer buttons)
+            if (!(hud.isRidingBike && bikeSteeringMode == BikeSteeringMode.BUTTONS)) {
+                val dimJoystick = liveFishing != null && liveFishing.phase != LiveFishingPhase.AIMING
+                VirtualJoystick(
+                    inputState = inputState,
+                    contentDescriptionText = stringResource(R.string.cd_joystick),
                     modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(end = 10.dp)
-                        .testTag("hud_status_bar"),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.50f)),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.AccountBalanceWallet,
-                                contentDescription = stringResource(R.string.cd_money),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.hud_taka_format,
-                                    formatNumberLocalized(moneyTaka, isBengali),
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.testTag("hud_energy_chip"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Bolt,
-                                contentDescription = stringResource(R.string.cd_energy),
-                                tint = energyColor,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = formatNumberLocalized(clampedEnergy, isBengali),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(28.dp)
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(energyFrac)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(energyColor),
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.CalendarToday,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.hud_day_format,
-                                    formatNumberLocalized(hud.currentDay, isBengali),
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-
-                        val season = SeasonCalendar.seasonForDay(hud.currentDay)
-                        Surface(
-                            modifier = Modifier.testTag("hud_season_chip"),
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-                        ) {
-                            Text(
-                                text = stringResource(seasonNameRes(season)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
-
-                        if (SeasonCalendar.isHaatDay(hud.currentDay)) {
-                            Surface(
-                                modifier = Modifier.testTag("hud_haat_badge"),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.tertiary,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.hud_haat_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Schedule,
-                                contentDescription = stringResource(R.string.cd_time),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = formatGameClock(hud.timeOfDayMinutes, isBengali),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-
-                        val weatherIcon = when {
-                            hud.weather == WeatherType.RAINY -> Icons.Default.WaterDrop
-                            hud.weather == WeatherType.CLOUDY -> Icons.Default.Cloud
-                            hud.dayPeriod == DayPeriod.NIGHT -> Icons.Default.NightsStay
-                            else -> Icons.Default.WbSunny
-                        }
-                        val weatherTint = when (hud.weather) {
-                            WeatherType.RAINY -> MaterialTheme.colorScheme.onPrimaryContainer
-                            WeatherType.CLOUDY -> MaterialTheme.colorScheme.onSurfaceVariant
-                            WeatherType.SUNNY -> MaterialTheme.colorScheme.tertiary
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                weatherIcon,
-                                contentDescription = stringResource(R.string.cd_weather),
-                                tint = weatherTint,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    when (hud.weather) {
-                                        WeatherType.SUNNY -> R.string.weather_sunny
-                                        WeatherType.CLOUDY -> R.string.weather_cloudy
-                                        WeatherType.RAINY -> R.string.weather_rainy
-                                    }
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                // Top-right: subtle FPS pill (once measured), Inventory button, Pause button (Market is in-world only)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (hud.fpsEstimate > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.50f),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.hud_fps_format,
-                                    formatNumberLocalized(hud.fpsEstimate, isBengali),
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Surface(
-                        onClick = onOpenPhotoMode,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("photo_mode_button"),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.CameraAlt,
-                                contentDescription = stringResource(R.string.cd_photo_mode),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
-                    }
-                    Box(modifier = Modifier.size(48.dp)) {
-                        Surface(
-                            onClick = onOpenMissions,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("missions_button"),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (claimableMissionCount > 0) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-                                },
-                            ),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.EmojiEvents,
-                                    contentDescription = stringResource(R.string.cd_missions),
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                        if (claimableMissionCount > 0) {
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(20.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surface),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = formatNumberLocalized(claimableMissionCount.coerceAtMost(9), isBengali),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Surface(
-                        onClick = onOpenInventory,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("inventory_button"),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Inventory2,
-                                contentDescription = stringResource(R.string.cd_inventory),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                    Surface(
-                        onClick = onPause,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pause_button"),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Pause,
-                                contentDescription = stringResource(R.string.cd_pause),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                }
+                        .align(Alignment.BottomStart)
+                        .padding(start = 8.dp, bottom = 6.dp)
+                        .alpha(if (dimJoystick) 0.28f else 1f),
+                )
             }
-            }
-
-            // Bottom-left: Virtual Joystick (kept mounted during live fishing so steering remains responsive in AIMING)
-            val dimJoystick = liveFishing != null && liveFishing.phase != LiveFishingPhase.AIMING
-            VirtualJoystick(
-                inputState = inputState,
-                contentDescriptionText = stringResource(R.string.cd_joystick),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 8.dp, bottom = 6.dp)
-                    .alpha(if (dimJoystick) 0.28f else 1f),
-            )
 
             if (liveFishing != null) {
                 LiveFishingHudOverlay(
                     state = liveFishing,
                     onButtonHeld = onFishingButtonHeld,
                     onCancel = onCancelLiveFishing,
+                )
+                return@Box
+            }
+
+            if (hud.isRidingBike) {
+                BikeDrivingHudOverlay(
+                    speedKmh = hud.bikeSpeedKmh,
+                    gear = hud.bikeGear,
+                    headlightOn = hud.bikeHeadlightOn,
+                    odometerMeters = hud.bikeOdometerMeters,
+                    steeringMode = bikeSteeringMode,
+                    isBengali = isBengali,
+                    inputState = inputState,
+                    onDismount = onDismountBike,
+                    onHonk = onHonkBike,
+                    onToggleHeadlight = onToggleBikeHeadlight,
+                    onSlowDownToast = onSlowDownToDismount,
                 )
                 return@Box
             }
@@ -520,13 +265,9 @@ fun GameplayHudOverlay(
             val nearbyPlotId = if (nearby?.type == InteractableType.CROP_PLOT) nearby.plotId else null
             val nearbyPlot = nearbyPlotId?.let { id -> cropPlots.firstOrNull { it.plotId == id } }
             val pondReady = animals.any { it.animalType == AnimalType.POND_FISH_BATCH && it.productionReady }
-            val chickenBuilt = buildings.firstOrNull { it.buildingId == BuildingIds.CHICKEN_SHELTER }
-                ?.constructionStatus == ConstructionStatus.BUILT
             val chickenReady = chickenBuilt && animals.any {
                 it.zoneId == AnimalZones.CHICKEN_SHELTER && it.productionReady
             }
-            val cowBuilt = buildings.firstOrNull { it.buildingId == BuildingIds.COW_SHED }
-                ?.constructionStatus == ConstructionStatus.BUILT
             val cowReady = cowBuilt && animals.any {
                 it.zoneId == AnimalZones.COW_SHED && it.productionReady
             }
@@ -583,6 +324,7 @@ fun GameplayHudOverlay(
             var primaryIcon = Icons.Default.TouchApp
             var holdRepeatPrimary = false
             var primaryAction: () -> Unit = { inputState.requestInteract() }
+            var primaryTestTag = "interact_button"
 
             val interactLabel = when {
                 directRodCast -> {
@@ -610,6 +352,12 @@ fun GameplayHudOverlay(
                     primaryIcon = Icons.Default.Eco
                     primaryAction = onUseFarmTool
                     stringResource(R.string.farm_cell_no_compost)
+                }
+                hud.isNearBike && !hud.isBoating -> {
+                    primaryIcon = Icons.Default.TwoWheeler
+                    primaryAction = onMountBike
+                    primaryTestTag = "mount_bike_button"
+                    stringResource(R.string.bike_action_mount)
                 }
                 nearby == null -> null
                 nearby.type == InteractableType.CROP_PLOT -> {
@@ -700,6 +448,7 @@ fun GameplayHudOverlay(
                 isRunning = hud.isRunning,
                 interactLabel = interactLabel,
                 interactIcon = primaryIcon,
+                interactTestTag = primaryTestTag,
                 holdRepeatInteract = holdRepeatPrimary,
                 onInteractRepeat = onUseFarmToolRepeat,
                 onInteractRelease = onReleaseFarmTool,

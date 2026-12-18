@@ -83,6 +83,7 @@ fun ActionButtonsCluster(
     holdRepeatInteract: Boolean = false,
     onInteractRepeat: (() -> Unit)? = null,
     onInteractRelease: (() -> Unit)? = null,
+    interactTestTag: String = "interact_button",
 ) {
     Column(
         modifier = modifier,
@@ -142,7 +143,7 @@ fun ActionButtonsCluster(
                         Surface(
                             modifier = Modifier
                                 .height(50.dp)
-                                .testTag("interact_button")
+                                .testTag(interactTestTag)
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
                                     contentDescription = interactLabel
@@ -202,7 +203,7 @@ fun ActionButtonsCluster(
                             onClick = onInteract,
                             modifier = Modifier
                                 .height(50.dp)
-                                .testTag("interact_button"),
+                                .testTag(interactTestTag),
                             shape = RoundedCornerShape(25.dp),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                             colors = ButtonDefaults.buttonColors(

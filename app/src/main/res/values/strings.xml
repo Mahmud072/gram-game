@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 7 · Hands-On Farming &amp; Fishing</string>
+    <string name="menu_milestone_badge">Milestone 8 · In-Game Smartphone</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.7.0-m7a (Milestone 7 · Hands-On Farming &amp; Fishing)</string>
+    <string name="about_version">Version 0.8.2-m8c (Milestone 8 · In-Game Smartphone)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">All 97 starter binary .glb meshes (including 26 new sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 17 offline .ogg audio cues are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
+    <string name="about_assets_note">All 102 starter binary .glb meshes (including 5 articulated 125cc commuter motorbike meshes — frame, steering fork, wheel, kickstand, and headlight beam — 26 sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 20 offline .ogg audio cues (including 125cc engine loop, starter, and horn) are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -759,4 +759,128 @@
     <string name="fishing_meter_catch">Fish</string>
     <string name="cd_fishing_cancel">Cancel fishing</string>
     <string name="cd_fishing_action">Fishing rod control: %1$s</string>
+
+    <!-- Motorbike (Milestone 8 · Step 1) -->
+    <string name="bike_action_mount">Ride Bike</string>
+    <string name="bike_action_dismount">Get Off</string>
+    <string name="bike_btn_gas">Gas</string>
+    <string name="bike_btn_brake">Brake</string>
+    <string name="bike_btn_horn">Horn</string>
+    <string name="bike_btn_light">Light</string>
+    <string name="bike_unit_kmh">km/h</string>
+    <string name="bike_unit_km">%1$s km</string>
+    <string name="bike_gear_neutral">N</string>
+    <string name="bike_gear_format">G%1$s</string>
+    <string name="settings_bike_steering">Bike Steering</string>
+    <string name="settings_bike_steer_joystick">Joystick</string>
+    <string name="settings_bike_steer_buttons">Left / Right Buttons</string>
+    <string name="toast_mounted_bike">Engine started! Hold Gas to ride.</string>
+    <string name="toast_dismounted_bike">Bike parked safely.</string>
+    <string name="toast_slow_down_dismount">Slow down before getting off.</string>
+    <string name="toast_bike_headlight_on">Headlight turned on.</string>
+    <string name="toast_bike_headlight_off">Headlight turned off.</string>
+    <string name="cd_bike_gas">Hold to accelerate motorbike</string>
+    <string name="cd_bike_brake">Hold to brake or reverse motorbike</string>
+    <string name="cd_bike_horn">Honk motorbike horn</string>
+    <string name="cd_bike_headlight">Toggle motorbike headlight</string>
+    <string name="cd_bike_dismount">Get off motorbike</string>
+    <string name="cd_bike_steer_left">Hold to steer left</string>
+    <string name="cd_bike_steer_right">Hold to steer right</string>
+    <string name="cd_bike_speedometer">Speed %1$s kilometers per hour, gear %2$s, distance %3$s kilometers</string>
+
+    <!-- Minimap & Navigation (Milestone 8 · Step 2) -->
+    <string name="map_compass_north">N</string>
+    <string name="map_expanded_title">Village Map</string>
+    <string name="map_expanded_subtitle">Tap any pin or place to set a route</string>
+    <string name="map_distance_meters">%1$s m</string>
+    <string name="map_active_destination_label">Destination</string>
+    <string name="map_no_destination">No destination set</string>
+    <string name="map_action_clear">Clear</string>
+    <string name="map_action_close">Close</string>
+    <string name="map_ready_tag">Ready</string>
+    <string name="map_legend_you">You</string>
+    <string name="map_legend_bike">Bike</string>
+    <string name="map_legend_villager">Villagers</string>
+    <string name="map_legend_ready">Ready</string>
+    <string name="waypoint_bike">My Bike</string>
+    <string name="waypoint_home">Home</string>
+    <string name="waypoint_kitchen">Kitchen</string>
+    <string name="waypoint_farmland">Farmland</string>
+    <string name="waypoint_pond">Pond Ghat</string>
+    <string name="waypoint_chicken_shelter">Chicken Coop</string>
+    <string name="waypoint_cow_shed">Cow Shed</string>
+    <string name="waypoint_tea_stall">Tea Stall</string>
+    <string name="waypoint_market">Village Market</string>
+    <string name="waypoint_mosque">Mosque</string>
+    <string name="waypoint_school">Primary School</string>
+    <string name="toast_waypoint_set">Waypoint set: %1$s</string>
+    <string name="toast_waypoint_cleared">Waypoint cleared.</string>
+    <string name="toast_waypoint_arrived">Arrived at %1$s!</string>
+    <string name="settings_show_minimap">Show Minimap</string>
+    <string name="settings_show_minimap_desc">Display the North-Up village minimap in the top-left corner.</string>
+    <string name="cd_minimap_open">Open expanded village map</string>
+    <string name="cd_waypoint_clear">Clear destination waypoint</string>
+    <string name="cd_waypoint_open_map">Destination %1$s, %2$s away. Tap to open map.</string>
+    <string name="cd_map_close">Close village map</string>
+    <string name="cd_map_pin">%1$s, %2$s away</string>
+
+    <!-- In-Game Smartphone (Milestone 8 Step 3) -->
+    <string name="phone_title">GramPhone</string>
+    <string name="phone_home_subtitle">Day %1$s · %2$s</string>
+    <string name="phone_alerts_count">%1$s ready</string>
+    <string name="phone_app_map">Map</string>
+    <string name="phone_app_map_active">Route active</string>
+    <string name="phone_app_map_sub">Waypoints</string>
+    <string name="phone_app_call_bike">Call Bike</string>
+    <string name="phone_app_weather">Weather</string>
+    <string name="phone_app_market">Haat Rates</string>
+    <string name="phone_app_market_sub">Daily prices</string>
+    <string name="phone_app_missions">Missions</string>
+    <string name="phone_app_missions_sub">Tasks &amp; farm</string>
+    <string name="phone_app_garage">Garage</string>
+    <string name="phone_bike_model">Deshi Commuter 125cc</string>
+    <string name="phone_bike_status_boat">Step ashore from the boat before calling your bike.</string>
+    <string name="phone_bike_status_nearby">Parked right beside you.</string>
+    <string name="phone_bike_status_parked">Parked %1$s away.</string>
+    <string name="phone_call_bike_action">Bring Bike Nearby</string>
+    <string name="phone_pin_bike_action">Pin Bike on Map</string>
+    <string name="phone_unpin_bike_action">Remove Bike Pin</string>
+    <string name="phone_call_bike_hint">Parks safely on nearby flat ground. Falls back to your home courtyard if the space is tight.</string>
+    <string name="phone_weather_today">Today</string>
+    <string name="phone_weather_tomorrow">Tomorrow</string>
+    <string name="phone_weather_day_after">Day After</string>
+    <string name="phone_weather_today_meta">%1$s (%2$s/%3$s) · %4$s left</string>
+    <string name="phone_weather_future_meta">Day %1$s · %2$s</string>
+    <string name="phone_weather_rain_chance">Rain %1$s%%</string>
+    <string name="phone_weather_seasons_title">Six Seasons of Bengal</string>
+    <string name="phone_season_crop_bonus">%1$s (+20%%)</string>
+    <string name="phone_weather_note">Outlook reflects each season\'s rain odds. Actual weather may still shift slightly.</string>
+    <string name="phone_market_featured_line">Featured (+30%%): %1$s</string>
+    <string name="phone_market_tab_buy">Buy</string>
+    <string name="phone_market_tab_sell">Sell</string>
+    <string name="phone_market_in_bag">Bag: %1$s</string>
+    <string name="phone_market_route_action">Route to Market</string>
+    <string name="phone_ready_alerts_title">Ready on Your Farm</string>
+    <string name="phone_ready_alerts_empty">Nothing waiting to collect right now.</string>
+    <string name="phone_ready_item_format">%1$s ready</string>
+    <string name="phone_mission_claimed_cd">Mission reward claimed</string>
+    <string name="phone_mission_claim_action">Claim Reward</string>
+    <string name="phone_garage_paint_title">Paint Finish</string>
+    <string name="phone_garage_light_on">Headlight On</string>
+    <string name="phone_garage_light_off">Headlight Off</string>
+    <string name="phone_garage_open_photo">Open Photo Mode</string>
+    <string name="bike_color_crimson">Crimson Red</string>
+    <string name="bike_color_cobalt">Cobalt Blue</string>
+    <string name="bike_color_obsidian">Obsidian Black</string>
+    <string name="bike_color_emerald">Emerald Green</string>
+    <string name="toast_bike_recalled_nearby">Bike brought nearby.</string>
+    <string name="toast_bike_recalled_courtyard">Tight spot — bike parked in your courtyard.</string>
+    <string name="toast_bike_already_nearby">Your bike is already right beside you.</string>
+    <string name="toast_bike_call_on_boat">Step ashore before calling your bike.</string>
+    <string name="toast_bike_call_already_riding">You are already riding your bike.</string>
+    <string name="toast_bike_color_changed">Bike repainted: %1$s</string>
+    <string name="cd_open_phone">Open in-game smartphone</string>
+    <string name="cd_phone_back">Back to phone home</string>
+    <string name="cd_phone_close">Close smartphone</string>
+    <string name="cd_phone_open_full_map">Open full village map</string>
 </resources>

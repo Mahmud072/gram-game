@@ -307,6 +307,12 @@ class VillageAssetLoader(
                 for (npc in NpcCatalog.allNpcs) {
                     add(npc.modelPath)
                 }
+                // Commuter 125cc motorbike (5)
+                add("models/vehicles/bike_125_frame.glb")
+                add("models/vehicles/bike_125_fork.glb")
+                add("models/vehicles/bike_125_wheel.glb")
+                add("models/vehicles/bike_125_kickstand.glb")
+                add("models/vehicles/bike_headlight_beam.glb")
             }.distinct()
         }
 

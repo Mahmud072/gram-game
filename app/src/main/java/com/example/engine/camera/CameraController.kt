@@ -42,9 +42,19 @@ class CameraController {
     var isBoating: Boolean = false
         private set
 
+    var isRidingBike: Boolean = false
+        private set
+
+    var currentFovDegrees: Float = BASE_FOV_DEGREES
+        private set
+
     var yawDegrees: Float = VillageConstants.SPAWN_YAW_DEGREES
     var pitchDegrees: Float = 14f
     var thirdPersonDistance: Float = VillageConstants.DEFAULT_TPS_DISTANCE
+
+    private var bikeSpeedRatio: Float = 0f
+    private var bikeYawDegrees: Float = VillageConstants.SPAWN_YAW_DEGREES
+    private var timeSinceManualLookSec: Float = 2f
 
     private var photoFocusX: Float = VillageConstants.SPAWN_X
     private var photoFocusY: Float = VillageConstants.SPAWN_Y + 1.48f
@@ -116,6 +126,31 @@ class CameraController {
         isBoating = boating
     }
 
+    fun setRidingBike(riding: Boolean, bikeYawDeg: Float = bikeYawDegrees) {
+        isRidingBike = riding
+        if (bikeYawDeg.isFinite()) {
+            bikeYawDegrees = normalizeYaw(bikeYawDeg)
+        }
+        if (riding) {
+            timeSinceManualLookSec = 0.8f
+            yawDegrees = bikeYawDegrees
+            if (mode == CameraMode.THIRD_PERSON) {
+                pitchDegrees = 14f
+            } else {
+                pitchDegrees = -2f
+            }
+        } else {
+            bikeSpeedRatio = 0f
+        }
+    }
+
+    fun updateBikeTelemetry(speedRatio: Float, bikeYawDeg: Float) {
+        bikeSpeedRatio = if (speedRatio.isFinite()) speedRatio.coerceIn(0f, 1f) else 0f
+        if (bikeYawDeg.isFinite()) {
+            bikeYawDegrees = normalizeYaw(bikeYawDeg)
+        }
+    }
+
     fun setPhotoMode(enabled: Boolean, focusX: Float = smoothedFocusX, focusY: Float = smoothedFocusY, focusZ: Float = smoothedFocusZ) {
         if (isPhotoMode == enabled) return
         if (enabled) {
@@ -142,6 +177,9 @@ class CameraController {
 
     fun applyLookDelta(dx: Float, dy: Float) {
         if (isMenuOrbit) return
+        if (dx != 0f || dy != 0f) {
+            timeSinceManualLookSec = 0f
+        }
         val degPerPixel = 0.20f
         yawDegrees = normalizeYaw(yawDegrees - dx * degPerPixel)
         pitchDegrees = if (mode == CameraMode.FIRST_PERSON && !isPhotoMode) {
@@ -160,12 +198,20 @@ class CameraController {
         playerZ: Float,
         colliders: List<AabbCollider> = VillageLayout.staticColliders,
     ): CameraPose {
+        val clampedDt = if (dt.isFinite()) dt.coerceIn(0f, 0.05f) else 0f
+        val targetFov = if (isRidingBike && !isMenuOrbit && !isPhotoMode) {
+            BASE_FOV_DEGREES + bikeSpeedRatio * MAX_BIKE_FOV_BOOST
+        } else {
+            BASE_FOV_DEGREES
+        }
+        currentFovDegrees = lerp(currentFovDegrees, targetFov, 1f - kotlin.math.exp(-5.5f * clampedDt))
+
         val desired = if (isMenuOrbit) {
             computeMenuOrbit(dt)
         } else if (isPhotoMode) {
             computePhotoOrbit()
         } else if (mode == CameraMode.FIRST_PERSON) {
-            computeFirstPerson(playerX, playerY, playerZ)
+            computeFirstPerson(clampedDt, playerX, playerY, playerZ)
         } else {
             computeThirdPerson(dt, playerX, playerY, playerZ, colliders)
         }
@@ -218,19 +264,25 @@ class CameraController {
         )
     }
 
-    private fun computeFirstPerson(px: Float, py: Float, pz: Float): CameraPose {
+    private fun computeFirstPerson(dt: Float, px: Float, py: Float, pz: Float): CameraPose {
+        if (isRidingBike) {
+            timeSinceManualLookSec += dt
+            if (timeSinceManualLookSec > 1.2f && bikeSpeedRatio > 0.05f) {
+                yawDegrees = lerpAngle(yawDegrees, bikeYawDegrees, 1f - kotlin.math.exp(-5.0f * dt))
+            }
+        }
         val yawRad = yawDegrees * DEG_TO_RAD
         val pitchRad = pitchDegrees * DEG_TO_RAD
         val cp = cos(pitchRad)
         val fx = sin(yawRad) * cp
         val fy = sin(pitchRad)
         val fz = cos(yawRad) * cp
-        val eyeY = py + VillageConstants.PLAYER_EYE_HEIGHT
-        // Slight forward offset prevents near-plane clipping against player's own mesh
-        val eyeX = px + sin(yawRad) * 0.08f
-        val eyeZ = pz + cos(yawRad) * 0.08f
+        val eyeY = if (isRidingBike) py + 1.38f else py + VillageConstants.PLAYER_EYE_HEIGHT
+        val fwdOffset = if (isRidingBike) 0.14f else 0.08f
+        val eyeX = px + sin(yawRad) * fwdOffset
+        val eyeZ = pz + cos(yawRad) * fwdOffset
         smoothedFocusX = px
-        smoothedFocusY = py + 1.48f
+        smoothedFocusY = if (isRidingBike) py + 1.24f else py + 1.48f
         smoothedFocusZ = pz
         return CameraPose(
             eyeX = eyeX,
@@ -251,9 +303,16 @@ class CameraController {
         pz: Float,
         colliders: List<AabbCollider>,
     ): CameraPose {
-        val followAlpha = 1f - kotlin.math.exp(-12f * dt.coerceAtMost(0.05f))
+        val clampedDt = dt.coerceIn(0f, 0.05f)
+        if (isRidingBike) {
+            timeSinceManualLookSec += clampedDt
+            if (timeSinceManualLookSec > 1.4f && bikeSpeedRatio > 0.12f) {
+                yawDegrees = lerpAngle(yawDegrees, bikeYawDegrees, 1f - kotlin.math.exp(-3.8f * clampedDt))
+            }
+        }
+        val followAlpha = 1f - kotlin.math.exp(-(if (isRidingBike) 16f else 12f) * clampedDt)
         val targetFocusX = px
-        val targetFocusY = py + 1.48f
+        val targetFocusY = py + if (isRidingBike) 1.26f else 1.48f
         val targetFocusZ = pz
         smoothedFocusX = lerp(smoothedFocusX, targetFocusX, followAlpha)
         smoothedFocusY = lerp(smoothedFocusY, targetFocusY, followAlpha)
@@ -267,7 +326,11 @@ class CameraController {
         val backY = sin(pitchRad)
         val backZ = -cos(yawRad) * cp
 
-        val baseDist = if (isBoating) (thirdPersonDistance + 1.6f).coerceAtMost(8.8f) else thirdPersonDistance
+        val baseDist = when {
+            isBoating -> (thirdPersonDistance + 1.6f).coerceAtMost(8.8f)
+            isRidingBike -> (thirdPersonDistance + 1.1f + bikeSpeedRatio * 1.1f).coerceAtMost(8.2f)
+            else -> thirdPersonDistance
+        }
         val hitDist = VillageCollision.raycastCamera(
             smoothedFocusX,
             smoothedFocusY,
@@ -333,7 +396,15 @@ class CameraController {
 
     private fun normalizeYaw(deg: Float): Float = ((deg % 360f) + 360f) % 360f
 
+    private fun lerpAngle(current: Float, target: Float, t: Float): Float {
+        var diff = ((target - current + 540f) % 360f) - 180f
+        if (diff < -180f) diff += 360f
+        return normalizeYaw(current + diff * t)
+    }
+
     companion object {
+        const val BASE_FOV_DEGREES = 58f
+        const val MAX_BIKE_FOV_BOOST = 10f
         private const val DEG_TO_RAD = (PI / 180.0).toFloat()
     }
 }

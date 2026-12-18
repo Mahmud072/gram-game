@@ -251,8 +251,8 @@ class Milestone6RealismAndCharactersTest {
 
     @Test
     fun milestone6CharactersAndUpgradedTexturesHaveValidHeadersAndManifestV2() {
-        assertEquals(5, AmarGramDatabase.SCHEMA_VERSION)
-        assertEquals(96, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(101, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         assertEquals(6, CharacterSlotCatalog.allSlots.size)
 
         val assets = ApplicationProvider.getApplicationContext<Application>().assets

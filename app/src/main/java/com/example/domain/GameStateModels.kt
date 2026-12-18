@@ -15,6 +15,7 @@ import com.example.data.db.MissionStatus
 import com.example.data.db.NpcRelationshipEntity
 import com.example.data.db.PlayerEntity
 import com.example.data.db.TransactionEntity
+import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.db.WorldEntity
 import kotlin.math.ceil
@@ -131,6 +132,7 @@ data class LoadedSaveSnapshot(
     val player: PlayerEntity,
     val world: WorldEntity,
     val settings: GameSettingsEntity,
+    val bike: VehicleStateEntity = VehicleStateEntity(),
 )
 
 data class SaveStatePayload(
@@ -205,6 +207,15 @@ data class SimulationHudSnapshot(
     val fpsEstimate: Int = 0,
     val targetedSubCell: TargetedSubCell? = null,
     val canCastFishingRod: Boolean = false,
+    val isRidingBike: Boolean = false,
+    val isNearBike: Boolean = false,
+    val bikeSpeedKmh: Int = 0,
+    val bikeGear: Int = 0,
+    val bikeHeadlightOn: Boolean = false,
+    val bikeOdometerMeters: Double = 0.0,
+    val bikeX: Float = VehicleStateEntity.DEFAULT_BIKE_X,
+    val bikeZ: Float = VehicleStateEntity.DEFAULT_BIKE_Z,
+    val npcDots: List<MinimapNpcDot> = emptyList(),
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
 }
@@ -329,6 +340,20 @@ sealed interface UiToast {
     data object NeedWaterToFish : UiToast
     data object LineSnapped : UiToast
     data object BiteMissed : UiToast
+    data object MountedBike : UiToast
+    data object DismountedBike : UiToast
+    data object SlowDownToDismount : UiToast
+    data object BikeHeadlightOn : UiToast
+    data object BikeHeadlightOff : UiToast
+    data class WaypointSet(val waypointId: String) : UiToast
+    data object WaypointCleared : UiToast
+    data class WaypointArrived(val waypointId: String) : UiToast
+    data object BikeRecalledNearby : UiToast
+    data object BikeRecalledCourtyard : UiToast
+    data object BikeAlreadyNearby : UiToast
+    data object BikeCallOnBoat : UiToast
+    data object BikeCallAlreadyRiding : UiToast
+    data class BikeColorChanged(val colorId: String) : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -366,6 +391,7 @@ data class GameUiState(
     val recentTransactions: List<TransactionEntity> = emptyList(),
     val npcRelationships: Map<String, NpcRelationshipEntity> = emptyMap(),
     val settings: GameSettingsEntity = GameSettingsEntity(),
+    val bike: VehicleStateEntity = VehicleStateEntity(),
     val hud: SimulationHudSnapshot = SimulationHudSnapshot(),
     val floatingPopups: List<FloatingPopup> = emptyList(),
     val hapticSignal: HapticSignal? = null,
@@ -375,6 +401,10 @@ data class GameUiState(
     val liveFishing: LiveFishingHudState? = null,
     val selectedToolId: String = ItemIds.TOOL_HAND,
     val selectedSeedCrop: CropType = CropType.RICE,
+    val activeWaypointId: String = "",
+    val isExpandedMapOpen: Boolean = false,
+    val isSmartphoneOpen: Boolean = false,
+    val smartphoneApp: SmartphoneApp = SmartphoneApp.HOME,
     val lastGiftFeedback: GiftFeedbackState? = null,
     val customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     val importingCharacterSlotId: String? = null,

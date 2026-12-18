@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.AudioCue
 import com.example.data.db.AppLanguage
+import com.example.data.db.BikeSteeringMode
 import com.example.data.db.CameraMode
 import com.example.data.db.GameSettingsEntity
 import com.example.data.db.GraphicsQuality
@@ -192,11 +193,13 @@ fun SettingsOverlay(
     onLanguageChange: (AppLanguage) -> Unit,
     onGraphicsChange: (GraphicsQuality) -> Unit,
     onCameraModeChange: (CameraMode) -> Unit,
+    onBikeSteeringModeChange: (String) -> Unit = {},
     onSensitivityChange: (Float) -> Unit,
     onMusicVolumeChange: (Float) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onSfxVolumeChangeFinished: () -> Unit = {},
     onToggleHaptics: (Boolean) -> Unit = {},
+    onToggleShowMinimap: (Boolean) -> Unit = {},
     customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     importingCharacterSlotId: String? = null,
     onImportCustomCharacter: (slotId: String, uri: Uri) -> Unit = { _, _ -> },
@@ -325,6 +328,24 @@ fun SettingsOverlay(
                     )
                 }
 
+                // Bike Steering Mode
+                val normalizedBikeSteer = BikeSteeringMode.normalize(settings.bikeSteeringMode)
+                SettingSectionLabel(stringResource(R.string.settings_bike_steering))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SelectionChip(
+                        label = stringResource(R.string.settings_bike_steer_joystick),
+                        selected = normalizedBikeSteer == BikeSteeringMode.JOYSTICK,
+                        testTag = "settings_bike_steer_joystick",
+                        onClick = { onBikeSteeringModeChange(BikeSteeringMode.JOYSTICK) },
+                    )
+                    SelectionChip(
+                        label = stringResource(R.string.settings_bike_steer_buttons),
+                        selected = normalizedBikeSteer == BikeSteeringMode.BUTTONS,
+                        testTag = "settings_bike_steer_buttons",
+                        onClick = { onBikeSteeringModeChange(BikeSteeringMode.BUTTONS) },
+                    )
+                }
+
                 // Sensitivity & Audio Sliders
                 val sensPct = (settings.controlSensitivity * 100f).roundToInt()
                 SettingSectionLabel(
@@ -392,6 +413,29 @@ fun SettingsOverlay(
                         checked = settings.hapticsEnabled,
                         onCheckedChange = onToggleHaptics,
                         modifier = Modifier.testTag("settings_haptics_switch"),
+                    )
+                }
+
+                // Minimap visibility toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SettingSectionLabel(stringResource(R.string.settings_show_minimap))
+                        Text(
+                            text = stringResource(R.string.settings_show_minimap_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.showMinimap,
+                        onCheckedChange = onToggleShowMinimap,
+                        modifier = Modifier.testTag("settings_show_minimap_switch"),
                     )
                 }
 

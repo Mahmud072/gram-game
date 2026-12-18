@@ -31,6 +31,9 @@ interface PlayerDao {
     @Query("UPDATE player SET selectedToolId = :toolId WHERE playerId = 1")
     suspend fun updateSelectedTool(toolId: String)
 
+    @Query("UPDATE player SET activeWaypointId = :waypointId WHERE playerId = 1")
+    suspend fun updateActiveWaypoint(waypointId: String)
+
     @Query("DELETE FROM player")
     suspend fun clearAll()
 }
@@ -209,5 +212,46 @@ interface NpcRelationshipDao {
     suspend fun upsert(relationship: NpcRelationshipEntity)
 
     @Query("DELETE FROM npc_relationships")
+    suspend fun clearAll()
+}
+
+@Dao
+interface VehicleDao {
+    @Query("SELECT * FROM vehicle_state WHERE vehicleId = :vehicleId LIMIT 1")
+    fun observeVehicle(vehicleId: String = VehicleIds.BIKE_COMMUTER_125): Flow<VehicleStateEntity?>
+
+    @Query("SELECT * FROM vehicle_state WHERE vehicleId = :vehicleId LIMIT 1")
+    suspend fun getVehicle(vehicleId: String = VehicleIds.BIKE_COMMUTER_125): VehicleStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(vehicle: VehicleStateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(vehicle: VehicleStateEntity)
+
+    @Query(
+        "UPDATE vehicle_state SET posX = :x, posZ = :z, yawDegrees = :yawDegrees, odometerMeters = :odometerMeters WHERE vehicleId = :vehicleId"
+    )
+    suspend fun updatePoseAndOdometer(
+        x: Float,
+        z: Float,
+        yawDegrees: Float,
+        odometerMeters: Double,
+        vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    )
+
+    @Query("UPDATE vehicle_state SET headlightOn = :headlightOn WHERE vehicleId = :vehicleId")
+    suspend fun updateHeadlight(
+        headlightOn: Boolean,
+        vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    )
+
+    @Query("UPDATE vehicle_state SET colorId = :colorId WHERE vehicleId = :vehicleId")
+    suspend fun updateColor(
+        colorId: String,
+        vehicleId: String = VehicleIds.BIKE_COMMUTER_125,
+    )
+
+    @Query("DELETE FROM vehicle_state")
     suspend fun clearAll()
 }
