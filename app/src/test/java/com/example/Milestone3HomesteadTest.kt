@@ -287,13 +287,20 @@ class Milestone3HomesteadTest {
         val houseL3 = repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE, 6_000L) as BuildingActionResult.Success
         assertEquals(3, houseL3.building.upgradeLevel)
         assertEquals(3, db.worldDao().getWorld()!!.progressionStage)
+
+        grantItem(ItemIds.MAT_BAMBOO, 8)
+        grantItem(ItemIds.MAT_BRICK, 24)
+        grantItem(ItemIds.MAT_TIN, 4)
+        val houseL4 = repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE, 7_000L) as BuildingActionResult.Success
+        assertEquals(4, houseL4.building.upgradeLevel)
+        assertEquals(4, db.worldDao().getWorld()!!.progressionStage)
         assertEquals(BuildingActionResult.AlreadyMaxLevel, repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE))
 
-        // Ledger records 5 UPGRADE rows newest first
+        // Ledger records 6 UPGRADE rows newest first
         val upgrades = repo.recentTransactionsFlow.first().filter { it.transactionType == TransactionType.UPGRADE }
-        assertEquals(5, upgrades.size)
+        assertEquals(6, upgrades.size)
         assertEquals(ItemIds.UPGRADE_MAIN_HOUSE, upgrades.first().itemId)
-        assertEquals(3, upgrades.first().quantity)
+        assertEquals(4, upgrades.first().quantity)
     }
 
     @Test

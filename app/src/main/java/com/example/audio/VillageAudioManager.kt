@@ -49,6 +49,10 @@ enum class AudioCue(
     SFX_FEED_SCATTER("sfx_feed_scatter.ogg", AudioChannel.SFX, false),
     SFX_MILK_POUR("sfx_milk_pour.ogg", AudioChannel.SFX, false),
     SFX_FUEL_REFILL("sfx_fuel_refill.ogg", AudioChannel.SFX, false),
+    SFX_RICKSHAW_BELL("sfx_rickshaw_bell.ogg", AudioChannel.SFX, false),
+    SFX_WELL_PUMP("sfx_well_pump.ogg", AudioChannel.SFX, false),
+    SFX_PET_DOG("sfx_pet_dog.ogg", AudioChannel.SFX, false),
+    SFX_PET_CAT("sfx_pet_cat.ogg", AudioChannel.SFX, false),
 }
 
 /**

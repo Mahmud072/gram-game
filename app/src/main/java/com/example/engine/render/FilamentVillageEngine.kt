@@ -38,8 +38,11 @@ import com.example.domain.LiveFishingEvent
 import com.example.domain.LiveFishingHudState
 import com.example.domain.LiveFishingPhase
 import com.example.domain.LoadedSaveSnapshot
+import com.example.domain.MelaFestivalPlanner
 import com.example.domain.MinimapNpcDot
 import com.example.domain.NpcCatalog
+import com.example.domain.PetCatalog
+import com.example.domain.PetCompanionController
 import com.example.domain.PhotoFilter
 import com.example.domain.ReticleStatus
 import com.example.domain.SaveStatePayload
@@ -53,8 +56,12 @@ import com.example.engine.atmosphere.AtmosphereController
 import com.example.engine.atmosphere.AtmosphereLighting
 import com.example.engine.atmosphere.NightLightingPlanner
 import com.example.engine.atmosphere.RealisticLightingController
+import com.example.engine.traffic.TrafficSimulationController
+import com.example.engine.traffic.TrafficVehicleType
 import com.example.engine.atmosphere.WindField
 import com.example.engine.camera.CameraController
+import com.example.engine.character.ActiveBoat
+import com.example.engine.character.BenchSeatController
 import com.example.engine.character.BoatRideController
 import com.example.engine.character.CharacterAnimState
 import com.example.engine.character.CharacterController
@@ -173,6 +180,26 @@ class FilamentVillageEngine(
     private var heldToolRenderer: HeldToolRenderer? = null
     private var liveFishingRenderer: LiveFishingRenderer? = null
     private var motorbikeRenderer: MotorbikeRenderer? = null
+    private val trafficController = TrafficSimulationController()
+    private var trafficRenderer: TrafficRenderer? = null
+    private var melaRenderer: MelaRenderer? = null
+    private val petController = PetCompanionController()
+    private var petRenderer: PetRenderer? = null
+    private var lastCameraEyeX: Float = 0f
+    private var lastCameraEyeZ: Float = 0f
+    private val onTrafficBell: (TrafficVehicleType, Float, Float) -> Unit = { type, vx, vz ->
+        val dist = kotlin.math.hypot(vx - lastCameraEyeX, vz - lastCameraEyeZ)
+        if (dist <= 26.0f) {
+            val atten = (1.0f - (dist / 26.0f)).coerceIn(0f, 1f)
+            val vol = (0.15f + 0.70f * atten * atten).coerceIn(0.15f, 0.85f)
+            val pitch = when (type) {
+                TrafficVehicleType.BICYCLE -> 1.12f
+                TrafficVehicleType.EASYBIKE -> 0.86f
+                TrafficVehicleType.RICKSHAW -> 1.00f
+            }
+            audioManager.triggerCue(AudioCue.SFX_RICKSHAW_BELL, volumeScale = vol, pitchMultiplier = pitch)
+        }
+    }
     private var pendingBikeState: VehicleStateEntity? = null
     private var waterAsset: FilamentAsset? = null
     private var attachedSurfaceRef: WeakReference<SurfaceView>? = null
@@ -191,10 +218,17 @@ class FilamentVillageEngine(
     private val swayNodes = mutableListOf<SwayNode>()
     private val swayScratch = FloatArray(2)
 
-    private val wettableMaterials = mutableListOf<MaterialInstance>()
+    private class WettableMaterial(
+        val instance: MaterialInstance,
+        val isPaved: Boolean,
+    )
+
+    private val wettableMaterials = mutableListOf<WettableMaterial>()
+    private var currentRoadWetness = 0f
     private var lastAppliedWetness = -1f
 
     private val characterController = CharacterController()
+    private val benchSeatController = BenchSeatController()
     private val boatController = BoatRideController()
     private val motorbikeController = MotorbikeController()
     private val npcController = NpcSimulationController()
@@ -271,6 +305,7 @@ class FilamentVillageEngine(
     private var manualHeadlightOverride: Boolean = false
     private var currentIsNearBike: Boolean = false
     private var currentIsNearPondBoat: Boolean = false
+    private var currentIsNearCanalBoat: Boolean = false
     private var heldPropOverrideKey: String? = null
     private var heldPropOverrideTimer: Float = 0f
     private val onFeedRipple: (Float, Float) -> Unit = { rx, rz ->
@@ -486,6 +521,7 @@ class FilamentVillageEngine(
         isPhotoFrozen = false
         cancelLiveFishing()
         boatController.reset()
+        benchSeatController.reset()
         val wasRiding = motorbikeController.isRiding
         if (wasRiding) {
             motorbikeController.dismount(activeColliders, force = true)
@@ -504,15 +540,19 @@ class FilamentVillageEngine(
         motorbikeController.resetForMenu()
         audioManager.stopBikeEngine()
         dressingRenderer?.setPondBoatOverride(active = false)
+        dressingRenderer?.setCanalBoatOverride(active = false)
         cameraController.setBoating(false)
         cameraController.setRidingBike(false)
         cameraController.setPhotoMode(false)
+        cameraController.clearDialogueFocus()
         activeTalkNpcId = null
         currentInteractable = null
         currentNearbyNpcId = null
         currentTargetedSubCell = null
         currentCanCastFishingRod = false
         currentIsNearBike = false
+        currentIsNearPondBoat = false
+        currentIsNearCanalBoat = false
         input.clearTransient()
         cameraController.setMenuOrbit(true)
         farmPlotRenderer?.setHighlightedPlot(null)
@@ -524,6 +564,27 @@ class FilamentVillageEngine(
 
     fun setActiveTalkNpc(npcId: String?) {
         activeTalkNpcId = npcId
+        if (npcId == null) {
+            cameraController.clearDialogueFocus()
+            return
+        }
+        val idx = npcController.npcs.indexOfFirst { it.id == npcId }
+        if (idx >= 0) {
+            val nx = npcController.posX[idx]
+            val ny = npcController.posY[idx]
+            val nz = npcController.posZ[idx]
+            if (nx.isFinite() && nz.isFinite()) {
+                characterController.faceToward(nx, nz)
+                cameraController.setDialogueFocus(
+                    playerX = characterController.posX,
+                    playerY = characterController.posY,
+                    playerZ = characterController.posZ,
+                    npcX = nx,
+                    npcY = ny,
+                    npcZ = nz,
+                )
+            }
+        }
     }
 
     fun updateCropPlots(plots: List<CropPlotEntity>) {
@@ -723,13 +784,23 @@ class FilamentVillageEngine(
             forceAll = true,
         )
         lodManager?.update(0f, characterController.posX, characterController.posZ, graphicsQuality, force = true)
-        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
+        dressingRenderer?.step(
+            0f,
+            timeOfDayMinutes,
+            weather,
+            isPaused = false,
+            forceLighting = true,
+            focusX = characterController.posX,
+            focusZ = characterController.posZ,
+        )
 
         if (enterGameplay) {
             isGameplayActive = true
             isPaused = false
             cameraController.setMenuOrbit(false)
         }
+        currentRoadWetness = if (weather == WeatherType.RAINY) 1f else 0f
+        lastAppliedWetness = -1f
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
         emitHudSnapshot()
     }
@@ -783,10 +854,11 @@ class FilamentVillageEngine(
             else -> GraphicsQuality.LOW
         }
         graphicsQuality = target
+        val lod = VillageLodPolicy.profileFor(target)
+        trafficController.setMaxActiveVehicles(if (safeModeActive) 0 else lod.maxTrafficVehicles)
         val eng = engine ?: return
         val scn = scene ?: return
         val vw = view ?: return
-        val lod = VillageLodPolicy.profileFor(target)
         val wantShadows = target != GraphicsQuality.LOW
         val wantHighShadows = target == GraphicsQuality.HIGH
         if (wantShadows && (wantHighShadows != sunHighShadows || !sunCastsShadows)) {
@@ -798,8 +870,20 @@ class FilamentVillageEngine(
         syncColorGrading(eng, vw, target)
         updateCameraProjection()
         dressingRenderer?.applyLodProfile(lod)
-        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused || isPhotoFrozen, forceLighting = true)
+        dressingRenderer?.step(
+            0f,
+            timeOfDayMinutes,
+            weather,
+            isPaused || isPhotoFrozen,
+            forceLighting = true,
+            focusX = characterController.posX,
+            focusZ = characterController.posZ,
+        )
         particleRenderer?.applyLodProfile(lod)
+        trafficRenderer?.sync(
+            trafficController,
+            NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather),
+        )
         lodManager?.update(0f, characterController.posX, characterController.posZ, target, force = true)
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
     }
@@ -850,7 +934,15 @@ class FilamentVillageEngine(
         weatherDurationLeft = 210f
         worldDirty = true
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
-        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused || isPhotoFrozen, forceLighting = true)
+        dressingRenderer?.step(
+            0f,
+            timeOfDayMinutes,
+            weather,
+            isPaused || isPhotoFrozen,
+            forceLighting = true,
+            focusX = characterController.posX,
+            focusZ = characterController.posZ,
+        )
         emitHudSnapshot()
         return weather
     }
@@ -863,16 +955,30 @@ class FilamentVillageEngine(
         weather = pickNextWeather()
         weatherDurationLeft = 240f
         worldDirty = true
+        currentRoadWetness = if (weather == WeatherType.RAINY) 1f else 0f
+        lastAppliedWetness = -1f
         applyAtmosphere(AtmosphereController.evaluate(timeOfDayMinutes, weather, currentSeason()), force = true)
-        dressingRenderer?.step(0f, timeOfDayMinutes, weather, isPaused || isPhotoFrozen, forceLighting = true)
+        dressingRenderer?.step(
+            0f,
+            timeOfDayMinutes,
+            weather,
+            isPaused || isPhotoFrozen,
+            forceLighting = true,
+            focusX = characterController.posX,
+            focusZ = characterController.posZ,
+        )
         emitHudSnapshot()
     }
 
-    fun setBoating(boating: Boolean) {
-        if (boatController.isBoating == boating) return
+    fun setBoating(boating: Boolean, canal: Boolean = false) {
+        if (boating && boatController.isBoating) return
+        if (!boating && !boatController.isBoating) return
         if (boating && motorbikeController.isRiding) return
+        if (boating && benchSeatController.isSitting) {
+            standFromBench(emitHud = false)
+        }
         if (boating) {
-            boatController.boardAtGhat()
+            if (canal) boatController.boardAtCanal() else boatController.boardAtGhat()
             input.clearTransient()
             input.isRunToggled = false
             currentInteractable = null
@@ -880,19 +986,32 @@ class FilamentVillageEngine(
             farmPlotRenderer?.setHighlightedPlot(null)
             cameraController.setBoating(true)
             val boatYawRad = Math.toRadians(boatController.yawDegrees.toDouble()).toFloat()
-            dressingRenderer?.setPondBoatOverride(
-                active = true,
-                x = boatController.x,
-                y = VillageTerrainMath.POND_WATER_Y + boatController.bobYOffset,
-                z = boatController.z,
-                yawRad = boatYawRad,
-                pitchRad = boatController.pitchRad,
-                rollRad = boatController.rollRad,
-            )
+            val waterY = boatController.waterY
+            if (boatController.isBoatingCanal) {
+                dressingRenderer?.setCanalBoatOverride(
+                    active = true,
+                    x = boatController.x,
+                    y = waterY + boatController.bobYOffset,
+                    z = boatController.z,
+                    yawRad = boatYawRad,
+                    pitchRad = boatController.pitchRad,
+                    rollRad = boatController.rollRad,
+                )
+            } else {
+                dressingRenderer?.setPondBoatOverride(
+                    active = true,
+                    x = boatController.x,
+                    y = waterY + boatController.bobYOffset,
+                    z = boatController.z,
+                    yawRad = boatYawRad,
+                    pitchRad = boatController.pitchRad,
+                    rollRad = boatController.rollRad,
+                )
+            }
             particleRenderer?.spawnRipple(
                 boatController.x,
                 boatController.z,
-                VillageTerrainMath.POND_WATER_Y,
+                waterY,
                 maxScale = 1.9f,
             )
             audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH, volumeScale = 0.65f, allowPitchJitter = true)
@@ -900,6 +1019,7 @@ class FilamentVillageEngine(
             cancelLiveFishing()
             val shore = boatController.disembark()
             dressingRenderer?.setPondBoatOverride(active = false)
+            dressingRenderer?.setCanalBoatOverride(active = false)
             cameraController.setBoating(false)
             characterController.teleport(shore.x, shore.y, shore.z, shore.yawDegrees)
             characterController.resolveAgainstColliders(activeColliders)
@@ -909,6 +1029,33 @@ class FilamentVillageEngine(
         emitHudSnapshot()
     }
 
+    fun sitOnBench(benchId: String) {
+        if (!isGameplayActive || boatController.isBoating || motorbikeController.isRiding || liveFishingEngine.isActive) return
+        if (!benchSeatController.sitOnBench(benchId)) return
+        input.clearTransient()
+        input.isRunToggled = false
+        currentInteractable = null
+        currentNearbyNpcId = null
+        farmPlotRenderer?.setHighlightedPlot(null)
+        characterController.teleport(
+            benchSeatController.seatX,
+            benchSeatController.seatY,
+            benchSeatController.seatZ,
+            benchSeatController.seatYawDegrees,
+        )
+        worldDirty = true
+        emitHudSnapshot()
+    }
+
+    fun standFromBench(emitHud: Boolean = true) {
+        if (!benchSeatController.isSitting) return
+        val exit = benchSeatController.standUp(activeColliders)
+        characterController.teleport(exit.x, exit.y, exit.z, exit.yawDegrees)
+        characterController.resolveAgainstColliders(activeColliders)
+        worldDirty = true
+        if (emitHud) emitHudSnapshot()
+    }
+
     fun syncBikeState(bike: VehicleStateEntity) {
         pendingBikeState = bike
         if (!motorbikeController.isRiding) {
@@ -916,6 +1063,15 @@ class FilamentVillageEngine(
             motorbikeRenderer?.setColor(motorbikeController.colorId)
             emitHudSnapshot()
         }
+    }
+
+    fun syncPetType(petType: String) {
+        petController.setPetType(petType)
+        petRenderer?.sync(petController)
+    }
+
+    fun triggerPetExcited() {
+        petController.triggerExcited(3.0f)
     }
 
     fun setBikeSteeringMode(mode: String) {
@@ -1126,9 +1282,13 @@ class FilamentVillageEngine(
                 motorbikeController.fuelPercent,
             )
         }
-        // Always persist a verified shore or dismount point while boating/riding so reloads stay safe
+        // Always persist a verified shore, bench exit, or dismount point so reloads stay safe
         val safePoint = when {
+            boatController.activeBoat == ActiveBoat.CANAL -> BoatRideController.safeCanalShorePoint(boatController.x)
             boatController.isBoating -> BoatRideController.safeShorePoint()
+            benchSeatController.isSitting -> benchSeatController.peekExitPoint(activeColliders).let {
+                com.example.engine.character.ShorePoint(it.x, it.y, it.z, it.yawDegrees)
+            }
             motorbikeController.isRiding -> motorbikeController.findSafeDismountPoint(activeColliders)
             else -> null
         }
@@ -1247,6 +1407,7 @@ class FilamentVillageEngine(
         when {
             boatController.isBoating -> {
                 input.consumeJump()
+                val waterY = boatController.waterY
                 if (canSimulate) {
                     val camYawRad = Math.toRadians(cameraController.yawDegrees.toDouble()).toFloat()
                     boatController.step(
@@ -1257,7 +1418,7 @@ class FilamentVillageEngine(
                         cameraYawRadians = camYawRad,
                         windMultiplier = windMultiplier,
                         onWakeRipple = { rx, rz ->
-                            particleRenderer?.spawnRipple(rx, rz, VillageTerrainMath.POND_WATER_Y, maxScale = 1.45f)
+                            particleRenderer?.spawnRipple(rx, rz, waterY, maxScale = 1.45f)
                         },
                         onPaddleSplash = {
                             audioManager.triggerCue(AudioCue.SFX_PADDLE_STROKE, volumeScale = 0.55f, allowPitchJitter = true)
@@ -1266,20 +1427,59 @@ class FilamentVillageEngine(
                     worldDirty = true
                 }
                 val boatYawRad = Math.toRadians(boatController.yawDegrees.toDouble()).toFloat()
-                dressingRenderer?.setPondBoatOverride(
-                    active = true,
-                    x = boatController.x,
-                    y = VillageTerrainMath.POND_WATER_Y + boatController.bobYOffset,
-                    z = boatController.z,
-                    yawRad = boatYawRad,
-                    pitchRad = boatController.pitchRad,
-                    rollRad = boatController.rollRad,
-                )
+                if (boatController.isBoatingCanal) {
+                    dressingRenderer?.setCanalBoatOverride(
+                        active = true,
+                        x = boatController.x,
+                        y = waterY + boatController.bobYOffset,
+                        z = boatController.z,
+                        yawRad = boatYawRad,
+                        pitchRad = boatController.pitchRad,
+                        rollRad = boatController.rollRad,
+                    )
+                } else {
+                    dressingRenderer?.setPondBoatOverride(
+                        active = true,
+                        x = boatController.x,
+                        y = waterY + boatController.bobYOffset,
+                        z = boatController.z,
+                        yawRad = boatYawRad,
+                        pitchRad = boatController.pitchRad,
+                        rollRad = boatController.rollRad,
+                    )
+                }
                 focusX = boatController.x
                 focusY = boatController.seatY
                 focusZ = boatController.z
                 actorYawDegrees = boatController.yawDegrees
                 animState = CharacterAnimState(0f, 0f, true, 0f, visualTimeSec, isSittingInBoat = true)
+            }
+            benchSeatController.isSitting -> {
+                val movedStick = canSimulate &&
+                    kotlin.math.hypot(input.moveX, input.moveY) > 0.25f
+                val jumped = canSimulate && input.consumeJump()
+                if (movedStick || jumped) {
+                    standFromBench(emitHud = true)
+                    animState = characterController.update(
+                        dt = if (frozen) 0f else dt,
+                        input = input,
+                        cameraYawDegrees = cameraController.yawDegrees,
+                        cameraMode = cameraController.mode,
+                        canMove = canSimulate && !fishingActive,
+                        colliders = activeColliders,
+                        onFootstep = {},
+                    )
+                    focusX = characterController.posX
+                    focusY = characterController.posY
+                    focusZ = characterController.posZ
+                    actorYawDegrees = characterController.yawDegrees
+                } else {
+                    focusX = benchSeatController.seatX
+                    focusY = benchSeatController.seatY
+                    focusZ = benchSeatController.seatZ
+                    actorYawDegrees = benchSeatController.seatYawDegrees
+                    animState = CharacterAnimState(0f, 0f, true, 0f, visualTimeSec, isSittingInBoat = true)
+                }
             }
             motorbikeController.isRiding -> {
                 input.consumeJump()
@@ -1448,6 +1648,7 @@ class FilamentVillageEngine(
                     overridePropKey = heldPropOverrideKey,
                     paddlePhase = boatController.paddlePhase,
                     boatSpeedRatio = boatController.speedRatio,
+                    nightGlow = nightGlow,
                 )
             }
         }
@@ -1528,10 +1729,35 @@ class FilamentVillageEngine(
             farmPlotRenderer?.stepWind(visualTimeSec, windMultiplier, pose.eyeX, pose.eyeZ, lodProfile)
         }
         motorbikeRenderer?.update(motorbikeController, pose.eyeX, pose.eyeZ, graphicsQuality, nightGlow)
+        lastCameraEyeX = pose.eyeX
+        lastCameraEyeZ = pose.eyeZ
+        if (!frozen) {
+            trafficController.step(
+                dtSec = dt,
+                playerX = characterController.posX,
+                playerZ = characterController.posZ,
+                bikeX = motorbikeController.x,
+                bikeZ = motorbikeController.z,
+                onRingBell = onTrafficBell,
+            )
+        }
+        trafficRenderer?.sync(trafficController, nightGlow)
+        melaRenderer?.step(dt, currentDay, nightGlow, frozen)
+        if (!frozen) {
+            petController.step(dt, characterController.posX, characterController.posZ)
+        }
+        petRenderer?.sync(petController)
         dressingRenderer?.setReservedExternalLights(if (motorbikeRenderer?.isSpotLightActive == true) 1 else 0)
-        dressingRenderer?.step(dt, timeOfDayMinutes, weather, frozen)
+        dressingRenderer?.step(dt, timeOfDayMinutes, weather, frozen, focusX = pose.eyeX, focusZ = pose.eyeZ)
         lodManager?.update(dt, pose.eyeX, pose.eyeZ, graphicsQuality)
 
+        if (!frozen) {
+            currentRoadWetness = NightLightingPlanner.stepRoadWetness(
+                current = currentRoadWetness,
+                isRaining = weather == WeatherType.RAINY,
+                dtSec = dt,
+            )
+        }
         val lighting = AtmosphereController.evaluate(timeOfDayMinutes, weather, season)
         applyAtmosphere(lighting, force = false)
         celestialRenderer?.step(
@@ -1571,24 +1797,40 @@ class FilamentVillageEngine(
         val prevCanCast = currentCanCastFishingRod
         val prevNearBike = currentIsNearBike
         val prevNearPondBoat = currentIsNearPondBoat
-        currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive && !motorbikeController.isRiding &&
+        val prevNearCanalBoat = currentIsNearCanalBoat
+        currentCanCastFishingRod = canSimulate && !liveFishingEngine.isActive && !motorbikeController.isRiding && !benchSeatController.isSitting &&
             LiveFishingEngine.canStartFishing(focusX, focusZ, boatController.isBoating)
         currentIsNearBike = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
-            !liveFishingEngine.isActive &&
+            !benchSeatController.isSitting && !liveFishingEngine.isActive &&
             motorbikeController.canMountFrom(characterController.posX, characterController.posZ)
         currentIsNearPondBoat = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
-            !liveFishingEngine.isActive &&
+            !benchSeatController.isSitting && !liveFishingEngine.isActive &&
             boatController.canBoardFrom(characterController.posX, characterController.posZ)
+        currentIsNearCanalBoat = canSimulate && !boatController.isBoating && !motorbikeController.isRiding &&
+            !benchSeatController.isSitting && !liveFishingEngine.isActive &&
+            boatController.canBoardCanalFrom(characterController.posX, characterController.posZ)
 
-        if (canSimulate && !boatController.isBoating && !motorbikeController.isRiding && !liveFishingEngine.isActive) {
+        if (canSimulate && !boatController.isBoating && !motorbikeController.isRiding && !benchSeatController.isSitting && !liveFishingEngine.isActive) {
             val zone = characterController.findNearestInteractable()
             val walkNpcId = npcController.findNearestWalkingNpcId(
                 characterController.posX,
                 characterController.posZ,
                 characterController.yawDegrees,
             )
+            val isNearPet = petController.isAdopted &&
+                kotlin.math.hypot(
+                    characterController.posX - petController.x,
+                    characterController.posZ - petController.z,
+                ) <= PetCatalog.PET_INTERACT_RADIUS
             currentNearbyNpcId = walkNpcId ?: NpcCatalog.byLinkedInteractableId(zone?.id)?.id
             currentInteractable = when {
+                isNearPet -> InteractableZone(
+                    id = "pet_companion",
+                    type = InteractableType.PET_COMPANION,
+                    x = petController.x,
+                    z = petController.z,
+                    radius = PetCatalog.PET_INTERACT_RADIUS,
+                )
                 zone != null -> zone
                 walkNpcId != null -> npcInteractZones[walkNpcId]
                 else -> null
@@ -1614,7 +1856,7 @@ class FilamentVillageEngine(
             input.consumeInteract()
             currentTargetedSubCell = null
             farmPlotRenderer?.setSubCellReticle(null, ReticleStatus.HIDDEN)
-            if (!isGameplayActive || boatController.isBoating || motorbikeController.isRiding) {
+            if (!isGameplayActive || boatController.isBoating || motorbikeController.isRiding || benchSeatController.isSitting) {
                 currentInteractable = null
                 currentNearbyNpcId = null
                 farmPlotRenderer?.setHighlightedPlot(null)
@@ -1624,7 +1866,8 @@ class FilamentVillageEngine(
             prevTarget?.cellIndex != currentTargetedSubCell?.cellIndex ||
             prevCanCast != currentCanCastFishingRod ||
             prevNearBike != currentIsNearBike ||
-            prevNearPondBoat != currentIsNearPondBoat
+            prevNearPondBoat != currentIsNearPondBoat ||
+            prevNearCanalBoat != currentIsNearCanalBoat
 
         fpsFrames += 1
         fpsTimer += dt
@@ -1829,15 +2072,20 @@ class FilamentVillageEngine(
             vw.fogOptions = fogScratch
         }
 
-        // Rain visibly lowers roughness & slightly darkens wettable roads/soil
-        if (abs(lighting.wetnessFactor - lastAppliedWetness) > 0.08f) {
-            lastAppliedWetness = lighting.wetnessFactor
-            val rough = 0.92f - lighting.wetnessFactor * 0.56f
-            val tint = 1.0f - lighting.wetnessFactor * 0.24f
-            for (mi in wettableMaterials) {
+        // Gradual rain soak and slow drying: glossy sheen on paved roads, softer dampness on earth
+        if (abs(currentRoadWetness - lastAppliedWetness) > 0.015f || (force && lastAppliedWetness < 0f)) {
+            lastAppliedWetness = currentRoadWetness
+            for (wm in wettableMaterials) {
+                val rough = NightLightingPlanner.roadWetRoughness(currentRoadWetness, wm.isPaved)
+                val tint = NightLightingPlanner.roadWetAlbedoMultiplier(currentRoadWetness, wm.isPaved)
                 runCatching {
-                    mi.setParameter("roughnessFactor", rough)
-                    mi.setParameter("baseColorFactor", tint, tint * 0.99f, tint * 0.97f, 1.0f)
+                    wm.instance.setParameter("roughnessFactor", rough)
+                    wm.instance.setParameter("baseColorFactor", tint, tint * 0.99f, tint * 0.97f, 1.0f)
+                }
+                if (wm.isPaved) {
+                    runCatching {
+                        wm.instance.setParameter("reflectance", 0.50f + currentRoadWetness * 0.28f)
+                    }
                 }
             }
         }
@@ -1899,7 +2147,12 @@ class FilamentVillageEngine(
                 if (matName.contains("mud_path") || matName.contains("courtyard") ||
                     matName.contains("brick_road") || matName.contains("furrow_soil")
                 ) {
-                    wettableMaterials.add(mi)
+                    wettableMaterials.add(
+                        WettableMaterial(
+                            instance = mi,
+                            isPaved = matName.contains("brick_road"),
+                        )
+                    )
                 }
             }
         }
@@ -2069,7 +2322,15 @@ class FilamentVillageEngine(
                 dressingRenderer = VillageDressingRenderer(eng, scn, loader, lod).also { dr ->
                     dr.applyLodProfile(initialLodProfile)
                     dr.setMainHouseLevel(initialMainHouseLevel)
-                    dr.step(0f, timeOfDayMinutes, weather, isPaused = false, forceLighting = true)
+                    dr.step(
+                        0f,
+                        timeOfDayMinutes,
+                        weather,
+                        isPaused = false,
+                        forceLighting = true,
+                        focusX = characterController.posX,
+                        focusZ = characterController.posZ,
+                    )
                 }
                 celestialRenderer = CelestialAndSkyRenderer(eng, scn, loader)
                 particleRenderer = VillageParticleRenderer(eng, scn, loader).also { pr ->
@@ -2078,6 +2339,27 @@ class FilamentVillageEngine(
                 motorbikeRenderer = runCatching { MotorbikeRenderer(eng, scn, loader) }
                     .onFailure { Log.e(TAG, "MotorbikeRenderer init skipped", it) }
                     .getOrNull()
+                trafficController.setMaxActiveVehicles(if (safeModeActive) 0 else initialLodProfile.maxTrafficVehicles)
+                trafficRenderer = runCatching { TrafficRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "TrafficRenderer init skipped", it) }
+                    .getOrNull()
+                trafficRenderer?.sync(
+                    trafficController,
+                    NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather),
+                )
+                melaRenderer = runCatching { MelaRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "MelaRenderer init skipped", it) }
+                    .getOrNull()
+                melaRenderer?.step(
+                    0f,
+                    currentDay,
+                    NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather),
+                    frozen = true,
+                )
+                petRenderer = runCatching { PetRenderer(eng, scn, loader) }
+                    .onFailure { Log.e(TAG, "PetRenderer init skipped", it) }
+                    .getOrNull()
+                petRenderer?.sync(petController)
             }
             SceneLoadStage.CHARACTERS -> {
                 // Rain streak overlay, playable villager, and 5 villager NPCs (7 GLBs)
@@ -2147,6 +2429,7 @@ class FilamentVillageEngine(
                     }
                     motorbikeRenderer?.setColor(motorbikeController.colorId)
                 }
+                currentRoadWetness = if (weather == WeatherType.RAINY) 1f else 0f
                 lastAppliedWetness = -1f
                 applyEffectiveGraphicsQuality()
                 loader.releaseStagingMemory()
@@ -2511,6 +2794,9 @@ class FilamentVillageEngine(
                 bikeZ = motorbikeController.z,
                 fuelPercent = motorbikeController.fuelPercent,
                 isNearPondBoat = currentIsNearPondBoat,
+                isNearCanalBoat = currentIsNearCanalBoat,
+                isBoatingCanal = boatController.isBoatingCanal,
+                isSittingOnBench = benchSeatController.isSitting,
                 npcDots = buildList(npcController.count) {
                     for (i in 0 until npcController.count) {
                         val nx = npcController.posX[i]
@@ -2557,6 +2843,9 @@ class FilamentVillageEngine(
         colorGradingQuality = null
         if (scn != null) {
             runCatching { motorbikeRenderer?.destroy() }
+            runCatching { trafficRenderer?.destroy() }
+            runCatching { melaRenderer?.destroy() }
+            runCatching { petRenderer?.destroy() }
             runCatching { celestialRenderer?.destroy() }
             runCatching { particleRenderer?.destroy() }
             runCatching { dressingRenderer?.destroy() }
@@ -2568,6 +2857,9 @@ class FilamentVillageEngine(
         }
         audioManager.stopBikeEngine()
         motorbikeRenderer = null
+        trafficRenderer = null
+        melaRenderer = null
+        petRenderer = null
         celestialRenderer = null
         particleRenderer = null
         dressingRenderer = null

@@ -213,8 +213,8 @@ class StartupAndViewModelTest {
 
         val app = ApplicationProvider.getApplicationContext<Application>()
         val manifest = VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS
-        assertEquals(111, manifest.size)
-        assertEquals(111, manifest.distinct().size)
+        assertEquals(122, manifest.size)
+        assertEquals(122, manifest.distinct().size)
         for (path in manifest) {
             app.assets.open(path).use { stream ->
                 assertTrue("Expected non-empty GLB asset at $path", stream.read() >= 0)
@@ -227,7 +227,7 @@ class StartupAndViewModelTest {
             isCancelled = { false },
             onProgress = { reported.add(it) },
         )
-        assertEquals(111, prefetched.glbBuffers.size)
+        assertEquals(122, prefetched.glbBuffers.size)
         assertTrue(prefetched.glbBuffers.values.all { it.isDirect && it.remaining() > 0 })
         assertTrue("Expected at least 31 textures prefetched", prefetched.textureBuffers.size >= 31)
         assertTrue(prefetched.textureBuffers.values.all { it.isDirect && it.remaining() > 0 })

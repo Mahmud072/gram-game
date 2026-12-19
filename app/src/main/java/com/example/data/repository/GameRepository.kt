@@ -205,6 +205,15 @@ class GameRepository(
                         worldZ = VillageLayout.COW_SITE_Z,
                         rotationYDegrees = VillageLayout.COW_SITE_YAW,
                     ),
+                    BuildingEntity(
+                        buildingId = BuildingIds.BIKE_SHED,
+                        buildingType = "bike_shed",
+                        upgradeLevel = 0,
+                        constructionStatus = ConstructionStatus.SITE,
+                        worldX = VillageLayout.BIKE_SHED_X,
+                        worldZ = VillageLayout.BIKE_SHED_Z,
+                        rotationYDegrees = VillageLayout.BIKE_SHED_YAW,
+                    ),
                 )
 
                 playerDao.upsert(player)
@@ -256,6 +265,17 @@ class GameRepository(
             )
             homestead.evaluateAndPersistAllLocked(world.totalElapsedGameMinutes)
             MissionTracker.backfillAndReconcileLocked(database)
+            buildingDao.insertIgnore(
+                BuildingEntity(
+                    buildingId = BuildingIds.BIKE_SHED,
+                    buildingType = "bike_shed",
+                    upgradeLevel = 0,
+                    constructionStatus = ConstructionStatus.SITE,
+                    worldX = VillageLayout.BIKE_SHED_X,
+                    worldZ = VillageLayout.BIKE_SHED_Z,
+                    rotationYDegrees = VillageLayout.BIKE_SHED_YAW,
+                )
+            )
             val bike = vehicleDao.getVehicle() ?: VehicleStateEntity().also {
                 vehicleDao.insertIgnore(it)
             }

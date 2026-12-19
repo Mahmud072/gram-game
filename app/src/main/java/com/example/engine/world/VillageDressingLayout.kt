@@ -71,6 +71,31 @@ object VillageDressingLayout {
         LanternPlacement(x = -6.2f, z = -29.8f, yawDegrees = 45f, pointLightPriority = 8),  // Mosque west corner
     )
 
+    // 16 solar LED street lights lining the main brick road and ±68m ring road (luminaire arm faces +Z locally)
+    val solarStreetLights: List<ModelPlacement> = listOf(
+        // Main northern brick road & E/W connectors (4)
+        ModelPlacement(x = -30.5f, z = -22.0f, yawDegrees = 180f),
+        ModelPlacement(x = -52.0f, z = -27.9f, yawDegrees = 0f),
+        ModelPlacement(x = 32.5f, z = -22.1f, yawDegrees = 180f),
+        ModelPlacement(x = 52.0f, z = -27.9f, yawDegrees = 0f),
+        // North ring road outer verge (z = -71.8, arm faces +Z inward) (3)
+        ModelPlacement(x = -34.0f, z = -71.8f, yawDegrees = 0f),
+        ModelPlacement(x = 0.0f, z = -71.8f, yawDegrees = 0f),
+        ModelPlacement(x = 34.0f, z = -71.8f, yawDegrees = 0f),
+        // South ring road outer verge (z = +71.8, arm faces -Z inward) (3)
+        ModelPlacement(x = -34.0f, z = 71.8f, yawDegrees = 180f),
+        ModelPlacement(x = 0.0f, z = 71.8f, yawDegrees = 180f),
+        ModelPlacement(x = 34.0f, z = 71.8f, yawDegrees = 180f),
+        // East ring road outer verge (x = +71.8, arm faces -X inward) (3)
+        ModelPlacement(x = 71.8f, z = -44.0f, yawDegrees = -90f),
+        ModelPlacement(x = 71.8f, z = 6.0f, yawDegrees = -90f),
+        ModelPlacement(x = 71.8f, z = 44.0f, yawDegrees = -90f),
+        // West ring road outer verge (x = -71.8, arm faces +X inward) (3)
+        ModelPlacement(x = -71.8f, z = -44.0f, yawDegrees = 90f),
+        ModelPlacement(x = -71.8f, z = 6.0f, yawDegrees = 90f),
+        ModelPlacement(x = -71.8f, z = 44.0f, yawDegrees = 90f),
+    )
+
     val haystacks: List<ModelPlacement> = listOf(
         ModelPlacement(x = -19.8f, z = 10.8f, yawDegrees = 15f, scale = 1.0f),
         ModelPlacement(x = -19.8f, z = -4.5f, yawDegrees = 110f, scale = 0.94f),
@@ -140,8 +165,19 @@ object VillageDressingLayout {
         WindowGlowPlacement(-17.8f, -32.2f, 0f, 2.1f, 2.02f, 1.40f, 0f, 1.26f),
     )
 
+    const val MAX_MAIN_HOUSE_WINDOWS = 6
+
     fun mainHouseWindowGlows(level: Int): List<WindowGlowPlacement> = when {
-        level >= 3 -> listOf(
+        level >= 4 -> listOf(
+            // L4 duplex_house_l4.glb faces -Z at yaw 0 deg (2 ground + 4 upper/balcony front panes)
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, -2.38f, 1.92f, -2.24f, 180f, 1.18f),
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, 2.38f, 1.92f, -2.24f, 180f, 1.18f),
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, -2.38f, 5.04f, -2.09f, 180f, 1.14f),
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, 2.38f, 5.04f, -2.09f, 180f, 1.14f),
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, -0.58f, 4.90f, -2.09f, 180f, 1.02f),
+            WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 0f, 0.58f, 4.90f, -2.09f, 180f, 1.02f),
+        )
+        level == 3 -> listOf(
             // L3 reuses brick_house.glb rotated 180 deg at MAIN_HOUSE
             WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 180f, -2.05f, 1.86f, 2.55f, 0f, 1.20f),
             WindowGlowPlacement(VillageLayout.MAIN_HOUSE_X, VillageLayout.MAIN_HOUSE_Z, 180f, 2.05f, 1.86f, 2.55f, 0f, 1.20f),

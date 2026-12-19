@@ -23,6 +23,7 @@ data class LodProfile(
     val windSwayDist: Float = 42f,
     val maxParticles: Int = 24,
     val maxRipples: Int = 6,
+    val maxTrafficVehicles: Int = 3,
 )
 
 enum class LodTier {
@@ -51,6 +52,7 @@ object VillageLodPolicy {
         windSwayDist = 24f,
         maxParticles = 12,
         maxRipples = 3,
+        maxTrafficVehicles = 1,
     )
 
     private val medium = LodProfile(
@@ -68,6 +70,7 @@ object VillageLodPolicy {
         windSwayDist = 42f,
         maxParticles = 24,
         maxRipples = 6,
+        maxTrafficVehicles = 3,
     )
 
     private val high = LodProfile(
@@ -85,6 +88,7 @@ object VillageLodPolicy {
         windSwayDist = 64f,
         maxParticles = 40,
         maxRipples = 10,
+        maxTrafficVehicles = 5,
     )
 
     fun profileFor(quality: GraphicsQuality): LodProfile = when (quality) {

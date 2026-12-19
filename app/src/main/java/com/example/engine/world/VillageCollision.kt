@@ -9,6 +9,23 @@ import kotlin.math.sqrt
 data class ResolvedPosition2D(val x: Float, val z: Float)
 
 object VillageCollision {
+    fun overlapsAny(
+        x: Float,
+        z: Float,
+        radius: Float = VillageConstants.PLAYER_RADIUS,
+        colliders: List<AabbCollider> = VillageLayout.staticColliders,
+    ): Boolean {
+        val rSq = radius * radius
+        for (box in colliders) {
+            val closestX = x.coerceIn(box.minX, box.maxX)
+            val closestZ = z.coerceIn(box.minZ, box.maxZ)
+            val dx = x - closestX
+            val dz = z - closestZ
+            if (dx * dx + dz * dz < rSq) return true
+        }
+        return false
+    }
+
     fun resolvePlayerPosition(
         prevX: Float,
         prevZ: Float,

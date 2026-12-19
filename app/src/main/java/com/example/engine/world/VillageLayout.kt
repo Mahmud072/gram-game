@@ -60,6 +60,11 @@ object VillageLayout {
     const val COW_SITE_Z = 24.5f
     const val COW_SITE_YAW = 90f
 
+    // Centered over VehicleStateEntity.DEFAULT_BIKE_X/Z (1.2, 20.0), open on -Z/+X/-X sides
+    const val BIKE_SHED_X = 1.2f
+    const val BIKE_SHED_Z = 20.0f
+    const val BIKE_SHED_YAW = 0f
+
     const val FUEL_PUMP_X = 50.0f
     const val FUEL_PUMP_Z = -56.0f
     const val MELA_PLAZA_X = -51.5f
@@ -308,21 +313,40 @@ object VillageLayout {
     val cowShedCollider: AabbCollider =
         AabbCollider.centered(COW_SITE_X, COW_SITE_Z, 2.9f, 4.0f, 3.0f)
 
+    // Upper-story extension for L4 duplex (same XZ footprint as MAIN_HOUSE ground collider)
+    val duplexUpperCollider: AabbCollider =
+        AabbCollider.centered(MAIN_HOUSE_X, MAIN_HOUSE_Z + 0.1f, 8.6f, 6.0f, 3.2f, baseY = 4.6f)
+
+    // Slender corner posts + low rear lattice rail around the open bike parking bay (leaves spawn & ride-out clear)
+    val bikeShedColliders: List<AabbCollider> = listOf(
+        AabbCollider.centered(BIKE_SHED_X - 1.35f, BIKE_SHED_Z - 1.50f, 0.34f, 0.34f, 2.5f, blocksCamera = false),
+        AabbCollider.centered(BIKE_SHED_X + 1.35f, BIKE_SHED_Z - 1.50f, 0.34f, 0.34f, 2.5f, blocksCamera = false),
+        AabbCollider.centered(BIKE_SHED_X - 1.35f, BIKE_SHED_Z + 1.50f, 0.34f, 0.34f, 2.2f, blocksCamera = false),
+        AabbCollider.centered(BIKE_SHED_X + 1.35f, BIKE_SHED_Z + 1.50f, 0.34f, 0.34f, 2.2f, blocksCamera = false),
+        AabbCollider.centered(BIKE_SHED_X, BIKE_SHED_Z + 1.52f, 2.72f, 0.28f, 2.1f, blocksCamera = false),
+    )
+
     fun activeCollidersFor(buildings: List<BuildingEntity>): List<AabbCollider> {
         var hasChicken = false
         var hasCow = false
+        var hasDuplex = false
+        var hasBikeShed = false
         for (b in buildings) {
             if (b.constructionStatus != ConstructionStatus.BUILT || b.upgradeLevel < 1) continue
             when (b.buildingId) {
                 BuildingIds.CHICKEN_SHELTER -> hasChicken = true
                 BuildingIds.COW_SHED -> hasCow = true
+                BuildingIds.MAIN_HOUSE -> if (b.upgradeLevel >= 4) hasDuplex = true
+                BuildingIds.BIKE_SHED -> hasBikeShed = true
             }
         }
-        if (!hasChicken && !hasCow) return staticColliders
-        return buildList(staticColliders.size + 2) {
+        if (!hasChicken && !hasCow && !hasDuplex && !hasBikeShed) return staticColliders
+        return buildList(staticColliders.size + 8) {
             addAll(staticColliders)
             if (hasChicken) add(chickenShelterCollider)
             if (hasCow) add(cowShedCollider)
+            if (hasDuplex) add(duplexUpperCollider)
+            if (hasBikeShed) addAll(bikeShedColliders)
         }
     }
 
@@ -349,5 +373,36 @@ object VillageLayout {
         add(InteractableZone("mosque", InteractableType.MOSQUE, -0.5f, -29.0f, radius = 4.0f))
         add(InteractableZone("school", InteractableType.SCHOOL, -17.8f, -27.8f, radius = 4.2f))
         add(InteractableZone("fuel_pump", InteractableType.FUEL_PUMP, FUEL_PUMP_X, FUEL_PUMP_Z, radius = 6.2f))
+        VillageDressingLayout.tubeWells.forEachIndexed { index, well ->
+            add(
+                InteractableZone(
+                    id = "tube_well_${index + 1}",
+                    type = InteractableType.TUBE_WELL,
+                    x = well.x,
+                    z = well.z,
+                    radius = 2.6f,
+                )
+            )
+        }
+        VillageDressingLayout.woodenBenches.forEachIndexed { index, bench ->
+            add(
+                InteractableZone(
+                    id = "bench_${index + 1}",
+                    type = InteractableType.BENCH,
+                    x = bench.x,
+                    z = bench.z,
+                    radius = 2.3f,
+                )
+            )
+        }
+        add(
+            InteractableZone(
+                id = "mela_ground",
+                type = InteractableType.MELA_GROUND,
+                x = MELA_PLAZA_X,
+                z = MELA_PLAZA_Z + 4.0f,
+                radius = 6.5f,
+            )
+        )
     }
 }

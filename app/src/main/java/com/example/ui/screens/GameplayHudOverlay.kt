@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.filled.Sailing
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -117,6 +121,8 @@ fun GameplayHudOverlay(
     onClearWaypoint: () -> Unit = {},
     onToggleSmartphone: () -> Unit = {},
     onRefuelBike: () -> Unit = {},
+    onBoardCanalBoat: () -> Unit = {},
+    onStandFromBench: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val chickenBuilt = remember(buildings) {
@@ -370,11 +376,23 @@ fun GameplayHudOverlay(
                     primaryTestTag = "mount_bike_button"
                     stringResource(R.string.bike_action_mount)
                 }
+                hud.isSittingOnBench -> {
+                    primaryIcon = Icons.Default.DirectionsWalk
+                    primaryAction = onStandFromBench
+                    primaryTestTag = "stand_bench_button"
+                    stringResource(R.string.bench_action_stand)
+                }
                 nearby == null && hud.isNearPondBoat && !hud.isBoating && !hud.isRidingBike -> {
                     primaryIcon = Icons.Default.Sailing
                     primaryAction = onBoardBoat
                     primaryTestTag = "board_boat_button"
                     stringResource(R.string.boat_action_board_direct)
+                }
+                nearby == null && hud.isNearCanalBoat && !hud.isBoating && !hud.isRidingBike -> {
+                    primaryIcon = Icons.Default.Sailing
+                    primaryAction = onBoardCanalBoat
+                    primaryTestTag = "board_canal_boat_button"
+                    stringResource(R.string.boat_action_board_canal)
                 }
                 nearby == null -> null
                 nearby.type == InteractableType.CROP_PLOT -> {
@@ -412,6 +430,21 @@ fun GameplayHudOverlay(
                         else -> R.string.building_cow_shed
                     },
                 )
+                nearby.type == InteractableType.TUBE_WELL -> {
+                    primaryIcon = Icons.Default.WaterDrop
+                    primaryTestTag = "pump_well_button"
+                    stringResource(R.string.well_action_pump)
+                }
+                nearby.type == InteractableType.BENCH -> {
+                    primaryIcon = Icons.Default.EventSeat
+                    primaryTestTag = "sit_bench_button"
+                    stringResource(R.string.bench_action_sit)
+                }
+                nearby.type == InteractableType.PET_COMPANION -> {
+                    primaryIcon = Icons.Default.Pets
+                    primaryTestTag = "pet_quick_button"
+                    stringResource(R.string.pet_action_cuddle)
+                }
                 nearby.type == InteractableType.VILLAGER_NPC -> stringResource(
                     R.string.interact_talk_npc,
                     stringResource(NpcDialogueCatalog.nameRes(nearby.npcId.orEmpty())),
@@ -473,6 +506,14 @@ fun GameplayHudOverlay(
                     secondaryInteractAction = onBoardBoat
                     secondaryTestTag = "board_boat_button"
                 }
+                primaryTestTag != "board_canal_boat_button" &&
+                    hud.isNearCanalBoat &&
+                    !hud.isBoating &&
+                    !hud.isRidingBike -> {
+                    secondaryInteractLabel = stringResource(R.string.boat_action_board_canal)
+                    secondaryInteractAction = onBoardCanalBoat
+                    secondaryTestTag = "board_canal_boat_button"
+                }
                 hud.nearbyNpcId != null && nearby?.type != InteractableType.VILLAGER_NPC -> {
                     val talkId = hud.nearbyNpcId
                     secondaryInteractLabel = stringResource(R.string.interact_talk_chip)
@@ -522,4 +563,8 @@ fun interactableTitleRes(type: InteractableType): Int = when (type) {
     InteractableType.VILLAGER_NPC -> R.string.interact_talk_chip
     InteractableType.KITCHEN -> R.string.interact_kitchen_title
     InteractableType.FUEL_PUMP -> R.string.interact_fuel_pump_title
+    InteractableType.TUBE_WELL -> R.string.interact_well_title
+    InteractableType.BENCH -> R.string.interact_bench_title
+    InteractableType.MELA_GROUND -> R.string.interact_mela_title
+    InteractableType.PET_COMPANION -> R.string.interact_pet_title
 }

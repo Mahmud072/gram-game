@@ -36,16 +36,32 @@ class VillageDressingRenderer(
     private val boatInstances: List<FilamentInstance>
 
     private val lanternGlassMaterials = ArrayList<MaterialInstance>(8)
+    private val solarLampMaterials = ArrayList<MaterialInstance>(VillageDressingLayout.solarStreetLights.size)
     private val windowGlowInstances: List<FilamentInstance>
-    private val windowGlowMaterials = ArrayList<MaterialInstance>(16)
+    private val windowGlowInScene: BooleanArray
+    private val windowGlowMaterials = ArrayList<MaterialInstance>(24)
     private var windowsVisible = false
     private var lastMainHouseLevel = 1
+    private var activeMainHouseWindowCount = 2
 
-    // Up to 5 priority-sorted warm amber point lights (LOW=0, MEDIUM=3, HIGH=5)
+    // Combined light emitter table (lanterns first, then solar street lights) sharing the 5-light pool
+    private val emitterX: FloatArray
+    private val emitterY: FloatArray
+    private val emitterZ: FloatArray
+    private val emitterIsSolar: BooleanArray
+    private val emitterCount: Int
+
+    // Up to 5 shared dynamic Filament POINT lights (LOW=0, MEDIUM=3, HIGH=5, minus bike headlight)
     private val pointLightEntities: IntArray
     private val pointLightInScene: BooleanArray
+    private val assignedEmitterForSlot = IntArray(MAX_POINT_LIGHTS) { -1 }
+    private val selectedLightIndices = IntArray(MAX_POINT_LIGHTS)
+    private val selectedLightDistsSq = FloatArray(MAX_POINT_LIGHTS)
     private var maxAllowedPointLights: Int = 3
     private var reservedExternalLights: Int = 0
+    private var lastLightFocusX: Float = Float.NaN
+    private var lastLightFocusZ: Float = Float.NaN
+    private var lastLightBudget: Int = -1
 
     private var elapsedSec: Float = 0f
     private var lastAppliedGlow: Float = -1f
@@ -58,6 +74,14 @@ class VillageDressingRenderer(
     private var pondBoatYawRad = 0f
     private var pondBoatPitchRad = 0f
     private var pondBoatRollRad = 0f
+
+    private var canalBoatOverrideActive = false
+    private var canalBoatX = 0f
+    private var canalBoatY = 0f
+    private var canalBoatZ = 0f
+    private var canalBoatYawRad = 0f
+    private var canalBoatPitchRad = 0f
+    private var canalBoatRollRad = 0f
 
     init {
         val tm = engine.transformManager
@@ -134,15 +158,58 @@ class VillageDressingRenderer(
             lodManager.registerCullable(lp.x, lp.z, inst.entities, LodTier.MEDIUM_PROP)
         }
 
-        // Priority-sorted real Filament POINT lights placed at the hanging lantern globe (0, 2.22, 0.54)
-        val prioritized = lanterns.sortedBy { it.pointLightPriority }.take(MAX_POINT_LIGHTS)
-        pointLightEntities = IntArray(prioritized.size)
-        pointLightInScene = BooleanArray(prioritized.size)
-        val em = EntityManager.get()
-        for (i in prioritized.indices) {
-            val lp = prioritized[i]
+        // 16 solar LED street lights along main brick road & ±68m ring road
+        val solarPosts = VillageDressingLayout.solarStreetLights
+        val solarLoaded = runCatching {
+            loader.loadInstanced("models/structures/solar_street_light.glb", solarPosts.size, scene, addToScene = true)
+        }.getOrNull()
+        val solarInstances = solarLoaded?.second ?: emptyList()
+        for (i in solarPosts.indices) {
+            val sp = solarPosts[i]
+            val inst = solarInstances.getOrNull(i) ?: continue
+            val py = VillageTerrainMath.terrainHeight(sp.x, sp.z) + sp.yOffset
+            val ti = tm.getInstance(inst.root)
+            if (ti != 0) {
+                tm.setTransform(ti, Matrix4Util.trsYaw(sp.x, py, sp.z, sp.yawDegrees, sp.scale, matScratch))
+            }
+            configureShadows(inst.entities, cast = false, receive = true)
+            for (mi in inst.materialInstances) {
+                if (mi.name.orEmpty().contains("solar_lamp_glow", ignoreCase = true)) {
+                    solarLampMaterials.add(mi)
+                }
+            }
+            lodManager.registerCullable(sp.x, sp.z, inst.entities, LodTier.MEDIUM_PROP)
+        }
+
+        // Flatten all lantern globes (0, 2.22, 0.54) and solar LED diffusers (0, 4.42, 0.86)
+        emitterCount = lanterns.size + solarPosts.size
+        emitterX = FloatArray(emitterCount)
+        emitterY = FloatArray(emitterCount)
+        emitterZ = FloatArray(emitterCount)
+        emitterIsSolar = BooleanArray(emitterCount)
+        for (i in lanterns.indices) {
+            val lp = lanterns[i]
             VillageDressingLayout.writeLocalToWorld(lp.x, lp.z, lp.yawDegrees, 0f, 0.54f, xzScratch)
-            val ly = VillageTerrainMath.terrainHeight(lp.x, lp.z) + 2.22f
+            emitterX[i] = xzScratch[0]
+            emitterY[i] = VillageTerrainMath.terrainHeight(lp.x, lp.z) + 2.22f
+            emitterZ[i] = xzScratch[1]
+            emitterIsSolar[i] = false
+        }
+        for (i in solarPosts.indices) {
+            val sp = solarPosts[i]
+            val idx = lanterns.size + i
+            VillageDressingLayout.writeLocalToWorld(sp.x, sp.z, sp.yawDegrees, 0f, 0.86f, xzScratch)
+            emitterX[idx] = xzScratch[0]
+            emitterY[idx] = VillageTerrainMath.terrainHeight(sp.x, sp.z) + 4.42f
+            emitterZ[idx] = xzScratch[1]
+            emitterIsSolar[idx] = true
+        }
+
+        // Shared pool of 5 real Filament POINT lights dynamically assigned to nearest active emitters
+        pointLightEntities = IntArray(MAX_POINT_LIGHTS)
+        pointLightInScene = BooleanArray(MAX_POINT_LIGHTS)
+        val em = EntityManager.get()
+        for (i in 0 until MAX_POINT_LIGHTS) {
             val entity = em.create()
             LightManager.Builder(LightManager.Type.POINT)
                 .color(
@@ -151,7 +218,7 @@ class VillageDressingRenderer(
                     NightLightingPlanner.WARM_COLOR_B,
                 )
                 .intensity(0f)
-                .position(xzScratch[0], ly, xzScratch[1])
+                .position(0f, 3f, 0f)
                 .falloff(NightLightingPlanner.LANTERN_FALLOFF_METERS)
                 .castShadows(false)
                 .build(engine, entity)
@@ -159,11 +226,12 @@ class VillageDressingRenderer(
             pointLightInScene[i] = false
         }
 
-        // 11 fixed + 2 Main House flush emissive window glow panes (start hidden in daylight)
+        // 11 fixed + up to 6 Main House flush emissive window glow panes (start hidden in daylight)
         val fixedCount = VillageDressingLayout.fixedWindowGlows.size
-        val totalWindows = fixedCount + 2
+        val totalWindows = fixedCount + VillageDressingLayout.MAX_MAIN_HOUSE_WINDOWS
         val winLoaded = loader.loadInstanced("models/environment/window_glow.glb", totalWindows, scene, addToScene = false)
         windowGlowInstances = winLoaded?.second ?: emptyList()
+        windowGlowInScene = BooleanArray(windowGlowInstances.size)
         for (i in 0 until fixedCount) {
             val inst = windowGlowInstances.getOrNull(i) ?: continue
             placeWindow(inst, VillageDressingLayout.fixedWindowGlows[i])
@@ -206,10 +274,11 @@ class VillageDressingRenderer(
     }
 
     fun setMainHouseLevel(level: Int) {
-        val clamped = level.coerceIn(1, 3)
+        val clamped = level.coerceIn(1, 4)
         if (clamped == lastMainHouseLevel) return
         lastMainHouseLevel = clamped
         applyMainHouseWindowTransforms(clamped)
+        syncWindowVisibility(windowsVisible)
     }
 
     fun setPondBoatOverride(
@@ -233,12 +302,35 @@ class VillageDressingRenderer(
         updateBoats(elapsedSec, isRaining = false)
     }
 
+    fun setCanalBoatOverride(
+        active: Boolean,
+        x: Float = 0f,
+        y: Float = 0f,
+        z: Float = 0f,
+        yawRad: Float = 0f,
+        pitchRad: Float = 0f,
+        rollRad: Float = 0f,
+    ) {
+        canalBoatOverrideActive = active
+        if (active) {
+            canalBoatX = x
+            canalBoatY = y
+            canalBoatZ = z
+            canalBoatYawRad = yawRad
+            canalBoatPitchRad = pitchRad
+            canalBoatRollRad = rollRad
+        }
+        updateBoats(elapsedSec, isRaining = false)
+    }
+
     fun step(
         dt: Float,
         timeOfDayMinutes: Float,
         weather: WeatherType,
         isPaused: Boolean,
         forceLighting: Boolean = false,
+        focusX: Float = 0f,
+        focusZ: Float = 0f,
     ) {
         val clampedDt = dt.coerceIn(0f, 0.05f)
         val isRaining = weather == WeatherType.RAINY
@@ -248,20 +340,22 @@ class VillageDressingRenderer(
         }
 
         val baseGlow = NightLightingPlanner.computeNightGlowFactor(timeOfDayMinutes, weather)
+        val active = baseGlow > NightLightingPlanner.VISIBILITY_EPSILON
+        val budget = effectivePointLightBudget()
+        val fdx = if (lastLightFocusX.isFinite()) focusX - lastLightFocusX else Float.MAX_VALUE
+        val fdz = if (lastLightFocusZ.isFinite()) focusZ - lastLightFocusZ else Float.MAX_VALUE
+        val focusMoved = active && (fdx * fdx + fdz * fdz > LIGHT_REASSIGN_DIST_SQ || budget != lastLightBudget)
         flickerTimer += clampedDt
         val glowChanged = abs(baseGlow - lastAppliedGlow) > 0.01f
-        val shouldFlicker = baseGlow > NightLightingPlanner.VISIBILITY_EPSILON && !isPaused && flickerTimer >= 0.08f
-        if (!forceLighting && !glowChanged && !shouldFlicker) return
+        val shouldFlicker = active && !isPaused && flickerTimer >= 0.08f
+        if (!forceLighting && !glowChanged && !shouldFlicker && !focusMoved) return
         if (shouldFlicker) flickerTimer = 0f
+        val wasActive = windowsVisible
         lastAppliedGlow = baseGlow
 
-        val active = baseGlow > NightLightingPlanner.VISIBILITY_EPSILON
         if (active != windowsVisible) {
             windowsVisible = active
-            for (i in windowGlowInstances.indices) {
-                val entities = windowGlowInstances[i].entities
-                if (active) scene.addEntities(entities) else scene.removeEntities(entities)
-            }
+            syncWindowVisibility(active)
         }
 
         val emissiveScale = if (active) {
@@ -285,6 +379,18 @@ class VillageDressingRenderer(
             }
         }
 
+        // Solar street light LED diffusers glow steady warm-white at night (no candle flicker)
+        val solarScale = if (active) baseGlow * 2.45f else 0f
+        val sr = NightLightingPlanner.SOLAR_COLOR_R * solarScale
+        val sg = NightLightingPlanner.SOLAR_COLOR_G * solarScale
+        val sb = NightLightingPlanner.SOLAR_COLOR_B * solarScale
+        for (i in 0 until solarLampMaterials.size) {
+            val mi = solarLampMaterials[i]
+            runCatching {
+                mi.setParameter("emissiveFactor", sr, sg, sb)
+            }
+        }
+
         if (active) {
             val alpha = (baseGlow * 0.88f).coerceIn(0.05f, 0.90f)
             for (i in 0 until windowGlowMaterials.size) {
@@ -297,10 +403,57 @@ class VillageDressingRenderer(
         }
 
         val lm = engine.lightManager
-        val budget = effectivePointLightBudget()
+        if (active && (focusMoved || forceLighting || !wasActive)) {
+            val chosen = NightLightingPlanner.selectNearestLights(
+                focusX = focusX,
+                focusZ = focusZ,
+                xs = emitterX,
+                zs = emitterZ,
+                count = emitterCount,
+                maxBudget = budget,
+                outIndices = selectedLightIndices,
+                outDistsSq = selectedLightDistsSq,
+            )
+            lastLightFocusX = focusX
+            lastLightFocusZ = focusZ
+            lastLightBudget = budget
+            for (i in 0 until pointLightEntities.size) {
+                if (i >= chosen) {
+                    assignedEmitterForSlot[i] = -1
+                    continue
+                }
+                val emitterIdx = selectedLightIndices[i]
+                if (emitterIdx != assignedEmitterForSlot[i]) {
+                    assignedEmitterForSlot[i] = emitterIdx
+                    val inst = lm.getInstance(pointLightEntities[i])
+                    if (inst != 0) {
+                        lm.setPosition(inst, emitterX[emitterIdx], emitterY[emitterIdx], emitterZ[emitterIdx])
+                        if (emitterIsSolar[emitterIdx]) {
+                            lm.setColor(
+                                inst,
+                                NightLightingPlanner.SOLAR_COLOR_R,
+                                NightLightingPlanner.SOLAR_COLOR_G,
+                                NightLightingPlanner.SOLAR_COLOR_B,
+                            )
+                            lm.setFalloff(inst, NightLightingPlanner.SOLAR_FALLOFF_METERS)
+                        } else {
+                            lm.setColor(
+                                inst,
+                                NightLightingPlanner.WARM_COLOR_R,
+                                NightLightingPlanner.WARM_COLOR_G,
+                                NightLightingPlanner.WARM_COLOR_B,
+                            )
+                            lm.setFalloff(inst, NightLightingPlanner.LANTERN_FALLOFF_METERS)
+                        }
+                    }
+                }
+            }
+        }
+
         for (i in pointLightEntities.indices) {
             val entity = pointLightEntities[i]
-            val shouldEnable = active && i < budget
+            val emitterIdx = assignedEmitterForSlot[i]
+            val shouldEnable = active && i < budget && emitterIdx >= 0
             if (shouldEnable != pointLightInScene[i]) {
                 pointLightInScene[i] = shouldEnable
                 if (shouldEnable) scene.addEntity(entity) else runCatching { scene.removeEntity(entity) }
@@ -308,8 +461,13 @@ class VillageDressingRenderer(
             if (shouldEnable) {
                 val inst = lm.getInstance(entity)
                 if (inst != 0) {
-                    val flickered = NightLightingPlanner.applyCandleFlicker(baseGlow, elapsedSec, i * 1.7f)
-                    lm.setIntensity(inst, NightLightingPlanner.computePointLightIntensityLumens(flickered))
+                    val lumens = if (emitterIsSolar[emitterIdx]) {
+                        NightLightingPlanner.computePointLightIntensityLumens(baseGlow, NightLightingPlanner.SOLAR_MAX_LUMENS)
+                    } else {
+                        val flickered = NightLightingPlanner.applyCandleFlicker(baseGlow, elapsedSec, i * 1.7f)
+                        NightLightingPlanner.computePointLightIntensityLumens(flickered)
+                    }
+                    lm.setIntensity(inst, lumens)
                 }
             }
         }
@@ -330,6 +488,7 @@ class VillageDressingRenderer(
             }
         }
         lanternGlassMaterials.clear()
+        solarLampMaterials.clear()
         windowGlowMaterials.clear()
     }
 
@@ -352,6 +511,22 @@ class VillageDressingRenderer(
                         rotXRad = pondBoatPitchRad,
                         rotYRad = pondBoatYawRad,
                         rotZRad = pondBoatRollRad,
+                        out = matScratch,
+                        scale = bp.scale,
+                    ),
+                )
+                continue
+            }
+            if (i == 1 && canalBoatOverrideActive) {
+                tm.setTransform(
+                    ti,
+                    Matrix4Util.trsRotX(
+                        tx = canalBoatX,
+                        ty = canalBoatY,
+                        tz = canalBoatZ,
+                        rotXRad = canalBoatPitchRad,
+                        rotYRad = canalBoatYawRad,
+                        rotZRad = canalBoatRollRad,
                         out = matScratch,
                         scale = bp.scale,
                     ),
@@ -382,9 +557,23 @@ class VillageDressingRenderer(
     private fun applyMainHouseWindowTransforms(level: Int) {
         val fixedCount = VillageDressingLayout.fixedWindowGlows.size
         val mainWindows = VillageDressingLayout.mainHouseWindowGlows(level)
-        for (i in mainWindows.indices) {
+        activeMainHouseWindowCount = mainWindows.size.coerceAtMost(VillageDressingLayout.MAX_MAIN_HOUSE_WINDOWS)
+        for (i in 0 until activeMainHouseWindowCount) {
             val inst = windowGlowInstances.getOrNull(fixedCount + i) ?: continue
             placeWindow(inst, mainWindows[i])
+        }
+    }
+
+    private fun syncWindowVisibility(active: Boolean) {
+        val fixedCount = VillageDressingLayout.fixedWindowGlows.size
+        val visibleLimit = if (active) (fixedCount + activeMainHouseWindowCount).coerceAtMost(windowGlowInstances.size) else 0
+        for (i in windowGlowInstances.indices) {
+            val shouldShow = i < visibleLimit
+            if (shouldShow != windowGlowInScene[i]) {
+                windowGlowInScene[i] = shouldShow
+                val entities = windowGlowInstances[i].entities
+                if (shouldShow) scene.addEntities(entities) else runCatching { scene.removeEntities(entities) }
+            }
         }
     }
 
@@ -418,6 +607,7 @@ class VillageDressingRenderer(
 
     companion object {
         private const val MAX_POINT_LIGHTS = 5
+        private const val LIGHT_REASSIGN_DIST_SQ = 6.25f // 2.5m hysteresis
         private const val DEG_TO_RAD = (PI / 180.0).toFloat()
     }
 }

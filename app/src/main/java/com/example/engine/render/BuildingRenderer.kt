@@ -23,10 +23,12 @@ class BuildingRenderer(
     private val mainHouseTiers: Map<Int, FilamentAsset>
     private val chickenTiers: Map<Int, FilamentAsset>
     private val cowTiers: Map<Int, FilamentAsset>
+    private val bikeShedAsset: FilamentAsset?
 
     private var activeMainHouseLevel: Int = 1
     private var activeChickenLevel: Int = 0
     private var activeCowLevel: Int = 0
+    private var activeBikeShedBuilt: Boolean = false
 
     init {
         fun loadTier(
@@ -90,6 +92,16 @@ class BuildingRenderer(
                 castShadows = true,
                 initiallyVisible = false,
             )?.let { put(3, it) }
+            runCatching {
+                loadTier(
+                    path = "models/buildings/duplex_house_l4.glb",
+                    x = VillageLayout.MAIN_HOUSE_X,
+                    z = VillageLayout.MAIN_HOUSE_Z,
+                    yawDegrees = 0f,
+                    castShadows = true,
+                    initiallyVisible = false,
+                )
+            }.getOrNull()?.let { put(4, it) }
         }
 
         // Chicken shelter: canonical front yaw = 0 deg
@@ -147,24 +159,48 @@ class BuildingRenderer(
                 initiallyVisible = false,
             )?.let { put(2, it) }
         }
+
+        // Open-front motorbike parking shed centered over the courtyard bike parking spot
+        bikeShedAsset = runCatching {
+            loadTier(
+                path = "models/buildings/bike_shed.glb",
+                x = VillageLayout.BIKE_SHED_X,
+                z = VillageLayout.BIKE_SHED_Z,
+                yawDegrees = VillageLayout.BIKE_SHED_YAW,
+                castShadows = true,
+                initiallyVisible = false,
+            )
+        }.getOrNull()
     }
 
     fun syncBuildings(buildings: List<BuildingEntity>) {
         var desiredHouse = 1
         var desiredChicken = 0
         var desiredCow = 0
+        var desiredBikeShed = false
         for (b in buildings) {
             when (b.buildingId) {
-                BuildingIds.MAIN_HOUSE -> desiredHouse = b.upgradeLevel.coerceIn(1, 3)
+                BuildingIds.MAIN_HOUSE -> desiredHouse = b.upgradeLevel.coerceIn(1, 4)
                 BuildingIds.CHICKEN_SHELTER -> desiredChicken =
                     if (b.constructionStatus == ConstructionStatus.BUILT) b.upgradeLevel.coerceIn(1, 2) else 0
                 BuildingIds.COW_SHED -> desiredCow =
                     if (b.constructionStatus == ConstructionStatus.BUILT) b.upgradeLevel.coerceIn(1, 2) else 0
+                BuildingIds.BIKE_SHED -> desiredBikeShed =
+                    b.constructionStatus == ConstructionStatus.BUILT && b.upgradeLevel >= 1
             }
         }
         activeMainHouseLevel = swapTier(mainHouseTiers, activeMainHouseLevel, desiredHouse)
         activeChickenLevel = swapTier(chickenTiers, activeChickenLevel, desiredChicken)
         activeCowLevel = swapTier(cowTiers, activeCowLevel, desiredCow)
+        if (desiredBikeShed != activeBikeShedBuilt) {
+            val shed = bikeShedAsset
+            if (shed != null) {
+                runCatching {
+                    if (desiredBikeShed) scene.addEntities(shed.entities) else scene.removeEntities(shed.entities)
+                }
+                activeBikeShedBuilt = desiredBikeShed
+            }
+        }
     }
 
     private fun swapTier(

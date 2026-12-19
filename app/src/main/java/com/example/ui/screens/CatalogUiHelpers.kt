@@ -84,6 +84,7 @@ fun itemNameRes(itemId: String): Int = when (itemId) {
     ItemIds.UPGRADE_CHICKEN_SHELTER -> R.string.item_upgrade_chicken_shelter
     ItemIds.UPGRADE_COW_SHED -> R.string.item_upgrade_cow_shed
     ItemIds.UPGRADE_MAIN_HOUSE -> R.string.item_upgrade_main_house
+    ItemIds.UPGRADE_BIKE_SHED -> R.string.item_upgrade_bike_shed
     MissionIds.FIRST_HARVEST -> R.string.mission_first_harvest_title
     MissionIds.BAZAR_TRADER -> R.string.mission_bazar_trader_title
     MissionIds.STOCK_POND -> R.string.mission_stock_pond_title
@@ -143,7 +144,7 @@ fun itemIcon(itemId: String, category: ItemCategory): ImageVector = when (itemId
     ItemIds.FEED_FISH, ItemIds.SERVICE_FISH_FINGERLINGS -> Icons.Default.SetMeal
     ItemIds.SERVICE_CHICKEN, ItemIds.SERVICE_DUCK, ItemIds.SERVICE_COW -> Icons.Default.Pets
     ItemIds.UPGRADE_MAIN_HOUSE -> Icons.Default.Home
-    ItemIds.UPGRADE_CHICKEN_SHELTER, ItemIds.UPGRADE_COW_SHED -> Icons.Default.Roofing
+    ItemIds.UPGRADE_CHICKEN_SHELTER, ItemIds.UPGRADE_COW_SHED, ItemIds.UPGRADE_BIKE_SHED -> Icons.Default.Roofing
     ItemIds.MAT_BAMBOO -> Icons.Default.Park
     ItemIds.MAT_BRICK -> Icons.Default.GridView
     ItemIds.MAT_TIN -> Icons.Default.Roofing
@@ -184,6 +185,7 @@ fun buildingNameRes(buildingId: String): Int = when (buildingId) {
     BuildingIds.MAIN_HOUSE -> R.string.building_main_house
     BuildingIds.CHICKEN_SHELTER -> R.string.building_chicken_shelter
     BuildingIds.COW_SHED -> R.string.building_cow_shed
+    BuildingIds.BIKE_SHED -> R.string.building_bike_shed
     else -> R.string.item_unknown
 }
 
@@ -192,7 +194,8 @@ fun buildingTierTitleRes(buildingId: String, level: Int): Int = when (buildingId
     BuildingIds.MAIN_HOUSE -> when (level) {
         1 -> R.string.tier_house_l1
         2 -> R.string.tier_house_l2
-        else -> R.string.tier_house_l3
+        3 -> R.string.tier_house_l3
+        else -> R.string.tier_house_l4
     }
     BuildingIds.CHICKEN_SHELTER -> when (level) {
         0 -> R.string.tier_coop_l0
@@ -203,6 +206,10 @@ fun buildingTierTitleRes(buildingId: String, level: Int): Int = when (buildingId
         0 -> R.string.tier_cowshed_l0
         1 -> R.string.tier_cowshed_l1
         else -> R.string.tier_cowshed_l2
+    }
+    BuildingIds.BIKE_SHED -> when (level) {
+        0 -> R.string.tier_bike_shed_l0
+        else -> R.string.tier_bike_shed_l1
     }
     else -> R.string.item_unknown
 }
@@ -486,6 +493,32 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
     )
     UiToast.BikeTankFull -> stringResource(R.string.toast_bike_tank_full)
     UiToast.BikeLowFuelReserve -> stringResource(R.string.toast_bike_low_fuel_reserve)
+    is UiToast.WellRefreshed -> stringResource(
+        R.string.toast_well_refreshed,
+        formatNumberLocalized(toast.energyRestored, isBengali),
+    )
+    UiToast.WellAlreadyRefreshedToday -> stringResource(R.string.toast_well_already_today)
+    is UiToast.MosqueRested -> stringResource(
+        R.string.toast_mosque_rested,
+        formatNumberLocalized(toast.energyRestored, isBengali),
+    )
+    UiToast.MosqueAlreadyRestedToday -> stringResource(R.string.toast_mosque_already_today)
+    UiToast.SatOnBench -> stringResource(R.string.toast_sat_on_bench)
+    UiToast.StoodFromBench -> stringResource(R.string.toast_stood_from_bench)
+    is UiToast.PetAdopted -> stringResource(
+        R.string.toast_pet_adopted,
+        stringResource(if (toast.petType == com.example.domain.PetCatalog.PET_CAT_ID) R.string.pet_name_cat else R.string.pet_name_dog),
+    )
+    is UiToast.PetFed -> stringResource(
+        R.string.toast_pet_fed,
+        formatNumberLocalized(toast.energyRestored, isBengali),
+    )
+    is UiToast.PetPetted -> stringResource(
+        R.string.toast_pet_petted,
+        formatNumberLocalized(toast.energyRestored, isBengali),
+    )
+    UiToast.PetAlreadyFedToday -> stringResource(R.string.toast_pet_already_fed_today)
+    UiToast.PetAlreadyPettedToday -> stringResource(R.string.toast_pet_already_petted_today)
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
 }
 

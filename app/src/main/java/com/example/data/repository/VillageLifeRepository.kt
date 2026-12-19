@@ -12,6 +12,8 @@ import com.example.domain.GameCatalog
 import com.example.domain.ItemIds
 import com.example.domain.MissionIds
 import com.example.domain.NpcFriendshipCatalog
+import com.example.domain.PetCatalog
+import com.example.domain.PetSpecies
 import com.example.domain.SeasonCalendar
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +91,42 @@ sealed interface RodFishCatchResult {
     ) : RodFishCatchResult
 
     data object NoActiveSave : RodFishCatchResult
+}
+
+sealed interface WellRefreshResult {
+    data class Success(
+        val energyRestored: Int,
+        val newEnergy: Int,
+        val freshCharges: Int,
+    ) : WellRefreshResult
+
+    data object AlreadyRefreshedToday : WellRefreshResult
+    data object NoActiveSave : WellRefreshResult
+}
+
+sealed interface MosqueRestResult {
+    data class Success(
+        val energyRestored: Int,
+        val newEnergy: Int,
+    ) : MosqueRestResult
+
+    data object AlreadyRestedToday : MosqueRestResult
+    data object NoActiveSave : MosqueRestResult
+}
+
+sealed interface PetAdoptResult {
+    data class Success(val petType: String, val costTaka: Long, val newBalance: Long) : PetAdoptResult
+    data class InsufficientFunds(val available: Long, val required: Long) : PetAdoptResult
+    data object InvalidPet : PetAdoptResult
+    data object AlreadyAdopted : PetAdoptResult
+    data object NoActiveSave : PetAdoptResult
+}
+
+sealed interface PetCareResult {
+    data class Success(val petType: String, val energyRestored: Int, val newEnergy: Int) : PetCareResult
+    data object AlreadyDoneToday : PetCareResult
+    data object NoPetAdopted : PetCareResult
+    data object NoActiveSave : PetCareResult
 }
 
 /**
@@ -330,4 +368,100 @@ class VillageLifeRepository(
                 RodFishCatchResult.Success(quantity = qty, isBonus = isBonus, completedMissionIds = completed)
             }
         }
+
+    suspend fun refreshAtTubeWell(currentDay: Int): WellRefreshResult = withContext(ioDispatcher) {
+        val safeDay = currentDay.coerceAtLeast(1)
+        database.withTransaction {
+            val world = worldDao.getWorld() ?: return@withTransaction WellRefreshResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction WellRefreshResult.NoActiveSave
+            val player = playerDao.getPlayer() ?: return@withTransaction WellRefreshResult.NoActiveSave
+            if (player.lastWellRefreshDay >= safeDay) {
+                return@withTransaction WellRefreshResult.AlreadyRefreshedToday
+            }
+            val prev = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
+            val next = (prev + WELL_REFRESH_ENERGY).coerceAtMost(FarmingBalance.ENERGY_MAX)
+            playerDao.updateWellRefresh(next, WELL_FRESH_WATER_CHARGES, safeDay)
+            WellRefreshResult.Success(
+                energyRestored = next - prev,
+                newEnergy = next,
+                freshCharges = WELL_FRESH_WATER_CHARGES,
+            )
+        }
+    }
+
+    suspend fun restAtMosque(currentDay: Int): MosqueRestResult = withContext(ioDispatcher) {
+        val safeDay = currentDay.coerceAtLeast(1)
+        database.withTransaction {
+            val world = worldDao.getWorld() ?: return@withTransaction MosqueRestResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction MosqueRestResult.NoActiveSave
+            val player = playerDao.getPlayer() ?: return@withTransaction MosqueRestResult.NoActiveSave
+            if (player.lastMosqueRestDay >= safeDay) {
+                return@withTransaction MosqueRestResult.AlreadyRestedToday
+            }
+            val prev = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
+            val next = (prev + MOSQUE_REST_ENERGY).coerceAtMost(FarmingBalance.ENERGY_MAX)
+            playerDao.updateMosqueRest(next, safeDay)
+            MosqueRestResult.Success(
+                energyRestored = next - prev,
+                newEnergy = next,
+            )
+        }
+    }
+
+    suspend fun adoptPet(petType: String): PetAdoptResult = withContext(ioDispatcher) {
+        val species = PetSpecies.fromId(petType) ?: return@withContext PetAdoptResult.InvalidPet
+        database.withTransaction {
+            val world = worldDao.getWorld() ?: return@withTransaction PetAdoptResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction PetAdoptResult.NoActiveSave
+            val player = playerDao.getPlayer() ?: return@withTransaction PetAdoptResult.NoActiveSave
+            if (player.petType.isNotBlank()) {
+                return@withTransaction PetAdoptResult.AlreadyAdopted
+            }
+            val cost = species.adoptionCostTaka
+            if (player.moneyTaka < cost) {
+                return@withTransaction PetAdoptResult.InsufficientFunds(player.moneyTaka, cost)
+            }
+            val newBalance = player.moneyTaka - cost
+            playerDao.updatePetAdoption(species.id, newBalance)
+            PetAdoptResult.Success(petType = species.id, costTaka = cost, newBalance = newBalance)
+        }
+    }
+
+    suspend fun feedPet(currentDay: Int): PetCareResult = withContext(ioDispatcher) {
+        val safeDay = currentDay.coerceAtLeast(1)
+        database.withTransaction {
+            val world = worldDao.getWorld() ?: return@withTransaction PetCareResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction PetCareResult.NoActiveSave
+            val player = playerDao.getPlayer() ?: return@withTransaction PetCareResult.NoActiveSave
+            val normalized = PetCatalog.normalizeId(player.petType)
+            if (normalized.isEmpty()) return@withTransaction PetCareResult.NoPetAdopted
+            if (player.petLastFedDay >= safeDay) return@withTransaction PetCareResult.AlreadyDoneToday
+            val prev = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
+            val next = (prev + PetCatalog.PET_FEED_ENERGY_BONUS).coerceAtMost(FarmingBalance.ENERGY_MAX)
+            playerDao.updatePetFed(safeDay, next)
+            PetCareResult.Success(petType = normalized, energyRestored = next - prev, newEnergy = next)
+        }
+    }
+
+    suspend fun petCompanion(currentDay: Int): PetCareResult = withContext(ioDispatcher) {
+        val safeDay = currentDay.coerceAtLeast(1)
+        database.withTransaction {
+            val world = worldDao.getWorld() ?: return@withTransaction PetCareResult.NoActiveSave
+            if (!world.hasActiveSave) return@withTransaction PetCareResult.NoActiveSave
+            val player = playerDao.getPlayer() ?: return@withTransaction PetCareResult.NoActiveSave
+            val normalized = PetCatalog.normalizeId(player.petType)
+            if (normalized.isEmpty()) return@withTransaction PetCareResult.NoPetAdopted
+            if (player.petLastPetDay >= safeDay) return@withTransaction PetCareResult.AlreadyDoneToday
+            val prev = player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
+            val next = (prev + PetCatalog.PET_CUDDLE_ENERGY_BONUS).coerceAtMost(FarmingBalance.ENERGY_MAX)
+            playerDao.updatePetPetted(safeDay, next)
+            PetCareResult.Success(petType = normalized, energyRestored = next - prev, newEnergy = next)
+        }
+    }
+
+    companion object {
+        const val WELL_REFRESH_ENERGY = 10
+        const val WELL_FRESH_WATER_CHARGES = 6
+        const val MOSQUE_REST_ENERGY = 25
+    }
 }

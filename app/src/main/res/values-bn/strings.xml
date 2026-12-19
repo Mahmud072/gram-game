@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৮ · বিস্তৃত গ্রাম ও ফুয়েল</string>
+    <string name="menu_milestone_badge">মাইলস্টোন ৮ · চলমান গ্রামীণ যানবাহন</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">আমার গ্রাম সম্পর্কে</string>
-    <string name="about_version">সংস্করণ ০.৮.৪-m8e (মাইলস্টোন ৮ · বিস্তৃত গ্রাম ও ফুয়েল)</string>
+    <string name="about_version">সংস্করণ ০.৮.৮-m8i (মাইলস্টোন ৮ · মেলা ও পোষা প্রাণী)</string>
     <string name="about_description">আমার গ্রাম বাংলাদেশের গ্রামীণ জীবনের অনুপ্রেরণায় তৈরি একটি অফলাইন সিঙ্গেল-প্লেয়ার 3D সিমুলেটর। এটি Kotlin, Jetpack Compose, Google Filament (Apache 2.0) এবং Android Room দিয়ে তৈরি।</string>
     <string name="about_storage_title">অফলাইন লোকাল স্টোরেজ</string>
     <string name="about_storage_warning">আপনার সব অগ্রগতি শুধুমাত্র এই ফোনের Android Room ডেটাবেসে সংরক্ষিত থাকে — কোনো ক্লাউড ব্যাকআপ বা ইন্টারনেট সংযোগ নেই। গেমটি আনইনস্টল করলে বা অ্যাপ ডেটা ক্লিয়ার করলে সংরক্ষিত অগ্রগতি স্থায়ীভাবে মুছে যাবে।</string>
     <string name="about_assets_title">স্টার্টার অ্যাসেট ও রোডম্যাপ</string>
-    <string name="about_assets_note">বর্তমান সব ১১২টি স্টার্টার .glb মডেল (ধাপ ৫-এর ৫টি বিস্তৃত মানচিত্র মডেল — পাকা রিং রোড, জোড়া-ব্যারেল কালভার্ট সেতু, মিনি ফুয়েল পাম্প স্টেশন, বৃত্তাকার মেলার প্লাজা ও নদী দর্শন মঞ্চ — ধাপ ৪-এর ৫টি প্রপ — কাঠের নৌকার বৈঠা, বোনা ডিমের ঝুড়ি, টিনের দুধের বালতি, বাঁধা খড়ের আঁটি ও ছড়ানো দানাদার খাবার — ৫টি ১২৫ সিসি কমিউটার মোটরসাইকেল অংশ — ফ্রেম, হ্যান্ডেলবার ফর্ক, চাকা, স্ট্যান্ড ও হেডলাইট বিম — ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ২৪টি অফলাইন .ogg অডিও (তেল ভরার শব্দ, নৌকার বৈঠার ছপছপ, খাবার ছড়ানো, দুধ ঢালা, ১২৫ সিসি ইঞ্জিন, স্টার্টার ও হর্নসহ) নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
+    <string name="about_assets_note">বর্তমান সব ১২৩টি স্টার্টার .glb মডেল (ধাপ ৯-এর ৪টি মডেল — ঘূর্ণায়মান মেলার নাগরদোলা, নিশান-শোভিত মেলার দোকান, উঠোনের দেশি কুকুর ও কমলা বিড়াল — ধাপ ৮-এর হাতে ধরা কেরোসিন হারিকেন লণ্ঠন, ধাপ ৭-এর ৩টি চলমান যানবাহন মডেল — রিকশা, ব্যাটারিচালিত ইজিবাইক ও গ্রামীণ বাইসাইকেল — ধাপ ৬-এর ৩টি মডেল — স্তর ৪ ডুপ্লেক্স বাড়ি, বাইক পার্কিং শেড ও সোলার এলইডি স্ট্রিট লাইট — ধাপ ৫-এর ৫টি বিস্তৃত মানচিত্র মডেল — পাকা রিং রোড, জোড়া-ব্যারেল কালভার্ট সেতু, মিনি ফুয়েল পাম্প স্টেশন, বৃত্তাকার মেলার প্লাজা ও নদী দর্শন মঞ্চ — ধাপ ৪-এর ৫টি প্রপ — কাঠের নৌকার বৈঠা, বোনা ডিমের ঝুড়ি, টিনের দুধের বালতি, বাঁধা খড়ের আঁটি ও ছড়ানো দানাদার খাবার — ৫টি ১২৫ সিসি কমিউটার মোটরসাইকেল অংশ — ফ্রেম, হ্যান্ডেলবার ফর্ক, চাকা, স্ট্যান্ড ও হেডলাইট বিম — ২৬টি সাব-সেল চাষের মাটি, আলুর কান্দি, গ্রাউন্ড রেটিকল, সারিবদ্ধ ফসল-চারা, হাতে ধরা কৃষি যন্ত্রপাতি ও বাঁশের ছিপ/ফাতনা/সুতার মডেল, মুখ ও বোনা কাপড়ের টেক্সচারসহ ৬টি সেমি-রিয়ালিস্টিক প্রসিডিউরাল গ্রামবাসী ক্যারেক্টার, ঘরবাড়ি, গাছপালা, ৪-ধাপের ফসল, পশুর ঘর, পশুপালন, পুকুরের মাছ, গ্রামীণ সাজসজ্জা, ডিঙি নৌকা, হারিকেন, আলোকিত জানালা, সূর্য-চাঁদ-তারা, মেঘ, জোনাকি, পানির ঢেউ, ধোঁয়া ও পার্টিকেল) উন্নত ৫১২ পিক্সেল সিমলেস PBR অ্যালবেডো ও নরমাল ম্যাপযুক্ত — তবে এগুলো হাতে স্কাল্পট করা স্টুডিও স্ক্যান নয়। সব ২৮টি অফলাইন .ogg অডিও (কুকুরের ডাক, বিড়ালের ডাক, টিউবওয়েলের পানির শব্দ, পিতলের রিকশার ঘণ্টি, তেল ভরার শব্দ, নৌকার বৈঠার ছপছপ, খাবার ছড়ানো, দুধ ঢালা, ১২৫ সিসি ইঞ্জিন, স্টার্টার ও হর্নসহ) নিজস্ব তৈরি প্রাথমিক (সিন্থেসাইজড) ক্লিপ। আপনি চাইলে শুধু ফোন দিয়েই সেটিংস থেকে নিজের মৌলিক .glb ক্যারেক্টার যুক্ত করতে পারবেন (দেখুন docs/REALISTIC_CHARACTER_GUIDE.md) অথবা docs/ASSET_REQUIREMENTS.md অনুসরণ করে বিল্ট-ইন ফাইল বদলাতে পারবেন।</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">আপনার গ্রামের বাড়ি</string>
@@ -256,6 +256,7 @@
     <string name="item_upgrade_chicken_shelter">মুরগির ঘর</string>
     <string name="item_upgrade_cow_shed">গোয়ালঘর</string>
     <string name="item_upgrade_main_house">মূল বাড়ি উন্নয়ন</string>
+    <string name="item_upgrade_bike_shed">বাইক পার্কিং শেড</string>
     <string name="item_unknown">গ্রামের সামগ্রী</string>
 
     <string name="hint_tool_hand">ফসল কাটা ও দৈনন্দিন কাজের জন্য।</string>
@@ -321,22 +322,27 @@
     <string name="building_main_house">গ্রামের বাড়ি</string>
     <string name="building_chicken_shelter">মুরগির ঘর</string>
     <string name="building_cow_shed">গোয়ালঘর</string>
+    <string name="building_bike_shed">বাইক পার্কিং শেড</string>
 
     <string name="tier_house_l1">টিনের ঘর (স্তর ১)</string>
     <string name="tier_house_l2">পাকা ভিটার টিনের বাড়ি (স্তর ২)</string>
     <string name="tier_house_l3">পাকা ইটের বাড়ি (স্তর ৩)</string>
+    <string name="tier_house_l4">আধুনিক ডুপ্লেক্স বাড়ি (স্তর ৪)</string>
     <string name="tier_coop_l0">খালি জায়গা</string>
     <string name="tier_coop_l1">বাঁশের মুরগির ঘর (স্তর ১)</string>
     <string name="tier_coop_l2">বড় মুরগির ঘর (স্তর ২)</string>
     <string name="tier_cowshed_l0">খালি জায়গা</string>
     <string name="tier_cowshed_l1">কাঠ-টিনের গোয়ালঘর (স্তর ১)</string>
     <string name="tier_cowshed_l2">ইটের খুঁটির গোয়ালঘর (স্তর ২)</string>
+    <string name="tier_bike_shed_l0">খোলা পার্কিং জায়গা</string>
+    <string name="tier_bike_shed_l1">টিনের বাইক শেড (স্তর ১)</string>
 
     <string name="building_current_tier_label">%1$s</string>
     <string name="building_build_heading">নির্মাণ: %1$s</string>
     <string name="building_upgrade_heading">%1$s → %2$s</string>
     <string name="building_capacity_benefit">সর্বোচ্চ %1$sটি প্রাণী রাখা যাবে</string>
     <string name="building_house_benefit">আপনার বসতবাড়ির রূপ স্থায়ীভাবে উন্নত করে</string>
+    <string name="building_bike_shed_benefit">উঠানে পার্ক করা মোটরসাইকেলের জন্য ছাউনি তৈরি করে</string>
     <string name="building_max_level">সর্বোচ্চ স্তরে</string>
     <string name="building_material_ratio">%1$s %2$s/%3$s</string>
     <string name="building_buy_materials_hint">গ্রামীণ বাজার থেকে বাঁশ, ইট ও ঢেউটিন কিনুন।</string>
@@ -898,4 +904,49 @@
     <string name="cd_phone_close">স্মার্টফোন বন্ধ করুন</string>
     <string name="cd_phone_open_full_map">পূর্ণ গ্রামের মানচিত্র খুলুন</string>
     <string name="boat_action_board_direct">নৌকায় উঠুন</string>
+    <string name="boat_action_board_canal">খালের নৌকায় উঠুন</string>
+    <string name="interact_well_title">টিউবওয়েল</string>
+    <string name="interact_well_desc">দিনে একবার ঠান্ডা পানি তুলে সতেজ হোন এবং ঝাঁঝরি ভরে নিন।</string>
+    <string name="well_action_pump">পানি তুলুন</string>
+    <string name="interact_bench_title">কাঠের বেঞ্চ</string>
+    <string name="interact_bench_desc">কিছুক্ষণ নিরিবিলি বসে গ্রামের দৃশ্য উপভোগ করুন।</string>
+    <string name="bench_action_sit">বসুন</string>
+    <string name="bench_action_stand">উঠে দাঁড়ান</string>
+    <string name="mosque_action_rest">নিরিবিলি বিশ্রাম (+২৫ শক্তি)</string>
+    <string name="mosque_rested_today">আজ বিশ্রাম নেওয়া হয়েছে</string>
+    <string name="school_notice_title">গ্রামের নোটিশ বোর্ড</string>
+    <string name="school_notice_season_line">ঋতু: %1$s · দিন %2$s</string>
+    <string name="school_notice_haat_today">আজ সাপ্তাহিক হাট বসেছে!</string>
+    <string name="school_notice_haat_countdown">পরবর্তী হাট আর %1$s দিন পর</string>
+    <string name="school_notice_missions_line">চলমান গ্রামের কাজ: %1$sটি</string>
+    <string name="toast_well_refreshed">টিউবওয়েলের পানিতে সতেজ হলেন (+%1$s শক্তি, ঝাঁঝরি পূর্ণ)।</string>
+    <string name="toast_well_already_today">আজ ইতিমধ্যেই টিউবওয়েলে সতেজ হয়েছেন।</string>
+    <string name="toast_mosque_rested">নিরিবিলি বিশ্রাম শেষ (+%1$s শক্তি)।</string>
+    <string name="toast_mosque_already_today">আজ ইতিমধ্যেই মসজিদে বিশ্রাম নিয়েছেন।</string>
+    <string name="toast_sat_on_bench">বেঞ্চে বসে বিশ্রাম নিচ্ছেন। চললে বা ট্যাপ করলে উঠে দাঁড়াবেন।</string>
+    <string name="toast_stood_from_bench">বেঞ্চ থেকে উঠে দাঁড়ালেন।</string>
+    <string name="interact_mela_title">গ্রামের মেলার মাঠ</string>
+    <string name="interact_mela_desc">শুরুর দিন ও সাপ্তাহিক হাটের দিনগুলোতে ইটের প্লাজা নাগরদোলা ও রঙিন মিষ্টির দোকানে সেজে ওঠে।</string>
+    <string name="mela_status_open">আজ মেলা বসেছে!</string>
+    <string name="mela_status_open_note">সন্ধ্যার পর ঘূর্ণায়মান নাগরদোলা ও রঙিন মরিচবাতির আলো উপভোগ করুন।</string>
+    <string name="mela_status_closed_title">আজ মেলা বন্ধ</string>
+    <string name="mela_status_countdown">পরবর্তী মেলা ও হাট আর %1$s দিন পর।</string>
+    <string name="interact_pet_title">উঠোনের পোষা প্রাণী</string>
+    <string name="interact_pet_desc">আপনার বিশ্বস্ত সঙ্গী প্রতিদিনের খাবার ও আদরের অপেক্ষায় উঠোনে থাকে।</string>
+    <string name="pet_card_title">উঠোনের সঙ্গী</string>
+    <string name="pet_card_adopt_hint">বাড়ি প্রাণবন্ত রাখতে একটি দেশি কুকুর বা কমলা বিড়াল পুষুন।</string>
+    <string name="pet_card_adopted_status">সঙ্গী: %1$s</string>
+    <string name="pet_name_dog">দেশি কুকুর</string>
+    <string name="pet_name_cat">কমলা বিড়াল</string>
+    <string name="pet_action_adopt_dog">কুকুর নিন (৳ %1$s)</string>
+    <string name="pet_action_adopt_cat">বিড়াল নিন (৳ %1$s)</string>
+    <string name="pet_action_feed">খাবার দিন (+৫ শক্তি)</string>
+    <string name="pet_fed_today">আজ খাওয়ানো হয়েছে</string>
+    <string name="pet_action_cuddle">আদর করুন (+৫ শক্তি)</string>
+    <string name="pet_petted_today">আজ আদর করা হয়েছে</string>
+    <string name="toast_pet_adopted">আপনার নতুন %1$s উঠোনে এসেছে!</string>
+    <string name="toast_pet_fed">পোষা প্রাণীটি খেয়ে খুশি (+%1$s শক্তি)।</string>
+    <string name="toast_pet_petted">আনন্দে লেজ নাড়ছে (+%1$s শক্তি)।</string>
+    <string name="toast_pet_already_fed_today">আজ ইতিমধ্যেই খাবার দিয়েছেন।</string>
+    <string name="toast_pet_already_petted_today">আজ ইতিমধ্যেই আদর করেছেন।</string>
 </resources>

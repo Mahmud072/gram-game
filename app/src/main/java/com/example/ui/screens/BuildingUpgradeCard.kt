@@ -37,6 +37,7 @@ import com.example.data.db.AppLanguage
 import com.example.data.db.BuildingEntity
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.ItemCategory
+import com.example.domain.BuildingIds
 import com.example.domain.HomesteadCatalog
 import com.example.domain.formatNumberLocalized
 
@@ -104,8 +105,13 @@ fun BuildingUpgradeCard(
                             color = MaterialTheme.colorScheme.tertiary,
                         )
                     } else if (nextTier != null) {
+                        val benefitRes = if (nextTier.buildingId == BuildingIds.BIKE_SHED) {
+                            R.string.building_bike_shed_benefit
+                        } else {
+                            R.string.building_house_benefit
+                        }
                         Text(
-                            text = stringResource(R.string.building_house_benefit),
+                            text = stringResource(benefitRes),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

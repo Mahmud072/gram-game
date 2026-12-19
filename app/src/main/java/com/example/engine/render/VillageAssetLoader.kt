@@ -213,7 +213,7 @@ class VillageAssetLoader(
          * Canonical deduplicated list of the 96 .glb models loaded during staged village startup.
          */
         val STAGE_PREFETCH_GLB_PATHS: List<String> by lazy {
-            buildList(112) {
+            buildList(120) {
                 // Core terrain, water & landmarks (5)
                 add("models/environment/village_terrain.glb")
                 add("models/environment/village_roads.glb")
@@ -325,6 +325,21 @@ class VillageAssetLoader(
                 add("models/structures/fuel_pump_station.glb")
                 add("models/structures/mela_plaza.glb")
                 add("models/structures/river_viewpoint.glb")
+                // Step 6: L4 duplex house, bike parking shed & solar street light (3)
+                add("models/buildings/duplex_house_l4.glb")
+                add("models/buildings/bike_shed.glb")
+                add("models/structures/solar_street_light.glb")
+                // Step 7: Moving ambient village traffic vehicles (3)
+                add("models/vehicles/traffic_rickshaw.glb")
+                add("models/vehicles/traffic_easybike.glb")
+                add("models/vehicles/traffic_bicycle.glb")
+                // Step 8: Handheld kerosene hariken lantern for night exploration (1)
+                add("models/tools/tool_hand_lantern.glb")
+                // Step 9: Seasonal Mela rides/stalls & courtyard pet companions (4)
+                add("models/structures/mela_ferris_wheel.glb")
+                add("models/structures/mela_stall_bunting.glb")
+                add("models/animals/pet_dog.glb")
+                add("models/animals/pet_cat.glb")
             }.distinct()
         }
 

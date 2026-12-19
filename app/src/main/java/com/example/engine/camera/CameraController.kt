@@ -62,6 +62,14 @@ class CameraController {
     private var photoDistance: Float = 6.5f
     private var savedModeBeforePhoto: CameraMode = CameraMode.THIRD_PERSON
 
+    private var dialogueActive: Boolean = false
+    private var dialoguePlayerX: Float = 0f
+    private var dialoguePlayerY: Float = 0f
+    private var dialoguePlayerZ: Float = 0f
+    private var dialogueNpcX: Float = 0f
+    private var dialogueNpcY: Float = 0f
+    private var dialogueNpcZ: Float = 0f
+
     private var menuOrbitAngleRad: Float = 0.52f
     private var smoothedFocusX: Float = VillageConstants.SPAWN_X
     private var smoothedFocusY: Float = VillageConstants.SPAWN_Y + 1.48f
@@ -175,6 +183,37 @@ class CameraController {
         photoDistance = (photoDistance + deltaMeters).coerceIn(2.2f, 18.0f)
     }
 
+    fun setDialogueFocus(
+        playerX: Float,
+        playerY: Float,
+        playerZ: Float,
+        npcX: Float,
+        npcY: Float,
+        npcZ: Float,
+    ) {
+        if (!playerX.isFinite() || !playerZ.isFinite() || !npcX.isFinite() || !npcZ.isFinite()) return
+        dialoguePlayerX = playerX
+        dialoguePlayerY = playerY
+        dialoguePlayerZ = playerZ
+        dialogueNpcX = npcX
+        dialogueNpcY = npcY
+        dialogueNpcZ = npcZ
+        if (!dialogueActive) {
+            dialogueActive = true
+            blendFromPose = lastPose
+            blendElapsed = 0f
+            blendDuration = 0.36f
+        }
+    }
+
+    fun clearDialogueFocus() {
+        if (!dialogueActive) return
+        dialogueActive = false
+        blendFromPose = lastPose
+        blendElapsed = 0f
+        blendDuration = 0.32f
+    }
+
     fun applyLookDelta(dx: Float, dy: Float) {
         if (isMenuOrbit) return
         if (dx != 0f || dy != 0f) {
@@ -210,6 +249,8 @@ class CameraController {
             computeMenuOrbit(dt)
         } else if (isPhotoMode) {
             computePhotoOrbit()
+        } else if (dialogueActive) {
+            computeDialogueTwoShot(colliders)
         } else if (mode == CameraMode.FIRST_PERSON) {
             computeFirstPerson(clampedDt, playerX, playerY, playerZ)
         } else {
@@ -384,6 +425,39 @@ class CameraController {
             targetX = photoFocusX,
             targetY = photoFocusY,
             targetZ = photoFocusZ,
+            hideCharacterHead = false,
+            hideFullCharacter = false,
+        )
+    }
+
+    private fun computeDialogueTwoShot(colliders: List<AabbCollider>): CameraPose {
+        val midX = (dialoguePlayerX + dialogueNpcX) * 0.5f
+        val midY = max(dialoguePlayerY, dialogueNpcY) + 1.38f
+        val midZ = (dialoguePlayerZ + dialogueNpcZ) * 0.5f
+        val dx = dialogueNpcX - dialoguePlayerX
+        val dz = dialogueNpcZ - dialoguePlayerZ
+        val len = kotlin.math.hypot(dx, dz).coerceAtLeast(0.25f)
+        // Side perpendicular vector with a slight player over-shoulder bias
+        val perpX = -dz / len
+        val perpZ = dx / len
+        val dirX = perpX * 0.88f - (dx / len) * 0.47f
+        val dirZ = perpZ * 0.88f - (dz / len) * 0.47f
+        val dirLen = kotlin.math.hypot(dirX, dirZ).coerceAtLeast(1e-4f)
+        val nx = dirX / dirLen
+        val nz = dirZ / dirLen
+        val maxDist = 3.25f
+        val hitDist = VillageCollision.raycastCamera(midX, midY, midZ, nx, 0.14f, nz, maxDist + 0.35f, colliders)
+        val dist = (hitDist - 0.35f).coerceIn(1.55f, maxDist)
+        val eyeX = midX + nx * dist
+        val eyeZ = midZ + nz * dist
+        val eyeY = max(midY + 0.34f, VillageTerrainMath.getWalkableHeight(eyeX, eyeZ) + 0.85f)
+        return CameraPose(
+            eyeX = eyeX,
+            eyeY = eyeY,
+            eyeZ = eyeZ,
+            targetX = midX,
+            targetY = midY,
+            targetZ = midZ,
             hideCharacterHead = false,
             hideFullCharacter = false,
         )

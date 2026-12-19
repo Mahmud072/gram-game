@@ -12,6 +12,7 @@ object BuildingIds {
     const val OUTDOOR_KITCHEN = "outdoor_kitchen"
     const val CHICKEN_SHELTER = "chicken_shelter"
     const val COW_SHED = "cow_shed"
+    const val BIKE_SHED = "bike_shed"
 }
 
 object AnimalZones {
@@ -258,6 +259,35 @@ object HomesteadCatalog {
             ),
             newCapacity = 0,
             ledgerItemId = ItemIds.UPGRADE_MAIN_HOUSE,
+        ),
+        BuildingUpgradeTier(
+            buildingId = BuildingIds.MAIN_HOUSE,
+            fromLevel = 3,
+            toLevel = 4,
+            newBuildingType = "duplex_house_l4",
+            costTaka = 4200L,
+            materials = listOf(
+                MaterialCost(ItemIds.MAT_BAMBOO, 8),
+                MaterialCost(ItemIds.MAT_BRICK, 24),
+                MaterialCost(ItemIds.MAT_TIN, 4),
+            ),
+            newCapacity = 0,
+            ledgerItemId = ItemIds.UPGRADE_MAIN_HOUSE,
+        ),
+        // Bike Parking Shed: L0 (open courtyard spot) -> L1 (tin-and-steel shelter)
+        BuildingUpgradeTier(
+            buildingId = BuildingIds.BIKE_SHED,
+            fromLevel = 0,
+            toLevel = 1,
+            newBuildingType = "bike_shed",
+            costTaka = 480L,
+            materials = listOf(
+                MaterialCost(ItemIds.MAT_BAMBOO, 4),
+                MaterialCost(ItemIds.MAT_BRICK, 4),
+                MaterialCost(ItemIds.MAT_TIN, 3),
+            ),
+            newCapacity = 0,
+            ledgerItemId = ItemIds.UPGRADE_BIKE_SHED,
         ),
     )
 

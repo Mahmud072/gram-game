@@ -77,7 +77,9 @@ fun VillageSurfaceView(
                     EngineCommand.PlayInteractAnim -> villageEngine.playInteractAnimation()
                     is EngineCommand.SetActiveTalkNpc -> villageEngine.setActiveTalkNpc(cmd.npcId)
                     is EngineCommand.SpawnFxBurst -> villageEngine.spawnFxBurst(cmd.type, cmd.x, cmd.y, cmd.z)
-                    is EngineCommand.SetBoating -> villageEngine.setBoating(cmd.boating)
+                    is EngineCommand.SetBoating -> villageEngine.setBoating(cmd.boating, cmd.canal)
+                    is EngineCommand.SitOnBench -> villageEngine.sitOnBench(cmd.benchId)
+                    EngineCommand.StandFromBench -> villageEngine.standFromBench()
                     is EngineCommand.SetPhotoMode -> villageEngine.setPhotoMode(cmd.active, cmd.frozen)
                     is EngineCommand.AdjustPhotoZoom -> villageEngine.adjustPhotoZoom(cmd.deltaMeters)
                     is EngineCommand.ReloadCharacterSlot -> villageEngine.reloadCharacterSlot(cmd.slotId)
@@ -115,6 +117,8 @@ fun VillageSurfaceView(
                     is EngineCommand.TriggerFlockFeed -> villageEngine.triggerFlockFeed(cmd.zoneId, cmd.x, cmd.z)
                     is EngineCommand.TriggerFishFeed -> villageEngine.triggerFishFeed(cmd.x, cmd.z)
                     is EngineCommand.ShowHeldProp -> villageEngine.showHeldProp(cmd.propKey, cmd.durationSec)
+                    is EngineCommand.SyncPetType -> villageEngine.syncPetType(cmd.petType)
+                    EngineCommand.TriggerPetExcited -> villageEngine.triggerPetExcited()
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

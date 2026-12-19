@@ -64,7 +64,7 @@ class AmarGramDatabaseTest {
         assertEquals(VillageConstants.STARTING_MONEY_TAKA, started.player.moneyTaka)
         assertTrue(started.world.hasActiveSave)
         assertEquals(8, db.cropPlotDao().getPlots().size)
-        assertEquals(5, db.buildingDao().getBuildings().size)
+        assertEquals(6, db.buildingDao().getBuildings().size)
 
         val saved = repo.saveProgress(
             SaveStatePayload(

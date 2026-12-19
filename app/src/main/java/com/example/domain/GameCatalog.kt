@@ -53,6 +53,7 @@ object ItemIds {
     const val UPGRADE_CHICKEN_SHELTER = "upgrade_chicken_shelter"
     const val UPGRADE_COW_SHED = "upgrade_cow_shed"
     const val UPGRADE_MAIN_HOUSE = "upgrade_main_house"
+    const val UPGRADE_BIKE_SHED = "upgrade_bike_shed"
 }
 
 /**

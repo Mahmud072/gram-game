@@ -33,11 +33,13 @@ import com.example.data.repository.CookingResult
 import com.example.data.repository.CustomCharacterRepository
 import com.example.data.repository.EatFoodResult
 import com.example.data.repository.GameRepository
+import com.example.data.repository.MosqueRestResult
 import com.example.data.repository.NpcGiftResult
 import com.example.data.repository.NpcTalkResult
 import com.example.data.repository.RodFishCatchResult
 import com.example.data.repository.RodFishStartResult
 import com.example.data.repository.StartupSafetyGuard
+import com.example.data.repository.WellRefreshResult
 import com.example.domain.AnimalZones
 import com.example.domain.BikeRecallOutcome
 import com.example.domain.BuildingActionResult
@@ -130,7 +132,9 @@ sealed interface EngineCommand {
     data object PlayInteractAnim : EngineCommand
     data class SetActiveTalkNpc(val npcId: String?) : EngineCommand
     data class SpawnFxBurst(val type: FxBurstType, val x: Float? = null, val y: Float? = null, val z: Float? = null) : EngineCommand
-    data class SetBoating(val boating: Boolean) : EngineCommand
+    data class SetBoating(val boating: Boolean, val canal: Boolean = false) : EngineCommand
+    data class SitOnBench(val benchId: String) : EngineCommand
+    data object StandFromBench : EngineCommand
     data class SetPhotoMode(val active: Boolean, val frozen: Boolean) : EngineCommand
     data class AdjustPhotoZoom(val deltaMeters: Float) : EngineCommand
     data class ReloadCharacterSlot(val slotId: String) : EngineCommand
@@ -164,6 +168,8 @@ sealed interface EngineCommand {
     data class TriggerFlockFeed(val zoneId: String, val x: Float, val z: Float) : EngineCommand
     data class TriggerFishFeed(val x: Float, val z: Float) : EngineCommand
     data class ShowHeldProp(val propKey: String, val durationSec: Float = 1.6f) : EngineCommand
+    data class SyncPetType(val petType: String) : EngineCommand
+    data object TriggerPetExcited : EngineCommand
 }
 
 class GameViewModel(
@@ -403,8 +409,15 @@ class GameViewModel(
                                     selectedToolId = nextTool,
                                     selectedSeedCrop = nextSeed,
                                     activeWaypointId = nextWaypoint,
+                                    lastWellRefreshDay = player.lastWellRefreshDay,
+                                    wateringCanFreshCharges = player.wateringCanFreshCharges,
+                                    lastMosqueRestDay = player.lastMosqueRestDay,
+                                    petType = player.petType,
+                                    petLastFedDay = player.petLastFedDay,
+                                    petLastPetDay = player.petLastPetDay,
                                 )
                             }
+                            dispatchEngine(EngineCommand.SyncPetType(player.petType))
                             if (toolChangedInDb) {
                                 dispatchEngine(EngineCommand.SelectTool(dbTool))
                                 refreshSubCellReticle(_uiState.value)
@@ -550,6 +563,7 @@ class GameViewModel(
         }
         onCommand(EngineCommand.SyncAnimals(snapshot.animals))
         onCommand(EngineCommand.SelectTool(snapshot.selectedToolId))
+        onCommand(EngineCommand.SyncPetType(snapshot.petType))
         resetReticleCache()
         refreshSubCellReticle(snapshot)
     }
@@ -752,6 +766,9 @@ class GameViewModel(
             InteractableType.MARKET_STALL -> openMarket()
             InteractableType.KITCHEN -> openKitchen()
             InteractableType.FUEL_PUMP -> refuelBike()
+            InteractableType.TUBE_WELL -> refreshAtTubeWell(zone.x, zone.z)
+            InteractableType.BENCH -> sitOnBench(zone.id)
+            InteractableType.PET_COMPANION -> petCompanion()
             InteractableType.VILLAGER_NPC -> zone.npcId?.let { openNpcDialogue(it, playClick = false) }
             InteractableType.CROP_PLOT -> {
                 val plotId = zone.plotId ?: return
@@ -1362,7 +1379,11 @@ class GameViewModel(
         viewModelScope.launch {
             persistCurrentState(showToast = false)
             when (val res = repository.buyTeaAtStall()) {
-                is EconomyResult.Success -> emitToast(UiToast.TeaPurchased)
+                is EconomyResult.Success -> {
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.WAVE, 0.45f))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitToast(UiToast.TeaPurchased)
+                }
                 EconomyResult.EnergyFull -> emitToast(UiToast.EnergyFull)
                 is EconomyResult.InsufficientFunds -> emitToast(UiToast.InsufficientFunds(res.required))
                 else -> emitToast(UiToast.InvalidAction)
@@ -1601,6 +1622,8 @@ class GameViewModel(
             when (val res = repository.homestead.upgradeOrBuildBuilding(buildingId)) {
                 is BuildingActionResult.Success -> {
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.HOE_CHOP, 0.55f))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
                     if (res.isNewConstruction) {
                         emitToast(UiToast.BuildingConstructed(buildingId))
                     } else {
@@ -1642,6 +1665,7 @@ class GameViewModel(
             when (val res = repository.villageLife.cookRecipe(recipeId)) {
                 is CookingResult.Success -> {
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.WATER_POUR, 0.55f))
                     dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SMOKE))
                     emitPopup(
                         labelRes = R.string.popup_plus_item,
@@ -1733,13 +1757,199 @@ class GameViewModel(
         emitToast(UiToast.BoardedBoat)
     }
 
+    fun boardCanalBoat() {
+        val ov = _uiState.value.overlay
+        if (ov != OverlayScreen.PLAYING || _uiState.value.hud.isRidingBike) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.clearTransient()
+        dispatchEngine(EngineCommand.SetBoating(true, canal = true))
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PLAYING,
+                activeInteractable = null,
+                morningSummary = null,
+                hud = it.hud.copy(isBoating = true, isBoatingCanal = true, isRunning = false),
+            )
+        }
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.BoardedBoat)
+    }
+
     fun disembarkPondBoat() {
         cancelLiveFishingIfActive()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetBoating(false))
-        _uiState.update { it.copy(hud = it.hud.copy(isBoating = false)) }
+        _uiState.update { it.copy(hud = it.hud.copy(isBoating = false, isBoatingCanal = false)) }
         emitHaptic(HapticKind.LIGHT)
         emitToast(UiToast.SteppedAshore)
+    }
+
+    fun refreshAtTubeWell(wellX: Float? = null, wellZ: Float? = null) {
+        if (_uiState.value.hud.isRidingBike || _uiState.value.hud.isBoating) return
+        val day = currentSimDay()
+        dispatchEngine(EngineCommand.PlayActionAnim(CharacterActionAnim.WATER_POUR, 0.65f, wellX, wellZ))
+        dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPLASH, wellX, null, wellZ))
+        audioManager.triggerCue(AudioCue.SFX_WELL_PUMP)
+        viewModelScope.launch {
+            when (val res = repository.villageLife.refreshAtTubeWell(day)) {
+                is WellRefreshResult.Success -> {
+                    emitHaptic(HapticKind.CONFIRM)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_energy,
+                        arg1 = formatNumberLocalized(res.energyRestored, isBengali()),
+                        isPositive = true,
+                    )
+                    emitToast(UiToast.WellRefreshed(res.energyRestored))
+                }
+                WellRefreshResult.AlreadyRefreshedToday -> emitToast(UiToast.WellAlreadyRefreshedToday)
+                WellRefreshResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun restAtMosque() {
+        val day = currentSimDay()
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            when (val res = repository.villageLife.restAtMosque(day)) {
+                is MosqueRestResult.Success -> {
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitHaptic(HapticKind.CONFIRM)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_energy,
+                        arg1 = formatNumberLocalized(res.energyRestored, isBengali()),
+                        isPositive = true,
+                    )
+                    emitToast(UiToast.MosqueRested(res.energyRestored))
+                    resumeGame()
+                }
+                MosqueRestResult.AlreadyRestedToday -> emitToast(UiToast.MosqueAlreadyRestedToday)
+                MosqueRestResult.NoActiveSave -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun sitOnBench(benchId: String) {
+        if (_uiState.value.hud.isRidingBike || _uiState.value.hud.isBoating) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.clearTransient()
+        dispatchEngine(EngineCommand.SitOnBench(benchId))
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.SatOnBench)
+    }
+
+    fun standFromBench() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        dispatchEngine(EngineCommand.StandFromBench)
+        emitHaptic(HapticKind.LIGHT)
+        emitToast(UiToast.StoodFromBench)
+    }
+
+    fun adoptPet(petType: String) {
+        viewModelScope.launch {
+            when (val res = repository.villageLife.adoptPet(petType)) {
+                is com.example.data.repository.PetAdoptResult.Success -> {
+                    val cue = if (res.petType == com.example.domain.PetCatalog.PET_CAT_ID) {
+                        AudioCue.SFX_PET_CAT
+                    } else {
+                        AudioCue.SFX_PET_DOG
+                    }
+                    audioManager.triggerCue(cue)
+                    dispatchEngine(EngineCommand.SyncPetType(res.petType))
+                    dispatchEngine(EngineCommand.TriggerPetExcited)
+                    dispatchEngine(
+                        EngineCommand.SpawnFxBurst(
+                            FxBurstType.HEART,
+                            com.example.domain.PetCatalog.HOME_X,
+                            0.65f,
+                            com.example.domain.PetCatalog.HOME_Z,
+                        )
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.PetAdopted(res.petType))
+                }
+                is com.example.data.repository.PetAdoptResult.InsufficientFunds -> {
+                    emitToast(UiToast.InsufficientFunds(res.required))
+                }
+                com.example.data.repository.PetAdoptResult.AlreadyAdopted -> {
+                    emitToast(UiToast.AlreadyOwned)
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun feedPet() {
+        val day = currentSimDay()
+        viewModelScope.launch {
+            when (val res = repository.villageLife.feedPet(day)) {
+                is com.example.data.repository.PetCareResult.Success -> {
+                    val cue = if (res.petType == com.example.domain.PetCatalog.PET_CAT_ID) {
+                        AudioCue.SFX_PET_CAT
+                    } else {
+                        AudioCue.SFX_PET_DOG
+                    }
+                    audioManager.triggerCue(cue)
+                    dispatchEngine(EngineCommand.TriggerPetExcited)
+                    dispatchEngine(
+                        EngineCommand.SpawnFxBurst(
+                            FxBurstType.HEART,
+                            com.example.domain.PetCatalog.HOME_X,
+                            0.65f,
+                            com.example.domain.PetCatalog.HOME_Z,
+                        )
+                    )
+                    emitHaptic(HapticKind.CONFIRM)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_energy,
+                        arg1 = formatNumberLocalized(res.energyRestored, isBengali()),
+                        isPositive = true,
+                    )
+                    emitToast(UiToast.PetFed(res.petType, res.energyRestored))
+                }
+                com.example.data.repository.PetCareResult.AlreadyDoneToday -> {
+                    emitToast(UiToast.PetAlreadyFedToday)
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun petCompanion() {
+        val day = currentSimDay()
+        viewModelScope.launch {
+            when (val res = repository.villageLife.petCompanion(day)) {
+                is com.example.data.repository.PetCareResult.Success -> {
+                    val cue = if (res.petType == com.example.domain.PetCatalog.PET_CAT_ID) {
+                        AudioCue.SFX_PET_CAT
+                    } else {
+                        AudioCue.SFX_PET_DOG
+                    }
+                    audioManager.triggerCue(cue)
+                    dispatchEngine(EngineCommand.TriggerPetExcited)
+                    dispatchEngine(
+                        EngineCommand.SpawnFxBurst(
+                            FxBurstType.HEART,
+                            com.example.domain.PetCatalog.HOME_X,
+                            0.65f,
+                            com.example.domain.PetCatalog.HOME_Z,
+                        )
+                    )
+                    emitHaptic(HapticKind.CONFIRM)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_energy,
+                        arg1 = formatNumberLocalized(res.energyRestored, isBengali()),
+                        isPositive = true,
+                    )
+                    emitToast(UiToast.PetPetted(res.petType, res.energyRestored))
+                }
+                com.example.data.repository.PetCareResult.AlreadyDoneToday -> {
+                    emitToast(UiToast.PetAlreadyPettedToday)
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
     }
 
     fun mountBike() {

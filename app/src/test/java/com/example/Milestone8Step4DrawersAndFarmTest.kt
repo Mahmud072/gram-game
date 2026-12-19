@@ -239,7 +239,7 @@ class Milestone8Step4DrawersAndFarmTest {
 
     @Test
     fun step4GlbAndAudioAssetsAndFeedConstantsAreValid() {
-        assertEquals(111, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         val step4Glbs = listOf(
             "models/tools/tool_boat_paddle.glb",
             "models/tools/prop_egg_basket.glb",
@@ -257,7 +257,7 @@ class Milestone8Step4DrawersAndFarmTest {
             assertEquals("Mismatched GLB byte length in $path", bytes.size, bb.int)
         }
 
-        assertEquals(24, AudioCue.entries.size)
+        assertEquals(28, AudioCue.entries.size)
         val step4Cues = listOf(
             AudioCue.SFX_PADDLE_STROKE,
             AudioCue.SFX_FEED_SCATTER,
@@ -265,7 +265,7 @@ class Milestone8Step4DrawersAndFarmTest {
         )
         val audio = VillageAudioManager(app, enableNativePlayback = false)
         try {
-            assertEquals(24, audio.presentCueCount())
+            assertEquals(28, audio.presentCueCount())
             for (cue in step4Cues) {
                 assertTrue("Missing cue asset: $cue", audio.isCueAssetPresent(cue))
                 val bytes = app.assets.open("audio/${cue.assetFileName}").use { it.readBytes() }

@@ -84,6 +84,10 @@ enum class InteractableType {
     VILLAGER_NPC,
     KITCHEN,
     FUEL_PUMP,
+    TUBE_WELL,
+    BENCH,
+    MELA_GROUND,
+    PET_COMPANION,
 }
 
 data class InteractableZone(
@@ -228,6 +232,9 @@ data class SimulationHudSnapshot(
     val bikeZ: Float = VehicleStateEntity.DEFAULT_BIKE_Z,
     val npcDots: List<MinimapNpcDot> = emptyList(),
     val isNearPondBoat: Boolean = false,
+    val isNearCanalBoat: Boolean = false,
+    val isBoatingCanal: Boolean = false,
+    val isSittingOnBench: Boolean = false,
     val fuelPercent: Float = 100f,
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
@@ -370,6 +377,17 @@ sealed interface UiToast {
     data class BikeRefueled(val costTaka: Long) : UiToast
     data object BikeTankFull : UiToast
     data object BikeLowFuelReserve : UiToast
+    data class WellRefreshed(val energyRestored: Int) : UiToast
+    data object WellAlreadyRefreshedToday : UiToast
+    data class MosqueRested(val energyRestored: Int) : UiToast
+    data object MosqueAlreadyRestedToday : UiToast
+    data object SatOnBench : UiToast
+    data object StoodFromBench : UiToast
+    data class PetAdopted(val petType: String) : UiToast
+    data class PetFed(val petType: String, val energyRestored: Int) : UiToast
+    data class PetPetted(val petType: String, val energyRestored: Int) : UiToast
+    data object PetAlreadyFedToday : UiToast
+    data object PetAlreadyPettedToday : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -418,6 +436,12 @@ data class GameUiState(
     val selectedToolId: String = ItemIds.TOOL_HAND,
     val selectedSeedCrop: CropType = CropType.RICE,
     val activeWaypointId: String = "",
+    val lastWellRefreshDay: Int = 0,
+    val wateringCanFreshCharges: Int = 0,
+    val lastMosqueRestDay: Int = 0,
+    val petType: String = "",
+    val petLastFedDay: Int = 0,
+    val petLastPetDay: Int = 0,
     val isExpandedMapOpen: Boolean = false,
     val isSmartphoneOpen: Boolean = false,
     val smartphoneApp: SmartphoneApp = SmartphoneApp.HOME,

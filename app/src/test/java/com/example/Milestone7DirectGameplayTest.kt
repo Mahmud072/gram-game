@@ -415,14 +415,14 @@ class Milestone7DirectGameplayTest {
         assertEquals(1f, det3(m), 1e-4f)
 
         // Audio manager keeps all 20 starter cues and accepts pitchMultiplier safely
-        assertEquals(24, AudioCue.entries.size)
+        assertEquals(28, AudioCue.entries.size)
         val audio = VillageAudioManager(context, enableNativePlayback = false)
         audio.triggerCue(AudioCue.SFX_FARM_DIG, pitchMultiplier = 1.12f)
         assertEquals(1, audio.triggeredCount(AudioCue.SFX_FARM_DIG))
         audio.release()
 
         // All 26 Milestone 7 GLBs remain in assets & prefetch list with valid glTF 2.0 headers
-        assertEquals(111, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         val sampleM7 = listOf(
             "models/farming/subcell_tilled.glb",
             "models/farming/subcell_ridge.glb",

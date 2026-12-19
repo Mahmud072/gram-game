@@ -14,14 +14,26 @@ data class ShorePoint(
     val yawDegrees: Float,
 )
 
+enum class ActiveBoat {
+    NONE,
+    POND,
+    CANAL,
+}
+
 /**
  * Pure Kotlin controller steering the village pond's dingi boat inside a safe elliptical boundary
- * (pd <= 0.76). Always provides a verified shore coordinate for disembarking and save persistence
- * so a player can never reload trapped inside deep pond water.
+ * (pd <= 0.76) and the northern canal's dingi boat inside the west canal corridor
+ * (x in -58..-4.8, |z - canalCenterZ(x)| <= 1.25), strictly clear of the bamboo bridge and culverts.
+ * Always provides a verified dry shore coordinate for disembarking and save persistence.
  */
 class BoatRideController {
-    var isBoating: Boolean = false
+    var activeBoat: ActiveBoat = ActiveBoat.NONE
         private set
+    val isBoating: Boolean
+        get() = activeBoat != ActiveBoat.NONE
+    val isBoatingCanal: Boolean
+        get() = activeBoat == ActiveBoat.CANAL
+
     var x: Float = BOARD_X
         private set
     var z: Float = BOARD_Z
@@ -43,14 +55,25 @@ class BoatRideController {
     var paddlePhase: Float = 0f
         private set
 
+    private var canalMooredX: Float = CANAL_MOORED_X
+    private var canalMooredZ: Float = CANAL_MOORED_Z
+    private var pondMooredX: Float = BOARD_X
+    private var pondMooredZ: Float = BOARD_Z
     private var rippleTimerSec: Float = 0f
     private var splashTimerSec: Float = 0f
 
+    val waterY: Float
+        get() = if (activeBoat == ActiveBoat.CANAL) {
+            VillageTerrainMath.CANAL_WATER_Y
+        } else {
+            VillageTerrainMath.POND_WATER_Y
+        }
+
     val seatY: Float
-        get() = VillageTerrainMath.POND_WATER_Y + 0.36f + bobYOffset
+        get() = waterY + 0.36f + bobYOffset
 
     fun boardAtGhat() {
-        isBoating = true
+        activeBoat = ActiveBoat.POND
         x = BOARD_X
         z = BOARD_Z
         yawDegrees = BOARD_YAW_DEGREES
@@ -63,21 +86,47 @@ class BoatRideController {
         clampToSafePond()
     }
 
+    fun boardAtCanal() {
+        activeBoat = ActiveBoat.CANAL
+        x = canalMooredX.coerceIn(CANAL_MIN_X, CANAL_MAX_X)
+        z = VillageTerrainMath.canalCenterZ(x)
+        yawDegrees = CANAL_BOARD_YAW_DEGREES
+        vx = 0f
+        vz = 0f
+        speedRatio = 0f
+        paddlePhase = 0f
+        rippleTimerSec = 0f
+        splashTimerSec = 0.35f
+        clampToSafeCanal()
+    }
+
     fun disembark(): ShorePoint {
-        isBoating = false
+        val wasCanal = activeBoat == ActiveBoat.CANAL
+        if (wasCanal) {
+            canalMooredX = x.coerceIn(CANAL_MIN_X, CANAL_MAX_X)
+            canalMooredZ = VillageTerrainMath.canalCenterZ(canalMooredX)
+        } else if (activeBoat == ActiveBoat.POND) {
+            pondMooredX = x
+            pondMooredZ = z
+        }
+        activeBoat = ActiveBoat.NONE
         vx = 0f
         vz = 0f
         speedRatio = 0f
         pitchRad = 0f
         rollRad = 0f
         paddlePhase = 0f
-        return safeShorePoint()
+        return if (wasCanal) safeCanalShorePoint(canalMooredX) else safeShorePoint()
     }
 
     fun reset() {
-        isBoating = false
+        activeBoat = ActiveBoat.NONE
         x = BOARD_X
         z = BOARD_Z
+        pondMooredX = BOARD_X
+        pondMooredZ = BOARD_Z
+        canalMooredX = CANAL_MOORED_X
+        canalMooredZ = CANAL_MOORED_Z
         yawDegrees = BOARD_YAW_DEGREES
         vx = 0f
         vz = 0f
@@ -91,14 +140,24 @@ class BoatRideController {
     }
 
     /**
-     * Returns true when the player is standing close enough to the pond ghat or moored dingi
+     * Returns true when the player is standing close enough to the pond ghat or moored pond dingi
      * boat to hop aboard directly with a single tap.
      */
     fun canBoardFrom(playerX: Float, playerZ: Float): Boolean {
         if (isBoating || !playerX.isFinite() || !playerZ.isFinite()) return false
-        val distToBoat = hypot(playerX - x, playerZ - z)
+        val distToBoat = hypot(playerX - pondMooredX, playerZ - pondMooredZ)
         val distToShore = hypot(playerX - SHORE_X, playerZ - SHORE_Z)
         return distToBoat <= DIRECT_BOARD_BOAT_RADIUS || distToShore <= DIRECT_BOARD_SHORE_RADIUS
+    }
+
+    /**
+     * Returns true when the player stands close enough along the northern canal banks to board
+     * the canal dingi boat.
+     */
+    fun canBoardCanalFrom(playerX: Float, playerZ: Float): Boolean {
+        if (isBoating || !playerX.isFinite() || !playerZ.isFinite()) return false
+        val distToBoat = hypot(playerX - canalMooredX, playerZ - canalMooredZ)
+        return distToBoat <= CANAL_BOARD_RADIUS
     }
 
     /**
@@ -145,18 +204,30 @@ class BoatRideController {
 
         x += vx * dt
         z += vz * dt
-        if (clampToSafePond()) {
-            // Softly damp radial momentum against the safe pond ellipse
-            val nx = (x - VillageTerrainMath.POND_CENTER_X) / VillageTerrainMath.POND_RX
-            val nz = (z - VillageTerrainMath.POND_CENTER_Z) / VillageTerrainMath.POND_RZ
-            val nLen = hypot(nx, nz).coerceAtLeast(1e-4f)
-            val ux = nx / nLen
-            val uz = nz / nLen
-            val outward = vx * ux + vz * uz
-            if (outward > 0f) {
-                vx -= ux * outward * 1.1f
-                vz -= uz * outward * 1.1f
+        if (activeBoat == ActiveBoat.CANAL) {
+            if (clampToSafeCanal()) {
+                val cz = VillageTerrainMath.canalCenterZ(x)
+                if (x <= CANAL_MIN_X || x >= CANAL_MAX_X) vx *= -0.15f
+                if (kotlin.math.abs(z - cz) >= CANAL_HALF_CORRIDOR) vz *= 0.25f
             }
+            canalMooredX = x
+            canalMooredZ = z
+        } else {
+            if (clampToSafePond()) {
+                // Softly damp radial momentum against the safe pond ellipse
+                val nx = (x - VillageTerrainMath.POND_CENTER_X) / VillageTerrainMath.POND_RX
+                val nz = (z - VillageTerrainMath.POND_CENTER_Z) / VillageTerrainMath.POND_RZ
+                val nLen = hypot(nx, nz).coerceAtLeast(1e-4f)
+                val ux = nx / nLen
+                val uz = nz / nLen
+                val outward = vx * ux + vz * uz
+                if (outward > 0f) {
+                    vx -= ux * outward * 1.1f
+                    vz -= uz * outward * 1.1f
+                }
+            }
+            pondMooredX = x
+            pondMooredZ = z
         }
 
         val finalSpeed = hypot(vx, vz)
@@ -202,6 +273,22 @@ class BoatRideController {
         return false
     }
 
+    private fun clampToSafeCanal(): Boolean {
+        var clamped = false
+        val cx = x.coerceIn(CANAL_MIN_X, CANAL_MAX_X)
+        if (cx != x) {
+            x = cx
+            clamped = true
+        }
+        val centerZ = VillageTerrainMath.canalCenterZ(x)
+        val cz = z.coerceIn(centerZ - CANAL_HALF_CORRIDOR, centerZ + CANAL_HALF_CORRIDOR)
+        if (cz != z) {
+            z = cz
+            clamped = true
+        }
+        return clamped
+    }
+
     private fun wrapAngleDegrees(deg: Float): Float {
         var d = ((deg + 180f) % 360f + 360f) % 360f - 180f
         if (d < -180f) d += 360f
@@ -217,6 +304,16 @@ class BoatRideController {
         const val SHORE_X = 7.2f
         const val SHORE_Z = 8.8f
         const val SHORE_YAW_DEGREES = 270f
+
+        // West canal corridor strictly clear of bamboo bridge (x=0) and west culvert (x=-68)
+        const val CANAL_MOORED_X = -10.5f
+        val CANAL_MOORED_Z: Float get() = VillageTerrainMath.canalCenterZ(CANAL_MOORED_X)
+        const val CANAL_BOARD_YAW_DEGREES = 270f
+        const val CANAL_MIN_X = -58.0f
+        const val CANAL_MAX_X = -4.8f
+        const val CANAL_HALF_CORRIDOR = 1.25f
+        const val CANAL_BOARD_RADIUS = 6.0f
+        const val CANAL_NORTH_BANK_OFFSET = -3.8f
 
         private const val MAX_SPEED_MPS = 3.1f
         private const val ACCEL_MPS2 = 5.4f
@@ -238,5 +335,19 @@ class BoatRideController {
             z = SHORE_Z,
             yawDegrees = SHORE_YAW_DEGREES,
         )
+
+        fun safeCanalShorePoint(boatX: Float): ShorePoint {
+            val sx = boatX.coerceIn(CANAL_MIN_X, CANAL_MAX_X)
+            var sz = VillageTerrainMath.canalCenterZ(sx) + CANAL_NORTH_BANK_OFFSET
+            if (VillageTerrainMath.isBlockedByDeepWater(sx, sz)) {
+                sz = VillageTerrainMath.canalCenterZ(sx) - 4.8f
+            }
+            return ShorePoint(
+                x = sx,
+                y = VillageTerrainMath.getWalkableHeight(sx, sz),
+                z = sz,
+                yawDegrees = 0f,
+            )
+        }
     }
 }

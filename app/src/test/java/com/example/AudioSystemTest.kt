@@ -32,8 +32,8 @@ class AudioSystemTest {
     fun allSeventeenAudioAssetsAreDiscoveredAndValidOgg() {
         val manager = VillageAudioManager(context, enableNativePlayback = false)
         try {
-            assertEquals(24, AudioCue.entries.size)
-            assertEquals(24, manager.presentCueCount())
+            assertEquals(28, AudioCue.entries.size)
+            assertEquals(28, manager.presentCueCount())
             val header = ByteArray(4)
             for (cue in AudioCue.entries) {
                 assertTrue("Missing asset for $cue (${cue.assetFileName})", manager.isCueAssetPresent(cue))

@@ -307,7 +307,7 @@ class Milestone8Step5MapExpansionAndFuelTest {
     @Test
     fun step5AssetsAudioLodAndSchemaV6AreValid() {
         assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
-        assertEquals(111, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
 
         val newStep5Glbs = listOf(
             "models/environment/ring_road.glb",
@@ -333,10 +333,10 @@ class Milestone8Step5MapExpansionAndFuelTest {
             assertEquals("Mismatched GLB byte length in $path", bytes.size, bb.int)
         }
 
-        assertEquals(24, AudioCue.entries.size)
+        assertEquals(28, AudioCue.entries.size)
         val audio = VillageAudioManager(app, enableNativePlayback = false)
         try {
-            assertEquals(24, audio.presentCueCount())
+            assertEquals(28, audio.presentCueCount())
             assertTrue(audio.isCueAssetPresent(AudioCue.SFX_FUEL_REFILL))
             val ogg = app.assets.open("audio/${AudioCue.SFX_FUEL_REFILL.assetFileName}").use { it.readBytes() }
             assertTrue("OGG too small: ${ogg.size}", ogg.size > 500)

@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 8 · Expanded Map &amp; Fuel</string>
+    <string name="menu_milestone_badge">Milestone 8 · Moving Village Traffic</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -64,12 +64,12 @@
 
     <!-- About -->
     <string name="about_title">About Amar Gram</string>
-    <string name="about_version">Version 0.8.4-m8e (Milestone 8 · Expanded Map &amp; Fuel)</string>
+    <string name="about_version">Version 0.8.8-m8i (Milestone 8 · Festival &amp; Pets)</string>
     <string name="about_description">Amar Gram is an offline single-player 3D village life simulator inspired by rural Bangladesh. Built natively with Kotlin, Jetpack Compose, Google Filament (Apache 2.0), and Android Room.</string>
     <string name="about_storage_title">Local Offline Storage</string>
     <string name="about_storage_warning">All progress is stored strictly on this device using Android Room with no cloud backup or internet connection. Uninstalling the game or clearing its app data will permanently delete your saved village.</string>
     <string name="about_assets_title">Starter Assets &amp; Roadmap</string>
-    <string name="about_assets_note">All 112 starter binary .glb meshes (including 5 Step 5 expanded-map meshes — paved ring road loop, twin-barrel culvert bridge, mini fuel pump station, stepped circular mela plaza, and riverside viewpoint terrace — 5 Step 4 props — wooden boat paddle, woven egg basket, tin milk pail, tied hay bundle, and scattered feed grain — 5 articulated 125cc commuter motorbike meshes — frame, steering fork, wheel, kickstand, and headlight beam — 26 sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 24 offline .ogg audio cues (including fuel refill glug, boat paddle stroke, feed scatter, milk pour, 125cc engine loop, starter, and horn) are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
+    <string name="about_assets_note">All 123 starter binary .glb meshes (including 4 Step 9 meshes — spinning Mela Ferris wheel, bunting festival stall, courtyard deshi dog, and ginger tabby cat — Step 8 handheld kerosene hariken lantern, 3 Step 7 moving traffic vehicle meshes — cycle rickshaw, electric easy-bike, and rural commuter bicycle — 3 Step 6 meshes — Level 4 duplex house, bike parking shed, and solar LED street light — 5 Step 5 expanded-map meshes — paved ring road loop, twin-barrel culvert bridge, mini fuel pump station, stepped circular mela plaza, and riverside viewpoint terrace — 5 Step 4 props — wooden boat paddle, woven egg basket, tin milk pail, tied hay bundle, and scattered feed grain — 5 articulated 125cc commuter motorbike meshes — frame, steering fork, wheel, kickstand, and headlight beam — 26 sub-cell tilled soil, potato ridge, ground reticle, row crop-cell, held farming tool, and bamboo fishing rod/bobber/line props, 6 semi-realistic procedural villager models with embedded face &amp; woven fabric textures, plus buildings, trees, 4-stage crops, shelters, livestock, pond fish, rural props, dingi boats, lanterns, glowing windows, sky celestials, clouds, fireflies, water ripples, smoke puffs, and action particles) use upgraded 512px seamless PBR albedo and tangent-space normal textures — not hand-sculpted studio scans. All 28 offline .ogg audio cues (including pet dog bark, cat meow, tube-well pump splash, brass rickshaw bell, fuel refill glug, boat paddle stroke, feed scatter, milk pour, 125cc engine loop, starter, and horn) are original synthesized starter clips — not studio or field recordings. You can also import your own original .glb characters directly from Settings on your phone (see docs/REALISTIC_CHARACTER_GUIDE.md) or replace bundled files via docs/ASSET_REQUIREMENTS.md.</string>
 
     <!-- Interactables -->
     <string name="interact_home_title">Your Village House</string>
@@ -256,6 +256,7 @@
     <string name="item_upgrade_chicken_shelter">Chicken Shelter</string>
     <string name="item_upgrade_cow_shed">Cow Shed</string>
     <string name="item_upgrade_main_house">Village House Upgrade</string>
+    <string name="item_upgrade_bike_shed">Bike Parking Shed</string>
     <string name="item_unknown">Village Item</string>
 
     <string name="hint_tool_hand">Used for harvesting and everyday tasks.</string>
@@ -321,22 +322,27 @@
     <string name="building_main_house">Village House</string>
     <string name="building_chicken_shelter">Chicken Shelter</string>
     <string name="building_cow_shed">Cow Shed</string>
+    <string name="building_bike_shed">Bike Parking Shed</string>
 
     <string name="tier_house_l1">Tin-Roof Cottage (L1)</string>
     <string name="tier_house_l2">Brick-Plinth Tin House (L2)</string>
     <string name="tier_house_l3">Pucca Brick Home (L3)</string>
+    <string name="tier_house_l4">Modern Duplex Home (L4)</string>
     <string name="tier_coop_l0">Empty Site</string>
     <string name="tier_coop_l1">Bamboo Coop (L1)</string>
     <string name="tier_coop_l2">Spacious Coop (L2)</string>
     <string name="tier_cowshed_l0">Empty Site</string>
     <string name="tier_cowshed_l1">Timber Cow Shed (L1)</string>
     <string name="tier_cowshed_l2">Brick-Pillar Shed (L2)</string>
+    <string name="tier_bike_shed_l0">Open Parking Spot</string>
+    <string name="tier_bike_shed_l1">Tin-Roof Bike Shed (L1)</string>
 
     <string name="building_current_tier_label">%1$s</string>
     <string name="building_build_heading">Build %1$s</string>
     <string name="building_upgrade_heading">%1$s → %2$s</string>
     <string name="building_capacity_benefit">Holds up to %1$s animals</string>
     <string name="building_house_benefit">Expands your homestead appearance permanently</string>
+    <string name="building_bike_shed_benefit">Shelters your parked motorbike in the courtyard</string>
     <string name="building_max_level">Fully Upgraded</string>
     <string name="building_material_ratio">%1$s %2$s/%3$s</string>
     <string name="building_buy_materials_hint">Buy bamboo, bricks, and tin sheets at the Rural Bazar.</string>
@@ -898,4 +904,49 @@
     <string name="cd_phone_close">Close smartphone</string>
     <string name="cd_phone_open_full_map">Open full village map</string>
     <string name="boat_action_board_direct">Board Boat</string>
+    <string name="boat_action_board_canal">Board Canal Boat</string>
+    <string name="interact_well_title">Tube Well</string>
+    <string name="interact_well_desc">Pump cool fresh water to refresh yourself and refill your watering can once a day.</string>
+    <string name="well_action_pump">Pump Water</string>
+    <string name="interact_bench_title">Wooden Bench</string>
+    <string name="interact_bench_desc">Sit down for a quiet moment watching the village go by.</string>
+    <string name="bench_action_sit">Sit Down</string>
+    <string name="bench_action_stand">Stand Up</string>
+    <string name="mosque_action_rest">Peaceful Rest (+25 Energy)</string>
+    <string name="mosque_rested_today">Rested Today</string>
+    <string name="school_notice_title">Village Notice Board</string>
+    <string name="school_notice_season_line">Season: %1$s · Day %2$s</string>
+    <string name="school_notice_haat_today">Weekly Haat is open today!</string>
+    <string name="school_notice_haat_countdown">Next Haat in %1$s days</string>
+    <string name="school_notice_missions_line">Active village tasks: %1$s</string>
+    <string name="toast_well_refreshed">Refreshed at tube well (+%1$s energy, fresh watering charges).</string>
+    <string name="toast_well_already_today">You already refreshed at the tube well today.</string>
+    <string name="toast_mosque_rested">Peaceful rest complete (+%1$s energy).</string>
+    <string name="toast_mosque_already_today">You already rested at the mosque today.</string>
+    <string name="toast_sat_on_bench">Resting on the bench. Move or tap to stand up.</string>
+    <string name="toast_stood_from_bench">Stood up from the bench.</string>
+    <string name="interact_mela_title">Village Mela Ground</string>
+    <string name="interact_mela_desc">On opening day and weekly Haat days, the brick plaza lights up with a Ferris wheel and festive sweet stalls.</string>
+    <string name="mela_status_open">The Mela is open today!</string>
+    <string name="mela_status_open_note">Enjoy the spinning nagordola and colorful bunting lights after dusk.</string>
+    <string name="mela_status_closed_title">Quiet Between Fair Days</string>
+    <string name="mela_status_countdown">Next Mela &amp; Haat in %1$s days.</string>
+    <string name="interact_pet_title">Courtyard Pet</string>
+    <string name="interact_pet_desc">Your loyal companion waits in the courtyard for a daily meal and friendly pat.</string>
+    <string name="pet_card_title">Courtyard Companion</string>
+    <string name="pet_card_adopt_hint">Adopt a friendly deshi dog or ginger cat to keep your homestead lively.</string>
+    <string name="pet_card_adopted_status">Companion: %1$s</string>
+    <string name="pet_name_dog">Deshi Dog</string>
+    <string name="pet_name_cat">Ginger Cat</string>
+    <string name="pet_action_adopt_dog">Adopt Dog (৳ %1$s)</string>
+    <string name="pet_action_adopt_cat">Adopt Cat (৳ %1$s)</string>
+    <string name="pet_action_feed">Feed (+5 Energy)</string>
+    <string name="pet_fed_today">Fed Today</string>
+    <string name="pet_action_cuddle">Pet (+5 Energy)</string>
+    <string name="pet_petted_today">Petted Today</string>
+    <string name="toast_pet_adopted">Welcomed your new %1$s to the courtyard!</string>
+    <string name="toast_pet_fed">Your pet enjoyed the meal (+%1$s energy).</string>
+    <string name="toast_pet_petted">Tail wagging happily (+%1$s energy).</string>
+    <string name="toast_pet_already_fed_today">You already fed your pet today.</string>
+    <string name="toast_pet_already_petted_today">You already petted your companion today.</string>
 </resources>

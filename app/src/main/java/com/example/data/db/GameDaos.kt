@@ -34,6 +34,24 @@ interface PlayerDao {
     @Query("UPDATE player SET activeWaypointId = :waypointId WHERE playerId = 1")
     suspend fun updateActiveWaypoint(waypointId: String)
 
+    @Query("UPDATE player SET energyCondition = :energy, wateringCanFreshCharges = :charges, lastWellRefreshDay = :day WHERE playerId = 1")
+    suspend fun updateWellRefresh(energy: Int, charges: Int, day: Int)
+
+    @Query("UPDATE player SET wateringCanFreshCharges = :charges WHERE playerId = 1")
+    suspend fun updateWateringCanCharges(charges: Int)
+
+    @Query("UPDATE player SET energyCondition = :energy, lastMosqueRestDay = :day WHERE playerId = 1")
+    suspend fun updateMosqueRest(energy: Int, day: Int)
+
+    @Query("UPDATE player SET petType = :petType, moneyTaka = :newBalance WHERE playerId = 1")
+    suspend fun updatePetAdoption(petType: String, newBalance: Long)
+
+    @Query("UPDATE player SET petLastFedDay = :day, energyCondition = :energy WHERE playerId = 1")
+    suspend fun updatePetFed(day: Int, energy: Int)
+
+    @Query("UPDATE player SET petLastPetDay = :day, energyCondition = :energy WHERE playerId = 1")
+    suspend fun updatePetPetted(day: Int, energy: Int)
+
     @Query("DELETE FROM player")
     suspend fun clearAll()
 }
@@ -138,6 +156,9 @@ interface BuildingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(buildings: List<BuildingEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(building: BuildingEntity)
 
     @Query("DELETE FROM buildings")
     suspend fun clearAll()

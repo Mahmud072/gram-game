@@ -19,8 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.SelfImprovement
+import com.example.domain.MelaFestivalPlanner
+import com.example.domain.PetCatalog
+import com.example.domain.SeasonCalendar
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -153,14 +159,29 @@ fun InteractSheetOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     mainHouse: BuildingEntity? = null,
+    bikeShed: BuildingEntity? = null,
     ownedQuantity: (String) -> Int = { 0 },
     onUpgradeMainHouse: () -> Unit = {},
+    onBuildBikeShed: () -> Unit = {},
     onTalkToTeaKeeper: () -> Unit = {},
+    currentDay: Int = 1,
+    lastMosqueRestDay: Int = 0,
+    activeMissionCount: Int = 0,
+    onRestAtMosque: () -> Unit = {},
+    petType: String = "",
+    petLastFedDay: Int = 0,
+    petLastPetDay: Int = 0,
+    onAdoptPet: (String) -> Unit = {},
+    onFeedPet: () -> Unit = {},
+    onPetCompanion: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
     val isHomeDoor = zone.type == InteractableType.HOME_DOOR
     val isTeaStall = zone.type == InteractableType.TEA_STALL
+    val isMosque = zone.type == InteractableType.MOSQUE
+    val isSchool = zone.type == InteractableType.SCHOOL
+    val isMela = zone.type == InteractableType.MELA_GROUND
     val descRes = when (zone.type) {
         InteractableType.HOME_DOOR -> R.string.interact_home_desc
         InteractableType.FARMLAND, InteractableType.CROP_PLOT -> R.string.interact_farmland_desc
@@ -174,6 +195,10 @@ fun InteractSheetOverlay(
         InteractableType.VILLAGER_NPC -> R.string.interact_tea_desc
         InteractableType.KITCHEN -> R.string.interact_kitchen_desc
         InteractableType.FUEL_PUMP -> R.string.interact_fuel_pump_desc
+        InteractableType.TUBE_WELL -> R.string.interact_well_desc
+        InteractableType.BENCH -> R.string.interact_bench_desc
+        InteractableType.MELA_GROUND -> R.string.interact_mela_desc
+        InteractableType.PET_COMPANION -> R.string.interact_pet_desc
     }
     ModalScrimBox(modifier = modifier) {
         Surface(
@@ -208,6 +233,236 @@ fun InteractSheetOverlay(
                         language = language,
                         onUpgrade = onUpgradeMainHouse,
                     )
+                }
+                if (isHomeDoor && bikeShed != null) {
+                    BuildingUpgradeCard(
+                        building = bikeShed,
+                        moneyTaka = moneyTaka,
+                        ownedQuantity = ownedQuantity,
+                        language = language,
+                        onUpgrade = onBuildBikeShed,
+                    )
+                }
+                if (isHomeDoor) {
+                    val normalizedPet = PetCatalog.normalizeId(petType)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_pet_companion_card"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Pets,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.pet_card_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            if (normalizedPet.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.pet_card_adopt_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onAdoptPet(PetCatalog.PET_DOG_ID) },
+                                        enabled = moneyTaka >= PetCatalog.PET_DOG_PRICE_TAKA,
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("adopt_dog_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.pet_action_adopt_dog,
+                                                formatNumberLocalized(PetCatalog.PET_DOG_PRICE_TAKA, isBengali),
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onAdoptPet(PetCatalog.PET_CAT_ID) },
+                                        enabled = moneyTaka >= PetCatalog.PET_CAT_PRICE_TAKA,
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("adopt_cat_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.pet_action_adopt_cat,
+                                                formatNumberLocalized(PetCatalog.PET_CAT_PRICE_TAKA, isBengali),
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            } else {
+                                val speciesRes = if (normalizedPet == PetCatalog.PET_CAT_ID) {
+                                    R.string.pet_name_cat
+                                } else {
+                                    R.string.pet_name_dog
+                                }
+                                Text(
+                                    text = stringResource(R.string.pet_card_adopted_status, stringResource(speciesRes)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                val fedToday = petLastFedDay >= currentDay
+                                val pettedToday = petLastPetDay >= currentDay
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(
+                                        onClick = onFeedPet,
+                                        enabled = !fedToday,
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("feed_pet_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (fedToday) R.string.pet_fed_today else R.string.pet_action_feed,
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = onPetCompanion,
+                                        enabled = !pettedToday,
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("pet_companion_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(
+                                                if (pettedToday) R.string.pet_petted_today else R.string.pet_action_cuddle,
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (isMela) {
+                    val melaActive = MelaFestivalPlanner.isMelaActive(currentDay)
+                    val daysLeft = MelaFestivalPlanner.daysUntilNextMela(currentDay)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("mela_status_card"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (melaActive) R.string.mela_status_open else R.string.mela_status_closed_title,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = if (melaActive) {
+                                    stringResource(R.string.mela_status_open_note)
+                                } else {
+                                    stringResource(
+                                        R.string.mela_status_countdown,
+                                        formatNumberLocalized(daysLeft, isBengali),
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (isSchool) {
+                    val season = SeasonCalendar.seasonForDay(currentDay)
+                    val haatInfo = SeasonCalendar.haatInfoForDay(currentDay)
+                    val haatText = if (haatInfo.isHaatDay) {
+                        stringResource(R.string.school_notice_haat_today)
+                    } else {
+                        stringResource(
+                            R.string.school_notice_haat_countdown,
+                            formatNumberLocalized(haatInfo.daysUntilNextHaat, isBengali),
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("school_notice_board_card"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.school_notice_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.school_notice_season_line,
+                                    stringResource(seasonNameRes(season)),
+                                    formatNumberLocalized(currentDay, isBengali),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = haatText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.school_notice_missions_line,
+                                    formatNumberLocalized(activeMissionCount, isBengali),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -274,6 +529,27 @@ fun InteractSheetOverlay(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = teaLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else if (isMosque) {
+                        val restedToday = lastMosqueRestDay >= currentDay
+                        Button(
+                            onClick = onRestAtMosque,
+                            enabled = !restedToday,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("interact_mosque_rest_button"),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.SelfImprovement, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(
+                                    if (restedToday) R.string.mosque_rested_today else R.string.mosque_action_rest,
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

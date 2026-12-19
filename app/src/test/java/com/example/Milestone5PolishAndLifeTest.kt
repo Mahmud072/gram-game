@@ -405,7 +405,7 @@ class Milestone5PolishAndLifeTest {
 
     @Test
     fun milestone5GlbsAndUpgradedTexturesHaveValidHeadersAndPrefetchCountIs70() {
-        assertEquals(111, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
+        assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         val newGlbs = listOf(
             "models/environment/sky_sun.glb",
             "models/environment/sky_moon.glb",

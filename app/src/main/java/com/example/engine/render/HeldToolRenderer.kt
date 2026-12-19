@@ -4,9 +4,11 @@ import com.example.domain.CharacterActionAnim
 import com.example.domain.ItemIds
 import com.example.engine.camera.CameraPose
 import com.google.android.filament.Engine
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Scene
 import com.google.android.filament.gltfio.FilamentAsset
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -31,6 +33,8 @@ class HeldToolRenderer(
 
     private var activeMeshKey: String? = null
     private val assets: Map<String, FilamentAsset>
+    private val lanternGlowMaterials = ArrayList<MaterialInstance>(2)
+    private var lastLanternGlow: Float = -1f
 
     init {
         val rm = engine.renderableManager
@@ -45,6 +49,7 @@ class HeldToolRenderer(
             KEY_BOAT_PADDLE to "models/tools/tool_boat_paddle.glb",
             KEY_EGG_BASKET to "models/tools/prop_egg_basket.glb",
             KEY_MILK_PAIL to "models/tools/prop_milk_pail.glb",
+            KEY_HAND_LANTERN to "models/tools/tool_hand_lantern.glb",
         )
         val map = HashMap<String, FilamentAsset>(specs.size)
         for ((key, path) in specs) {
@@ -55,6 +60,13 @@ class HeldToolRenderer(
                     if (ri != 0) {
                         rm.setCastShadows(ri, false)
                         rm.setReceiveShadows(ri, true)
+                    }
+                }
+                if (key == KEY_HAND_LANTERN) {
+                    for (mi in loaded.instance.materialInstances) {
+                        if (mi.name.orEmpty().contains("hand_lantern_glow", ignoreCase = true)) {
+                            lanternGlowMaterials.add(mi)
+                        }
                     }
                 }
                 map[key] = loaded
@@ -86,11 +98,13 @@ class HeldToolRenderer(
         overridePropKey: String? = null,
         paddlePhase: Float = 0f,
         boatSpeedRatio: Float = 0f,
+        nightGlow: Float = 0f,
     ) {
         val desiredKey = when {
             !visible -> null
             overridePropKey != null -> overridePropKey
             isSittingInBoat && selectedToolId != ItemIds.TOOL_FISHING_ROD -> KEY_BOAT_PADDLE
+            shouldShowNightLantern(selectedToolId, nightGlow, isSittingInBoat, overridePropKey) -> KEY_HAND_LANTERN
             else -> resolveMeshKey(selectedToolId)
         }
         if (desiredKey != activeMeshKey) {
@@ -104,6 +118,17 @@ class HeldToolRenderer(
         }
         val key = activeMeshKey ?: return
         val asset = assets[key] ?: return
+        if (key == KEY_HAND_LANTERN && lanternGlowMaterials.isNotEmpty()) {
+            val glow = nightGlow.coerceIn(0f, 1f)
+            if (abs(glow - lastLanternGlow) > 0.015f) {
+                lastLanternGlow = glow
+                val flicker = 0.90f + 0.10f * sin(idleTime * 9.5f)
+                val em = glow * 2.4f * flicker
+                for (mi in lanternGlowMaterials) {
+                    runCatching { mi.setParameter("emissiveFactor", em * 1.0f, em * 0.68f, em * 0.24f) }
+                }
+            }
+        }
         val ti = engine.transformManager.getInstance(asset.root)
         if (ti == 0) return
 
@@ -153,6 +178,18 @@ class HeldToolRenderer(
                     rotZRad = 0f,
                     out = offsetMat,
                     scale = 0.78f,
+                )
+            } else if (key == KEY_HAND_LANTERN) {
+                val swayZ = sin(idleTime * 2.1f) * 0.04f
+                Matrix4Util.trsRotX(
+                    tx = 0.28f,
+                    ty = 0.06f + swayY,
+                    tz = -0.52f,
+                    rotXRad = 0.04f,
+                    rotYRad = PI.toFloat() - 0.12f,
+                    rotZRad = swayZ,
+                    out = offsetMat,
+                    scale = 0.72f,
                 )
             } else {
                 val ox = if (key == ItemIds.TOOL_WATERING_CAN || key == ItemIds.TOOL_LARGE_WATERING_CAN) 0.26f else 0.24f
@@ -226,6 +263,18 @@ class HeldToolRenderer(
         const val KEY_BOAT_PADDLE = "tool_boat_paddle"
         const val KEY_EGG_BASKET = "prop_egg_basket"
         const val KEY_MILK_PAIL = "prop_milk_pail"
+        const val KEY_HAND_LANTERN = "tool_hand_lantern"
+        const val NIGHT_LANTERN_THRESHOLD = 0.35f
+
+        fun shouldShowNightLantern(
+            selectedToolId: String,
+            nightGlow: Float,
+            isSittingInBoat: Boolean,
+            overridePropKey: String? = null,
+        ): Boolean = nightGlow > NIGHT_LANTERN_THRESHOLD &&
+            !isSittingInBoat &&
+            overridePropKey == null &&
+            (selectedToolId == ItemIds.TOOL_HAND || selectedToolId.isBlank())
 
         /**
          * Builds a proper right-handed (det = +1) camera basis matrix:
