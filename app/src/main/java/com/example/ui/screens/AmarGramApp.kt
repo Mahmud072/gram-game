@@ -126,11 +126,11 @@ fun AmarGramApp(viewModel: GameViewModel) {
                 )
             }
 
+            val baseActivityContext = LocalContext.current
             ProvideAppLocale(language = state.language) {
-                val localizedContext = LocalContext.current
                 val clipboardLabel = stringResource(R.string.safety_clipboard_label)
                 val copyReport: (String?) -> Unit = { report ->
-                    if (!report.isNullOrBlank() && copyCrashReportToClipboard(localizedContext, clipboardLabel, report)) {
+                    if (!report.isNullOrBlank() && copyCrashReportToClipboard(baseActivityContext, clipboardLabel, report)) {
                         viewModel.onCrashReportCopied()
                     }
                 }

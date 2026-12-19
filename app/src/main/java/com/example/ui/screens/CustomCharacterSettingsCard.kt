@@ -65,6 +65,7 @@ fun CustomCharacterSettingsCard(
     onAdjustHeight: (slotId: String, delta: Float) -> Unit,
     onResetModel: (slotId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onLaunchFailed: () -> Unit = {},
 ) {
     var pendingSlotId by remember { mutableStateOf<String?>(null) }
     val pickerLauncher = rememberLauncherForActivityResult(
@@ -111,7 +112,12 @@ fun CustomCharacterSettingsCard(
                 isBengali = isBengali,
                 onPick = {
                     pendingSlotId = spec.slotId
-                    pickerLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*"))
+                    runCatching {
+                        pickerLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*"))
+                    }.onFailure {
+                        pendingSlotId = null
+                        onLaunchFailed()
+                    }
                 },
                 onRotate = { onRotateModel(spec.slotId) },
                 onScaleDown = { onAdjustHeight(spec.slotId, -CharacterSlotConfigCodec.HEIGHT_STEP) },

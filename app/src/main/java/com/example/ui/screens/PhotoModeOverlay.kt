@@ -311,7 +311,12 @@ fun PhotoModeOverlay(
                             if (!state.isSaving) {
                                 onCapture(watermarkText) { bytes, fileName ->
                                     pendingSafBytes = bytes
-                                    safLauncher.launch(fileName)
+                                    runCatching {
+                                        safLauncher.launch(fileName)
+                                    }.onFailure {
+                                        pendingSafBytes = null
+                                        onSaveToSafUri(null, bytes)
+                                    }
                                 }
                             }
                         },
