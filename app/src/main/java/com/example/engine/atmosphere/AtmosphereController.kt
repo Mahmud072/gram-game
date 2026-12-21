@@ -51,11 +51,11 @@ object AtmosphereController {
     private val keyframes = listOf(
         Keyframe(0.0f, floatArrayOf(0.04f, 0.06f, 0.12f), floatArrayOf(0.05f, 0.07f, 0.13f), floatArrayOf(0.55f, 0.68f, 0.96f), 8_500f, 5_500f),
         Keyframe(5.0f, floatArrayOf(0.11f, 0.14f, 0.24f), floatArrayOf(0.18f, 0.19f, 0.27f), floatArrayOf(0.95f, 0.72f, 0.56f), 14_000f, 10_000f),
-        Keyframe(6.2f, floatArrayOf(0.76f, 0.54f, 0.40f), floatArrayOf(0.84f, 0.66f, 0.52f), floatArrayOf(1.00f, 0.80f, 0.58f), 62_000f, 24_000f),
-        Keyframe(8.0f, floatArrayOf(0.46f, 0.70f, 0.92f), floatArrayOf(0.72f, 0.82f, 0.88f), floatArrayOf(1.00f, 0.94f, 0.84f), 96_000f, 36_000f),
-        Keyframe(12.5f, floatArrayOf(0.36f, 0.64f, 0.94f), floatArrayOf(0.68f, 0.80f, 0.90f), floatArrayOf(1.00f, 0.98f, 0.95f), 118_000f, 44_000f),
-        Keyframe(16.2f, floatArrayOf(0.50f, 0.68f, 0.88f), floatArrayOf(0.78f, 0.78f, 0.80f), floatArrayOf(1.00f, 0.90f, 0.76f), 88_000f, 33_000f),
-        Keyframe(18.0f, floatArrayOf(0.78f, 0.46f, 0.34f), floatArrayOf(0.82f, 0.54f, 0.40f), floatArrayOf(1.00f, 0.68f, 0.46f), 46_000f, 20_000f),
+        Keyframe(6.2f, floatArrayOf(0.80f, 0.56f, 0.38f), floatArrayOf(0.88f, 0.68f, 0.50f), floatArrayOf(1.00f, 0.80f, 0.52f), 68_000f, 26_000f),
+        Keyframe(8.0f, floatArrayOf(0.48f, 0.72f, 0.90f), floatArrayOf(0.78f, 0.84f, 0.84f), floatArrayOf(1.00f, 0.93f, 0.78f), 102_000f, 38_000f),
+        Keyframe(12.5f, floatArrayOf(0.38f, 0.66f, 0.94f), floatArrayOf(0.72f, 0.82f, 0.88f), floatArrayOf(1.00f, 0.96f, 0.88f), 122_000f, 46_000f),
+        Keyframe(16.2f, floatArrayOf(0.54f, 0.68f, 0.84f), floatArrayOf(0.84f, 0.78f, 0.74f), floatArrayOf(1.00f, 0.88f, 0.68f), 94_000f, 35_000f),
+        Keyframe(18.0f, floatArrayOf(0.82f, 0.48f, 0.32f), floatArrayOf(0.86f, 0.56f, 0.38f), floatArrayOf(1.00f, 0.66f, 0.42f), 50_000f, 22_000f),
         Keyframe(19.3f, floatArrayOf(0.14f, 0.17f, 0.30f), floatArrayOf(0.16f, 0.19f, 0.28f), floatArrayOf(0.62f, 0.72f, 0.95f), 10_500f, 8_000f),
         Keyframe(24.0f, floatArrayOf(0.04f, 0.06f, 0.12f), floatArrayOf(0.05f, 0.07f, 0.13f), floatArrayOf(0.55f, 0.68f, 0.96f), 8_500f, 5_500f),
     )
@@ -106,9 +106,9 @@ object AtmosphereController {
             normalize(-0.35f, -0.78f, 0.35f)
         }
 
-        // Weather modulation (muted monsoon overcast & rainy mist)
-        var fogDist = 30f
-        var fogDensity = 0.011f
+        // Weather modulation — wide Golden Bengal clear horizon so outer zones and arches stay crisp
+        var fogDist = 54f
+        var fogDensity = 0.0065f
         var wetness = 0f
         when (weather) {
             WeatherType.SUNNY -> Unit

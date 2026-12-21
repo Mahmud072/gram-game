@@ -41,8 +41,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,11 +71,16 @@ import com.example.data.db.AnimalEntity
 import com.example.data.db.BuildingEntity
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.CropPlotEntity
+import com.example.data.db.ZoneUnlockEntity
 import com.example.domain.BuildingIds
+import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.MinimapProjection
 import com.example.domain.ResolvedWaypoint
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.WaypointCatalog
+import com.example.domain.ZoneCatalog
+import com.example.domain.ZoneDefinition
+import com.example.domain.ZoneIds
 import com.example.domain.formatNumberLocalized
 import com.example.ui.controls.VillageMinimapCanvas
 import com.example.ui.controls.computeReadyWaypointIds
@@ -96,8 +109,13 @@ fun ExpandedVillageMapOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     backEnabled: Boolean = true,
+    zoneUnlocks: Map<String, ZoneUnlockEntity> = emptyMap(),
+    moneyTaka: Long = 0L,
+    mainHouseLevel: Int = 1,
+    onUnlockZone: (String) -> Unit = {},
 ) {
     BackHandler(enabled = backEnabled, onBack = onClose)
+    var showWorld4x by remember { mutableStateOf(false) }
 
     val colors = MaterialTheme.colorScheme
     val readyIds = remember(cropPlots, animals, buildings) {
@@ -189,16 +207,59 @@ fun ExpandedVillageMapOverlay(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier.testTag("expanded_map_close_button"),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cd_map_close),
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Button(
+                            onClick = { showWorld4x = false },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("map_mode_core"),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (!showWorld4x) colors.primary else colors.surfaceContainerHighest,
+                                contentColor = if (!showWorld4x) colors.onPrimary else colors.onSurface,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.map_mode_core),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                        Button(
+                            onClick = { showWorld4x = true },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("map_mode_world_4x"),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (showWorld4x) colors.tertiary else colors.surfaceContainerHighest,
+                                contentColor = if (showWorld4x) colors.onTertiary else colors.onSurface,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.map_mode_world_4x),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.testTag("expanded_map_close_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cd_map_close),
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                 }
 
@@ -232,6 +293,8 @@ fun ExpandedVillageMapOverlay(
                                 chickenBuilt = chickenBuilt,
                                 cowBuilt = cowBuilt,
                                 onSelectWaypoint = onSelectWaypoint,
+                                viewHalfSpan = if (showWorld4x) ZoneCatalog.WORLD_HALF_EXTENT_4X else MinimapProjection.FULL_VILLAGE_HALF_SPAN,
+                                zoneUnlocks = zoneUnlocks,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -239,7 +302,7 @@ fun ExpandedVillageMapOverlay(
                         MapLegendRow()
                     }
 
-                    // Right pane: active destination summary + scrollable landmark list
+                    // Right pane: active destination summary + scrollable landmark or 4x Zone Unlock list
                     Column(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -253,20 +316,54 @@ fun ExpandedVillageMapOverlay(
                         Spacer(Modifier.height(6.dp))
                         HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.55f))
                         Spacer(Modifier.height(4.dp))
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .testTag("expanded_map_waypoint_list"),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                        ) {
-                            items(waypoints, key = { it.id }) { item ->
-                                WaypointListRow(
-                                    waypoint = item,
-                                    isBengali = isBengali,
-                                    onClick = { onSelectWaypoint(item.id) },
-                                )
+                        if (showWorld4x) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .testTag("expanded_map_zones_list"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp),
+                            ) {
+                                item(key = "zones_header") {
+                                    Text(
+                                        text = stringResource(R.string.map_zones_section_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                items(
+                                    items = ZoneCatalog.definitions.filter { it.zoneId != ZoneIds.CORE_VILLAGE },
+                                    key = { it.zoneId },
+                                ) { def ->
+                                    val unlocked = zoneUnlocks[def.zoneId]?.isUnlocked == true
+                                    ExpansionZoneCard(
+                                        zone = def,
+                                        unlocked = unlocked,
+                                        moneyTaka = moneyTaka,
+                                        mainHouseLevel = mainHouseLevel,
+                                        isBengali = isBengali,
+                                        onUnlock = { onUnlockZone(def.zoneId) },
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .testTag("expanded_map_waypoint_list"),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp),
+                            ) {
+                                items(waypoints, key = { it.id }) { item ->
+                                    WaypointListRow(
+                                        waypoint = item,
+                                        isBengali = isBengali,
+                                        onClick = { onSelectWaypoint(item.id) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -286,6 +383,8 @@ private fun InteractiveExpandedMapPane(
     cowBuilt: Boolean,
     onSelectWaypoint: (String) -> Unit,
     modifier: Modifier = Modifier,
+    viewHalfSpan: Float = MinimapProjection.FULL_VILLAGE_HALF_SPAN,
+    zoneUnlocks: Map<String, ZoneUnlockEntity> = emptyMap(),
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -334,12 +433,44 @@ private fun InteractiveExpandedMapPane(
             chickenBuilt = chickenBuilt,
             cowBuilt = cowBuilt,
             isExpanded = true,
+            viewHalfSpan = viewHalfSpan,
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Subtle locked-zone fog badges in 4x World view
+        if (viewHalfSpan > MinimapProjection.FULL_VILLAGE_HALF_SPAN) {
+            for (def in ZoneCatalog.definitions) {
+                if (def.zoneId == ZoneIds.CORE_VILLAGE) continue
+                val unlocked = zoneUnlocks[def.zoneId]?.isUnlocked == true
+                if (!unlocked) {
+                    val cx = (def.minX + def.maxX) * 0.5f
+                    val cz = (def.minZ + def.maxZ) * 0.5f
+                    val px = ((cx / viewHalfSpan) * 0.5f + 0.5f) * widthPx
+                    val py = ((cz / viewHalfSpan) * 0.5f + 0.5f) * heightPx
+                    Surface(
+                        modifier = Modifier
+                            .offset { IntOffset((px - 14.dp.toPx()).roundToInt(), (py - 14.dp.toPx()).roundToInt()) }
+                            .size(28.dp),
+                        shape = CircleShape,
+                        color = colors.surfaceContainerHighest.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.7f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = stringResource(zoneTitleRes(def.zoneId)),
+                                tint = colors.tertiary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Visual pin badges positioned at each landmark's projected North-Up coordinate
         for (wp in waypoints) {
-            val proj = MinimapProjection.projectNorthUp(wp.x, wp.z)
+            val proj = MinimapProjection.projectNorthUp(wp.x, wp.z, viewHalfSpan = viewHalfSpan)
             if (!proj.isInside) continue
             val ox = (proj.u * widthPx - pinHalfPx).roundToInt()
             val oy = (proj.v * heightPx - pinHalfPx).roundToInt()
@@ -616,3 +747,112 @@ private fun LegendDot(color: Color, label: String) {
         )
     }
 }
+
+@Composable
+private fun ExpansionZoneCard(
+    zone: ZoneDefinition,
+    unlocked: Boolean,
+    moneyTaka: Long,
+    mainHouseLevel: Int,
+    isBengali: Boolean,
+    onUnlock: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val meetsHouse = mainHouseLevel >= zone.requiredHouseLevel
+    val canAfford = moneyTaka >= zone.costTaka
+    val canUnlock = !unlocked && meetsHouse && canAfford
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("zone_card_${zone.zoneId}"),
+        shape = RoundedCornerShape(12.dp),
+        color = colors.surfaceContainerLow.copy(alpha = 0.92f),
+        border = BorderStroke(
+            1.dp,
+            if (unlocked) colors.primary.copy(alpha = 0.65f) else colors.outline.copy(alpha = 0.45f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(zoneTitleRes(zone.zoneId)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = if (unlocked) Icons.Default.CheckCircle else Icons.Default.Lock,
+                    contentDescription = stringResource(
+                        if (unlocked) R.string.zone_status_unlocked else R.string.zone_status_locked,
+                    ),
+                    tint = if (unlocked) colors.primary else colors.tertiary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = stringResource(zoneDescRes(zone.zoneId)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (unlocked) {
+                Text(
+                    text = stringResource(R.string.zone_status_unlocked),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                if (!meetsHouse) {
+                    Text(
+                        text = stringResource(
+                            R.string.zone_req_house_level,
+                            formatNumberLocalized(zone.requiredHouseLevel, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.error,
+                    )
+                }
+                Button(
+                    onClick = onUnlock,
+                    enabled = canUnlock,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("unlock_zone_${zone.zoneId}"),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.tertiary,
+                        contentColor = colors.onTertiary,
+                    ),
+                ) {
+                    Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.zone_action_unlock,
+                            InfiniteProgressionEngine.compactAmountLabel(zone.costTaka, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+

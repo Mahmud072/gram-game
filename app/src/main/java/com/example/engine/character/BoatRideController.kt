@@ -181,9 +181,10 @@ class BoatRideController {
 
         val sinY = sin(cameraYawRadians)
         val cosY = cos(cameraYawRadians)
-        // Forward matches CharacterController right-handed Y-up basis: fwd=(sinY, cosY), right=(cosY, -sinY)
-        val wishX = sinY * moveY + cosY * moveX
-        val wishZ = cosY * moveY - sinY * moveX
+        // Forward matches CharacterController right-handed Y-up basis:
+        // forward = (sinY, cosY), screen-right = forward x up = (-cosY, sinY)
+        val wishX = sinY * moveY - cosY * moveX
+        val wishZ = cosY * moveY + sinY * moveX
         val wishLen = hypot(wishX, wishZ)
         val normX = if (wishLen > 1f) wishX / wishLen else wishX
         val normZ = if (wishLen > 1f) wishZ / wishLen else wishZ

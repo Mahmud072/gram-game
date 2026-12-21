@@ -110,8 +110,8 @@ class Milestone8Step6HomesteadAndLightsTest {
             assertEquals("duplex_house_l4", res.building.buildingType)
             assertEquals(2_100L, res.newBalance)
             assertEquals(4, db.worldDao().getWorld()!!.progressionStage)
-            assertEquals(4, HomesteadCatalog.maxLevelFor(BuildingIds.MAIN_HOUSE))
-            assertEquals(BuildingActionResult.AlreadyMaxLevel, repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE))
+            assertEquals(12, HomesteadCatalog.maxLevelFor(BuildingIds.MAIN_HOUSE))
+            assertTrue(repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE) is BuildingActionResult.InsufficientFunds)
             db.close()
 
             // Reopen database and confirm L4 duplex persists
@@ -170,7 +170,8 @@ class Milestone8Step6HomesteadAndLightsTest {
             assertEquals("bike_shed", built.building.buildingType)
             assertEquals(ConstructionStatus.BUILT, built.building.constructionStatus)
             assertEquals(startMoney - 480L, built.newBalance)
-            assertEquals(BuildingActionResult.AlreadyMaxLevel, repo.homestead.upgradeOrBuildBuilding(BuildingIds.BIKE_SHED))
+            assertEquals(10, HomesteadCatalog.maxLevelFor(BuildingIds.BIKE_SHED))
+            assertTrue(repo.homestead.upgradeOrBuildBuilding(BuildingIds.BIKE_SHED) is BuildingActionResult.MissingMaterials)
 
             val txs = repo.recentTransactionsFlow.first()
             assertTrue(txs.any { it.transactionType == TransactionType.UPGRADE && it.itemId == ItemIds.UPGRADE_BIKE_SHED })
@@ -345,7 +346,7 @@ class Milestone8Step6HomesteadAndLightsTest {
 
     @Test
     fun step6AssetsWindowGlowsAndSchemaV6AreValid() {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
 
         val step6Glbs = listOf(

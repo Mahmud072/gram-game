@@ -195,7 +195,7 @@ class Milestone8Step9MelaAndPetsTest {
 
     @Test
     fun step9AudioCuesAndRoomV6SchemaAreIntact() {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         assertEquals(28, AudioCue.entries.size)
         val audio = VillageAudioManager(app, enableNativePlayback = false)

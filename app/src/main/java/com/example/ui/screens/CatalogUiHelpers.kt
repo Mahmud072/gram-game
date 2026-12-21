@@ -31,17 +31,20 @@ import com.example.data.db.AnimalType
 import com.example.data.db.BikeColors
 import com.example.data.db.CropType
 import com.example.data.db.ItemCategory
+import com.example.domain.AchievementIds
 import com.example.domain.BangladeshSeason
 import com.example.domain.BuildingIds
 import com.example.domain.CharacterSlotCatalog
 import com.example.domain.FriendshipTier
 import com.example.domain.GlbErrorReason
+import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.ItemIds
 import com.example.domain.MissionIds
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PhotoFilter
 import com.example.domain.UiToast
 import com.example.domain.WaypointIds
+import com.example.domain.ZoneIds
 import com.example.domain.formatNumberLocalized
 
 @StringRes
@@ -519,7 +522,104 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
     )
     UiToast.PetAlreadyFedToday -> stringResource(R.string.toast_pet_already_fed_today)
     UiToast.PetAlreadyPettedToday -> stringResource(R.string.toast_pet_already_petted_today)
+    is UiToast.BuildingExpanded -> stringResource(
+        R.string.toast_building_expanded,
+        stringResource(buildingNameRes(toast.buildingId)),
+        formatNumberLocalized(toast.expansionLevel, isBengali),
+    )
+    is UiToast.BuildingPrestiged -> stringResource(
+        R.string.toast_building_prestiged,
+        stringResource(buildingNameRes(toast.buildingId)),
+        formatNumberLocalized(toast.stars, isBengali),
+        InfiniteProgressionEngine.compactAmountLabel(toast.bonusTaka, isBengali),
+    )
+    is UiToast.EndlessQuestClaimed -> stringResource(
+        R.string.toast_endless_quest_claimed,
+        InfiniteProgressionEngine.compactAmountLabel(toast.rewardTaka, isBengali),
+    )
+    is UiToast.AchievementClaimed -> stringResource(
+        R.string.toast_achievement_claimed,
+        formatNumberLocalized(toast.tier, isBengali),
+        InfiniteProgressionEngine.compactAmountLabel(toast.rewardTaka, isBengali),
+    )
+    is UiToast.StreakClaimed -> stringResource(
+        R.string.toast_streak_claimed,
+        formatNumberLocalized(toast.streakDays, isBengali),
+        InfiniteProgressionEngine.compactAmountLabel(toast.rewardTaka, isBengali),
+    )
+    UiToast.StreakAlreadyClaimed -> stringResource(R.string.toast_streak_already_claimed)
+    is UiToast.ZoneUnlocked -> stringResource(
+        R.string.toast_zone_unlocked,
+        stringResource(zoneTitleRes(toast.zoneId)),
+    )
+    is UiToast.ZoneRequiresHouseLevel -> stringResource(
+        R.string.toast_zone_requires_house,
+        stringResource(zoneTitleRes(toast.zoneId)),
+        formatNumberLocalized(toast.requiredLevel, isBengali),
+    )
+    UiToast.ZoneAlreadyUnlocked -> stringResource(R.string.toast_zone_already_unlocked)
+    UiToast.ClinicRestored -> stringResource(R.string.toast_clinic_restored)
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
+}
+
+@StringRes
+fun zoneTitleRes(zoneId: String): Int = when (zoneId) {
+    ZoneIds.CORE_VILLAGE -> R.string.zone_core_village
+    ZoneIds.NORTH_SCHOOL_CLINIC -> R.string.zone_north_school_clinic
+    ZoneIds.EAST_MEGA_HAAT -> R.string.zone_east_mega_haat
+    ZoneIds.SW_AGRO_HUB -> R.string.zone_sw_agro_hub
+    else -> R.string.zone_core_village
+}
+
+@StringRes
+fun zoneDescRes(zoneId: String): Int = when (zoneId) {
+    ZoneIds.NORTH_SCHOOL_CLINIC -> R.string.zone_north_school_clinic_desc
+    ZoneIds.EAST_MEGA_HAAT -> R.string.zone_east_mega_haat_desc
+    ZoneIds.SW_AGRO_HUB -> R.string.zone_sw_agro_hub_desc
+    else -> R.string.zone_core_village
+}
+
+@StringRes
+fun endlessQuestTitleRes(titleKey: String): Int = when (titleKey) {
+    "quest_daily_harvest" -> R.string.quest_daily_harvest
+    "quest_daily_eggs" -> R.string.quest_daily_eggs
+    "quest_daily_milk" -> R.string.quest_daily_milk
+    "quest_daily_fish" -> R.string.quest_daily_fish
+    "quest_daily_feed" -> R.string.quest_daily_feed
+    "quest_daily_sell" -> R.string.quest_daily_sell
+    "quest_daily_cook" -> R.string.quest_daily_cook
+    "quest_weekly_harvest" -> R.string.quest_weekly_harvest
+    "quest_weekly_livestock" -> R.string.quest_weekly_livestock
+    "quest_weekly_dairy" -> R.string.quest_weekly_dairy
+    "quest_weekly_fish" -> R.string.quest_weekly_fish
+    "quest_weekly_trade" -> R.string.quest_weekly_trade
+    "quest_weekly_upgrade" -> R.string.quest_weekly_upgrade
+    "quest_season_harvest" -> R.string.quest_season_harvest
+    "quest_season_trade" -> R.string.quest_season_trade
+    "quest_season_builder" -> R.string.quest_season_builder
+    "quest_season_dairy" -> R.string.quest_season_dairy
+    else -> R.string.quest_daily_harvest
+}
+
+@StringRes
+fun achievementTitleRes(achievementId: String): Int = when (achievementId) {
+    AchievementIds.FARM_HARVEST -> R.string.ach_farm_harvest_title
+    AchievementIds.LIVESTOCK_PRODUCE -> R.string.ach_livestock_produce_title
+    AchievementIds.FISHER_KING -> R.string.ach_fisher_king_title
+    AchievementIds.MASTER_TRADER -> R.string.ach_master_trader_title
+    AchievementIds.VILLAGE_BUILDER -> R.string.ach_village_builder_title
+    AchievementIds.DAILY_DEVOTION -> R.string.ach_daily_devotion_title
+    else -> R.string.ach_farm_harvest_title
+}
+
+@StringRes
+fun achievementTierRes(tier: Int): Int = when (tier) {
+    1 -> R.string.ach_tier_bronze
+    2 -> R.string.ach_tier_silver
+    3 -> R.string.ach_tier_gold
+    4 -> R.string.ach_tier_diamond
+    5 -> R.string.ach_tier_mythic
+    else -> R.string.ach_tier_locked
 }
 
 @StringRes

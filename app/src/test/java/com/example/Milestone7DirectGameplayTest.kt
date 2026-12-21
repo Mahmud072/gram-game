@@ -133,7 +133,7 @@ class Milestone7DirectGameplayTest {
                 .allowMainThreadQueries()
                 .build()
             try {
-                assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+                assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
                 val player = migratedDb.playerDao().getPlayer()!!
                 assertEquals("Karim", player.playerName)
                 assertEquals(5100L, player.moneyTaka)

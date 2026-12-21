@@ -234,6 +234,83 @@ object VillageTerrainMath {
         return GroundSurface.GRASS
     }
 
+    /**
+     * True inside the graded North connector paka road leading to the High School & Health Clinic.
+     * Always false inside the starter `[-68, +68]` village core.
+     */
+    fun isOnNorthPakaRoad(x: Float, z: Float): Boolean =
+        z in NorthZoneLayout.PAKA_ROAD_END_Z..-RING_ROAD_HALF &&
+            abs(x) <= NorthZoneLayout.PAKA_ROAD_HALF_WIDTH
+
+    /**
+     * True on the leveled campus terrace for North High School, Community Health Clinic & Bus Stop.
+     */
+    fun isOnNorthCampusTerrace(x: Float, z: Float): Boolean =
+        z in -118.0f..-88.0f && abs(x) <= 28.0f
+
+    /**
+     * True inside the wide East asphalt connector highway leading to the Mega Haat.
+     */
+    fun isOnEastAsphaltHighway(x: Float, z: Float): Boolean =
+        x in EastHaatLayout.HIGHWAY_START_X..EastHaatLayout.HIGHWAY_END_X &&
+            abs(z - EastHaatLayout.HIGHWAY_CENTER_Z) <= EastHaatLayout.HIGHWAY_HALF_WIDTH
+
+    /**
+     * True on the leveled Mega Haat wholesale market & CNG stand terrace.
+     */
+    fun isOnEastHaatTerrace(x: Float, z: Float): Boolean =
+        x in 86.0f..122.0f && z in -46.0f..-4.0f
+
+    /**
+     * True inside the SW Agro Hub connector road.
+     */
+    fun isOnSwAgroRoad(x: Float, z: Float): Boolean =
+        (x in SwAgroHubLayout.ROAD_END_X..SwAgroHubLayout.ROAD_START_X && abs(z - SwAgroHubLayout.ROAD_Z) <= SwAgroHubLayout.ROAD_HALF_WIDTH) ||
+            (abs(x - SwAgroHubLayout.ROAD_END_X) <= SwAgroHubLayout.ROAD_HALF_WIDTH && z in SwAgroHubLayout.ROAD_Z..SwAgroHubLayout.SPUR_END_Z)
+
+    /**
+     * True on the leveled SW Agro Hub terrace (Rice Mill, Orchard & Fishery Office).
+     */
+    fun isOnSwAgroTerrace(x: Float, z: Float): Boolean =
+        x in -122.0f..-68.0f && z in 78.0f..118.0f
+
+    /**
+     * Deterministic elevation for the full 4x expansion world `[-136, +136]`.
+     * Core `[-78.5, +78.5]` delegates bit-identically to [terrainHeight].
+     */
+    fun worldTerrainHeight4x(x: Float, z: Float): Float {
+        if (max(abs(x), abs(z)) <= 78.5f) return terrainHeight(x, z)
+        if (
+            isOnNorthPakaRoad(x, z) ||
+            isOnNorthCampusTerrace(x, z) ||
+            isOnEastAsphaltHighway(x, z) ||
+            isOnEastHaatTerrace(x, z) ||
+            isOnSwAgroRoad(x, z) ||
+            isOnSwAgroTerrace(x, z)
+        ) {
+            return 0.0f
+        }
+        val gentleOuter = 0.22f * sin(x * 0.045f) * cos(z * 0.045f)
+        val edge = max(abs(x), abs(z))
+        val rim = if (edge > 122.0f) smoothstep(122.0f, 136.0f, edge) * 2.8f else 0f
+        return gentleOuter + rim
+    }
+
+    /**
+     * Walkable ground height for the full 4x expansion world `[-136, +136]`.
+     * Core `[-78.5, +78.5]` delegates bit-identically to [getWalkableHeight].
+     */
+    fun getWalkableHeight4x(x: Float, z: Float): Float {
+        if (max(abs(x), abs(z)) <= 78.5f) return getWalkableHeight(x, z)
+        val h = worldTerrainHeight4x(x, z)
+        return when {
+            isOnNorthPakaRoad(x, z) -> h + 0.05f
+            isOnEastAsphaltHighway(x, z) -> h + 0.06f
+            isOnSwAgroRoad(x, z) -> h + 0.05f
+            else -> h
+        }
+    }
+
     private fun distSqToSegment(
         px: Float,
         pz: Float,
@@ -251,3 +328,4 @@ object VillageTerrainMath {
         return dx * dx + dz * dz
     }
 }
+

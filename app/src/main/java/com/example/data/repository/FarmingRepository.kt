@@ -288,9 +288,19 @@ class FarmingRepository(
                 ?: return@withTransaction FarmActionResult.InvalidState
             val ridgeBonus = crop == CropType.POTATO &&
                 (evaluated.ridgedMask and SubCellFarmingEngine.FULL_MASK) == SubCellFarmingEngine.FULL_MASK
-            val yieldQty = def.baseYield +
+            val baseYieldQty = def.baseYield +
                 (if (evaluated.isFertilized) def.fertilizedBonusYield else 0) +
                 (if (ridgeBonus) FarmingBalance.POTATO_RIDGE_BONUS_YIELD else 0)
+            val hasSwAgro = database.zoneUnlockDao()
+                .getZone(com.example.domain.ZoneIds.SW_AGRO_HUB)?.isUnlocked == true
+            val yieldQty = if (hasSwAgro) {
+                com.example.domain.InfiniteProgressionEngine.applyYieldMultiplier(
+                    baseYieldQty,
+                    com.example.engine.world.SwAgroHubLayout.AGRO_HARVEST_MULTIPLIER,
+                )
+            } else {
+                baseYieldQty
+            }
 
             val existing = inventoryDao.getItem(cropItemDef.itemId)
             val newQty = (existing?.quantity ?: 0) + yieldQty

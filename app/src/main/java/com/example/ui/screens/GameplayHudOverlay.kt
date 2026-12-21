@@ -1,16 +1,22 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Eco
@@ -23,13 +29,16 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AnimalEntity
@@ -123,6 +132,8 @@ fun GameplayHudOverlay(
     onRefuelBike: () -> Unit = {},
     onBoardCanalBoat: () -> Unit = {},
     onStandFromBench: () -> Unit = {},
+    mainHouseLevel: Int = 1,
+    onUnlockZone: (String) -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val chickenBuilt = remember(buildings) {
@@ -547,6 +558,75 @@ fun GameplayHudOverlay(
                     .padding(end = 4.dp, bottom = 6.dp),
             )
         }
+
+        // Live 3D Gate Arch Proximity Unlock Prompt
+        val gateZoneId = hud.nearbyLockedGateZoneId
+        val gateZoneDef = gateZoneId?.let { com.example.domain.ZoneCatalog.find(it) }
+        if (gateZoneDef != null && liveFishing == null) {
+            val meetsHouse = mainHouseLevel >= gateZoneDef.requiredHouseLevel
+            val canAfford = moneyTaka >= gateZoneDef.costTaka
+            val canUnlock = meetsHouse && canAfford
+            val colors = MaterialTheme.colorScheme
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 84.dp, start = 16.dp, end = 16.dp)
+                    .testTag("gate_unlock_prompt_card"),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface.copy(alpha = 0.80f),
+                border = BorderStroke(1.2.dp, colors.tertiary.copy(alpha = 0.78f)),
+                shadowElevation = 8.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(
+                                R.string.gate_prompt_locked_title,
+                                stringResource(zoneTitleRes(gateZoneDef.zoneId)),
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (!meetsHouse) {
+                            Text(
+                                text = stringResource(
+                                    R.string.zone_req_house_level,
+                                    formatNumberLocalized(gateZoneDef.requiredHouseLevel, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.error,
+                            )
+                        }
+                    }
+                    androidx.compose.material3.Button(
+                        onClick = { onUnlockZone(gateZoneDef.zoneId) },
+                        enabled = canUnlock,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("gate_unlock_prompt_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = colors.tertiary,
+                            contentColor = colors.onTertiary,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.gate_prompt_unlock_action,
+                                com.example.domain.InfiniteProgressionEngine.compactAmountLabel(gateZoneDef.costTaka, isBengali),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -567,4 +647,5 @@ fun interactableTitleRes(type: InteractableType): Int = when (type) {
     InteractableType.BENCH -> R.string.interact_bench_title
     InteractableType.MELA_GROUND -> R.string.interact_mela_title
     InteractableType.PET_COMPANION -> R.string.interact_pet_title
+    InteractableType.HEALTH_CLINIC -> R.string.interact_clinic_title
 }

@@ -137,7 +137,7 @@ class Milestone5PolishAndLifeTest {
                 .allowMainThreadQueries()
                 .build()
             try {
-                assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+                assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
                 val migratedRepo = GameRepository(migratedDb, ioDispatcher = Dispatchers.Unconfined)
                 val loaded = migratedRepo.loadActiveSave()
                 assertNotNull(loaded)

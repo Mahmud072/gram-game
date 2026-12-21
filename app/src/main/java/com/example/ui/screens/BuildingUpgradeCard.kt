@@ -35,11 +35,14 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.BuildingEntity
+import com.example.data.db.BuildingProgressionEntity
 import com.example.data.db.ConstructionStatus
 import com.example.data.db.ItemCategory
 import com.example.domain.BuildingIds
 import com.example.domain.HomesteadCatalog
+import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.formatNumberLocalized
+import java.util.Locale
 
 /**
  * Shared compact Material 3 construction/upgrade card reused by both [AnimalShelterOverlay]
@@ -54,11 +57,15 @@ fun BuildingUpgradeCard(
     language: AppLanguage,
     onUpgrade: () -> Unit,
     modifier: Modifier = Modifier,
+    progression: BuildingProgressionEntity? = null,
+    onExpand: (() -> Unit)? = null,
+    onAscendPrestige: (() -> Unit)? = null,
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val nextTier = HomesteadCatalog.nextUpgrade(building)
+    val maxStructured = HomesteadCatalog.maxLevelFor(building.buildingId)
     val isBuilt = building.constructionStatus == ConstructionStatus.BUILT && building.upgradeLevel >= 1
-    val currentTierTitle = stringResource(buildingTierTitleRes(building.buildingId, building.upgradeLevel))
+    val currentTierTitle = buildingTierDisplayLabel(building.buildingId, building.upgradeLevel, isBengali)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -82,13 +89,13 @@ fun BuildingUpgradeCard(
                         } else if (!isBuilt) {
                             stringResource(
                                 R.string.building_build_heading,
-                                stringResource(buildingTierTitleRes(nextTier.buildingId, nextTier.toLevel)),
+                                buildingTierDisplayLabel(nextTier.buildingId, nextTier.toLevel, isBengali),
                             )
                         } else {
                             stringResource(
                                 R.string.building_upgrade_heading,
                                 currentTierTitle,
-                                stringResource(buildingTierTitleRes(nextTier.buildingId, nextTier.toLevel)),
+                                buildingTierDisplayLabel(nextTier.buildingId, nextTier.toLevel, isBengali),
                             )
                         },
                         style = MaterialTheme.typography.titleSmall,
@@ -117,26 +124,37 @@ fun BuildingUpgradeCard(
                         )
                     }
                 }
-                if (nextTier == null) {
+                if (isBuilt) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = if (nextTier == null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            if (nextTier == null) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            val stars = progression?.prestigeStars ?: 0
                             Text(
-                                text = stringResource(R.string.building_max_level),
+                                text = if (stars > 0) {
+                                    "${stringResource(R.string.building_level_badge, formatNumberLocalized(building.upgradeLevel, isBengali), formatNumberLocalized(maxStructured, isBengali))} · ${stringResource(R.string.building_prestige_stars, formatNumberLocalized(stars, isBengali))}"
+                                } else {
+                                    stringResource(
+                                        R.string.building_level_badge,
+                                        formatNumberLocalized(building.upgradeLevel, isBengali),
+                                        formatNumberLocalized(maxStructured, isBengali),
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = if (nextTier == null) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                             )
@@ -222,9 +240,135 @@ fun BuildingUpgradeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            } else if (onExpand != null) {
+                val prog = progression ?: BuildingProgressionEntity(buildingId = building.buildingId)
+                val nextExpCost = InfiniteProgressionEngine.nextExpansionCostTaka(
+                    building.buildingId,
+                    prog.expansionLevel,
+                    prog.prestigeStars,
+                )
+                val currentMult = InfiniteProgressionEngine.yieldMultiplierFor(
+                    building.upgradeLevel,
+                    prog.expansionLevel,
+                    prog.prestigeStars,
+                )
+                val nextMult = InfiniteProgressionEngine.yieldMultiplierFor(
+                    building.upgradeLevel,
+                    prog.expansionLevel + 1,
+                    prog.prestigeStars,
+                )
+                val speedPct = InfiniteProgressionEngine.speedBonusPercent(prog.prestigeStars)
+                val reqForStar = InfiniteProgressionEngine.requiredExpansionForNextStar(prog.prestigeStars)
+                val canAscend = onAscendPrestige != null && prog.expansionLevel >= reqForStar
+                val starBonus = InfiniteProgressionEngine.prestigeAscensionBonusTaka(
+                    building.buildingId,
+                    prog.prestigeStars + 1,
+                )
+
+                Text(
+                    text = stringResource(
+                        R.string.building_expansion_heading,
+                        formatNumberLocalized(prog.expansionLevel, isBengali),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.building_expansion_multiplier,
+                        formatMultiplierLabel(currentMult, isBengali),
+                        formatNumberLocalized(speedPct, isBengali),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.building_expansion_next_hint,
+                        formatMultiplierLabel(nextMult, isBengali),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = onExpand,
+                    enabled = moneyTaka >= nextExpCost,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("building_expand_${building.buildingId}"),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(Icons.Default.Upgrade, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.building_action_expand,
+                            InfiniteProgressionEngine.compactAmountLabel(nextExpCost, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (canAscend) {
+                    Button(
+                        onClick = onAscendPrestige!!,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("building_prestige_${building.buildingId}"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.building_action_ascend_star,
+                                formatNumberLocalized(prog.prestigeStars + 1, isBengali),
+                                InfiniteProgressionEngine.compactAmountLabel(starBonus, isBengali),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(
+                            R.string.building_ascend_progress,
+                            formatNumberLocalized(prog.prestigeStars + 1, isBengali),
+                            formatNumberLocalized(reqForStar, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun buildingTierDisplayLabel(buildingId: String, level: Int, isBengali: Boolean): String {
+    val num = formatNumberLocalized(level, isBengali)
+    return when {
+        buildingId == BuildingIds.MAIN_HOUSE && level >= 5 -> stringResource(R.string.tier_estate_level, num)
+        buildingId == BuildingIds.CHICKEN_SHELTER && level >= 3 -> stringResource(R.string.tier_coop_expanded, num)
+        buildingId == BuildingIds.COW_SHED && level >= 3 -> stringResource(R.string.tier_cowshed_expanded, num)
+        buildingId == BuildingIds.BIKE_SHED && level >= 2 -> stringResource(R.string.tier_bike_shed_expanded, num)
+        else -> stringResource(buildingTierTitleRes(buildingId, level))
+    }
+}
+
+private fun formatMultiplierLabel(value: Float, isBengali: Boolean): String {
+    val text = String.format(Locale.US, "%.2f", value)
+    return if (isBengali) com.example.domain.toBengaliDigits(text) else text
 }
 
 @Composable

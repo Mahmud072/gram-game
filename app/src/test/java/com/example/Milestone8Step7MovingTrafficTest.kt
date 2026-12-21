@@ -244,7 +244,7 @@ class Milestone8Step7MovingTrafficTest {
 
     @Test
     fun step7AssetsAudioAndSchemaV6AreValid() {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
 
         val vehicleGlbs = listOf(

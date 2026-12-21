@@ -213,6 +213,9 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         hasActiveSave = state.hasActiveSave,
                         language = state.language,
                         isSafeMode = state.isSafeMode,
+                        unlockedZoneCount = (1 + state.zoneUnlocks.values.count { it.isUnlocked }).coerceIn(1, 4),
+                        totalZoneCount = 4,
+                        streakDays = state.streakState.currentStreakDays,
                         onContinue = viewModel::onContinueClicked,
                         onNewGame = viewModel::onNewGameClicked,
                         onSettings = viewModel::openSettings,
@@ -270,6 +273,8 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onClearWaypoint = viewModel::clearWaypoint,
                         onToggleSmartphone = viewModel::toggleSmartphone,
                         onRefuelBike = viewModel::refuelBike,
+                        mainHouseLevel = state.buildings.firstOrNull { it.buildingId == com.example.domain.BuildingIds.MAIN_HOUSE }?.upgradeLevel ?: 1,
+                        onUnlockZone = viewModel::unlockZone,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -335,6 +340,13 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 onAdoptPet = viewModel::adoptPet,
                                 onFeedPet = viewModel::feedPet,
                                 onPetCompanion = viewModel::petCompanion,
+                                mainHouseProgression = state.progressionFor(BuildingIds.MAIN_HOUSE),
+                                bikeShedProgression = state.progressionFor(BuildingIds.BIKE_SHED),
+                                onExpandMainHouse = { viewModel.expandBuilding(BuildingIds.MAIN_HOUSE) },
+                                onAscendMainHouse = { viewModel.ascendPrestige(BuildingIds.MAIN_HOUSE) },
+                                onExpandBikeShed = { viewModel.expandBuilding(BuildingIds.BIKE_SHED) },
+                                onAscendBikeShed = { viewModel.ascendPrestige(BuildingIds.BIKE_SHED) },
+                                onVisitClinic = viewModel::visitHealthClinic,
                                 onClose = viewModel::resumeGame,
                             )
                         }
@@ -412,6 +424,9 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 onCollectAnimal = viewModel::collectAnimal,
                                 onCollectAll = { viewModel.collectAllAnimals(building.buildingId) },
                                 onUpgradeOrBuild = { viewModel.upgradeOrBuildBuilding(building.buildingId) },
+                                progression = state.progressionFor(building.buildingId),
+                                onExpand = { viewModel.expandBuilding(building.buildingId) },
+                                onAscendPrestige = { viewModel.ascendPrestige(building.buildingId) },
                                 onClose = viewModel::resumeGame,
                             )
                         }
@@ -421,6 +436,14 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         moneyTaka = state.moneyTaka,
                         language = state.language,
                         onClaimMission = viewModel::claimMission,
+                        endlessQuests = state.endlessQuests,
+                        achievements = state.achievements,
+                        streakState = state.streakState,
+                        currentDay = state.hud.currentDay,
+                        progressionStage = state.buildings.maxOfOrNull { it.upgradeLevel } ?: 1,
+                        onClaimEndlessQuest = viewModel::claimEndlessQuest,
+                        onClaimAchievement = viewModel::claimAchievementTier,
+                        onClaimStreak = viewModel::claimDailyStreak,
                         onClose = viewModel::resumeGame,
                     )
                     OverlayScreen.NPC_DIALOGUE -> {
@@ -494,6 +517,10 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSelectWaypoint = viewModel::setActiveWaypoint,
                         onClearWaypoint = viewModel::clearWaypoint,
                         onClose = viewModel::closeExpandedMap,
+                        zoneUnlocks = state.zoneUnlocks,
+                        moneyTaka = state.moneyTaka,
+                        mainHouseLevel = state.buildingById(BuildingIds.MAIN_HOUSE)?.upgradeLevel ?: 1,
+                        onUnlockZone = viewModel::unlockZone,
                     )
                 }
 

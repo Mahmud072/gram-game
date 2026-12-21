@@ -194,7 +194,7 @@ class Milestone8Step8LivingVillageTest {
 
     @Test
     fun step8AssetsAudioAndRoomSchemaV6AreValid() {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
         val path = "models/tools/tool_hand_lantern.glb"
         assertTrue("Lantern GLB missing from prefetch list", path in VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS)

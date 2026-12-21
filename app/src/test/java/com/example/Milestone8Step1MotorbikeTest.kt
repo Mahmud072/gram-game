@@ -97,7 +97,7 @@ class Milestone8Step1MotorbikeTest {
                 .allowMainThreadQueries()
                 .build()
             try {
-                assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+                assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
                 val player = migratedDb.playerDao().getPlayer()!!
                 assertEquals("Rafiq", player.playerName)
                 assertEquals(6450L, player.moneyTaka)

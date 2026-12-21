@@ -262,7 +262,7 @@ class Milestone3HomesteadTest {
         assertFalse(coopL2.isNewConstruction)
         assertEquals(2, coopL2.building.upgradeLevel)
         assertEquals(9_150L, coopL2.newBalance)
-        assertEquals(BuildingActionResult.AlreadyMaxLevel, repo.homestead.upgradeOrBuildBuilding(BuildingIds.CHICKEN_SHELTER))
+        assertTrue(repo.homestead.upgradeOrBuildBuilding(BuildingIds.CHICKEN_SHELTER) is BuildingActionResult.MissingMaterials)
 
         // Build Cow Shed L0 -> L1
         grantItem(ItemIds.MAT_BAMBOO, 6)
@@ -294,7 +294,11 @@ class Milestone3HomesteadTest {
         val houseL4 = repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE, 7_000L) as BuildingActionResult.Success
         assertEquals(4, houseL4.building.upgradeLevel)
         assertEquals(4, db.worldDao().getWorld()!!.progressionStage)
-        assertEquals(BuildingActionResult.AlreadyMaxLevel, repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE))
+        val nextHouse = repo.homestead.upgradeOrBuildBuilding(BuildingIds.MAIN_HOUSE)
+        assertTrue(
+            "Expected L4->L5 upgrade to require funds or materials, got $nextHouse",
+            nextHouse is BuildingActionResult.InsufficientFunds || nextHouse is BuildingActionResult.MissingMaterials,
+        )
 
         // Ledger records 6 UPGRADE rows newest first
         val upgrades = repo.recentTransactionsFlow.first().filter { it.transactionType == TransactionType.UPGRADE }

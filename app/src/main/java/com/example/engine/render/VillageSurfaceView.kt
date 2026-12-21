@@ -73,6 +73,7 @@ fun VillageSurfaceView(
                     EngineCommand.CycleWeather -> villageEngine.cycleWeather()
                     is EngineCommand.SyncCropPlots -> villageEngine.updateCropPlots(cmd.plots)
                     is EngineCommand.SyncBuildings -> villageEngine.updateBuildings(cmd.buildings)
+                    is EngineCommand.SyncUnlockedZones -> villageEngine.updateUnlockedZones(cmd.unlockedZoneIds)
                     is EngineCommand.SyncAnimals -> villageEngine.updateAnimals(cmd.animals)
                     EngineCommand.PlayInteractAnim -> villageEngine.playInteractAnimation()
                     is EngineCommand.SetActiveTalkNpc -> villageEngine.setActiveTalkNpc(cmd.npcId)

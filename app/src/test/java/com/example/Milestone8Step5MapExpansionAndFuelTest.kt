@@ -306,7 +306,7 @@ class Milestone8Step5MapExpansionAndFuelTest {
 
     @Test
     fun step5AssetsAudioLodAndSchemaV6AreValid() {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         assertEquals(122, VillageAssetLoader.STAGE_PREFETCH_GLB_PATHS.size)
 
         val newStep5Glbs = listOf(

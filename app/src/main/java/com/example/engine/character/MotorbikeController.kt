@@ -3,7 +3,9 @@ package com.example.engine.character
 import com.example.data.db.BikeColors
 import com.example.data.db.VehicleStateEntity
 import com.example.domain.VillageConstants
+import com.example.domain.ZoneIds
 import com.example.engine.world.AabbCollider
+import com.example.engine.world.ChunkStreamingEngine
 import com.example.engine.world.GroundSurface
 import com.example.engine.world.ResolvedPosition2D
 import com.example.engine.world.VillageCollision
@@ -437,6 +439,7 @@ class MotorbikeController {
         isRaining: Boolean = false,
         onDustBurst: ((Float, Float, Float, Boolean) -> Unit)? = null,
         onOdometerCheckpoint: (() -> Unit)? = null,
+        unlockedZoneIds: Set<String> = setOf(ZoneIds.CORE_VILLAGE),
     ) {
         val dt = if (dtSec.isFinite()) dtSec.coerceIn(0f, MAX_DT_SEC) else 0f
         if (dt <= 0f) return
@@ -538,7 +541,7 @@ class MotorbikeController {
         for (s in 0 until steps) {
             val desiredX = x + fwdX * stepDist
             val desiredZ = z + fwdZ * stepDist
-            val resolved = resolveDualCircle(x, z, desiredX, desiredZ, yawDegrees, colliders)
+            val resolved = resolveDualCircle(x, z, desiredX, desiredZ, yawDegrees, colliders, unlockedZoneIds)
             val pushed = hypot(resolved.x - desiredX, resolved.z - desiredZ)
             x = resolved.x
             z = resolved.z
@@ -557,7 +560,7 @@ class MotorbikeController {
             }
         }
 
-        y = VillageTerrainMath.getWalkableHeight(x, z)
+        y = VillageTerrainMath.getWalkableHeight4x(x, z)
         if (isPoseValid(x, z, yawDegrees, colliders)) {
             lastSafeX = x
             lastSafeZ = z
@@ -614,13 +617,25 @@ class MotorbikeController {
         desiredZ: Float,
         yawDeg: Float,
         colliders: List<AabbCollider>,
+        unlockedZoneIds: Set<String> = setOf(ZoneIds.CORE_VILLAGE),
     ): ResolvedPosition2D {
-        val bound = VillageConstants.PLAYABLE_HALF_BOUND - CAPSULE_HALF_OFFSET
+        val zoneClamped = ChunkStreamingEngine.clampToUnlockedWorld(
+            prevX = prevX,
+            prevZ = prevZ,
+            desiredX = desiredX,
+            desiredZ = desiredZ,
+            unlockedZones = unlockedZoneIds,
+        )
+        val bound = if (unlockedZoneIds.size > 1) {
+            ChunkStreamingEngine.PLAYABLE_HALF_4X - CAPSULE_HALF_OFFSET
+        } else {
+            VillageConstants.PLAYABLE_HALF_BOUND - CAPSULE_HALF_OFFSET
+        }
         val yawRad = yawDeg * DEG_TO_RAD
         val fwdX = sin(yawRad)
         val fwdZ = cos(yawRad)
-        var cx = desiredX.coerceIn(-bound, bound)
-        var cz = desiredZ.coerceIn(-bound, bound)
+        var cx = zoneClamped.x.coerceIn(-bound, bound)
+        var cz = zoneClamped.z.coerceIn(-bound, bound)
 
         repeat(2) {
             val fx = cx + fwdX * CAPSULE_HALF_OFFSET
@@ -632,6 +647,7 @@ class MotorbikeController {
                 desiredZ = fz,
                 radius = CAPSULE_RADIUS,
                 colliders = colliders,
+                maxBound = bound,
             )
             val rx = cx - fwdX * CAPSULE_HALF_OFFSET
             val rz = cz - fwdZ * CAPSULE_HALF_OFFSET
@@ -642,6 +658,7 @@ class MotorbikeController {
                 desiredZ = rz,
                 radius = CAPSULE_RADIUS,
                 colliders = colliders,
+                maxBound = bound,
             )
             cx = ((resF.x + resR.x) * 0.5f).coerceIn(-bound, bound)
             cz = ((resF.z + resR.z) * 0.5f).coerceIn(-bound, bound)

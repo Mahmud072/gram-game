@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AppLanguage
+import com.example.domain.formatNumberLocalized
 
 /**
  * Transparent left-anchored Main Menu overlaid directly on top of the live 3D village.
@@ -63,60 +66,147 @@ fun MainMenuOverlay(
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
     isSafeMode: Boolean = false,
+    unlockedZoneCount: Int = 1,
+    totalZoneCount: Int = 4,
+    streakDays: Int = 0,
 ) {
-    val scrim = MaterialTheme.colorScheme.background
+    val isBengali = language == AppLanguage.BENGALI
+    val colors = MaterialTheme.colorScheme
+    val scrim = colors.background
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.horizontalGradient(
                     colorStops = arrayOf(
-                        0.0f to scrim.copy(alpha = 0.78f),
-                        0.38f to scrim.copy(alpha = 0.50f),
-                        0.68f to Color.Transparent,
+                        0.0f to scrim.copy(alpha = 0.68f),
+                        0.40f to scrim.copy(alpha = 0.34f),
+                        0.72f to Color.Transparent,
                         1.0f to Color.Transparent,
                     )
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 14.dp),
     ) {
-        // Left editorial menu rail
-        Column(
+        // Left frosted-glass Golden Bengal editorial menu panel
+        Surface(
             modifier = Modifier
-                .fillMaxHeight()
-                .width(292.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Center,
+                .align(Alignment.CenterStart)
+                .width(308.dp)
+                .testTag("menu_glass_panel"),
+            shape = RoundedCornerShape(22.dp),
+            color = colors.surface.copy(alpha = 0.66f),
+            border = BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        colors.tertiary.copy(alpha = 0.72f),
+                        colors.primary.copy(alpha = 0.42f),
+                    )
+                ),
+            ),
+            shadowElevation = 10.dp,
         ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                colors.surfaceContainerHigh.copy(alpha = 0.76f),
+                                colors.surface.copy(alpha = 0.62f),
+                            )
+                        )
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = colors.tertiaryContainer.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.68f)),
+                    modifier = Modifier.testTag("menu_version_badge"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.menu_milestone_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onTertiaryContainer,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = stringResource(R.string.menu_milestone_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    text = stringResource(R.string.app_title_bangla),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = colors.onSurface,
                 )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.app_title_bangla),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = if (language == AppLanguage.BENGALI) {
-                    "Amar Gram · ${stringResource(R.string.app_subtitle)}"
-                } else {
-                    "Amar Gram — ${stringResource(R.string.app_subtitle)}"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
+                Text(
+                    text = if (isBengali) {
+                        "Amar Gram · ${stringResource(R.string.app_subtitle)}"
+                    } else {
+                        "Amar Gram — ${stringResource(R.string.app_subtitle)}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = colors.primaryContainer.copy(alpha = 0.78f),
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier.testTag("menu_zones_chip"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Default.Map, contentDescription = null, tint = colors.primary, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.menu_zones_unlocked_chip,
+                                    formatNumberLocalized(unlockedZoneCount, isBengali),
+                                    formatNumberLocalized(totalZoneCount, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    if (streakDays > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = colors.tertiaryContainer.copy(alpha = 0.80f),
+                            border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.50f)),
+                            modifier = Modifier.testTag("menu_streak_chip"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = colors.tertiary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.menu_streak_chip,
+                                        formatNumberLocalized(streakDays, isBengali),
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onTertiaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
 
             if (hasActiveSave) {
                 Button(
@@ -202,6 +292,7 @@ fun MainMenuOverlay(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
         }
 
         // Subtle top-right Safe Mode pill (when active) & quick language toggle

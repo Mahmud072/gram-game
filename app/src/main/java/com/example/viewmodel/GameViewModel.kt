@@ -29,21 +29,29 @@ import com.example.data.db.CropType
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
+import com.example.data.repository.AchievementClaimResult
 import com.example.data.repository.CookingResult
 import com.example.data.repository.CustomCharacterRepository
 import com.example.data.repository.EatFoodResult
+import com.example.data.repository.ExpansionResult
 import com.example.data.repository.GameRepository
 import com.example.data.repository.MosqueRestResult
 import com.example.data.repository.NpcGiftResult
 import com.example.data.repository.NpcTalkResult
+import com.example.data.repository.PrestigeResult
+import com.example.data.repository.QuestClaimResult
 import com.example.data.repository.RodFishCatchResult
 import com.example.data.repository.RodFishStartResult
 import com.example.data.repository.StartupSafetyGuard
+import com.example.data.repository.StreakClaimResult
+import com.example.data.repository.ZoneUnlockResult
 import com.example.data.repository.WellRefreshResult
+import com.example.domain.QuestMetricTypes
 import com.example.domain.AnimalZones
 import com.example.domain.BikeRecallOutcome
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
+import com.example.domain.ZoneIds
 import com.example.domain.CharacterActionAnim
 import com.example.domain.CropGrowthEngine
 import com.example.domain.CustomImportResult
@@ -128,6 +136,7 @@ sealed interface EngineCommand {
     data object CycleWeather : EngineCommand
     data class SyncCropPlots(val plots: List<CropPlotEntity>) : EngineCommand
     data class SyncBuildings(val buildings: List<BuildingEntity>) : EngineCommand
+    data class SyncUnlockedZones(val unlockedZoneIds: Set<String>) : EngineCommand
     data class SyncAnimals(val animals: List<AnimalEntity>) : EngineCommand
     data object PlayInteractAnim : EngineCommand
     data class SetActiveTalkNpc(val npcId: String?) : EngineCommand
@@ -323,6 +332,10 @@ class GameViewModel(
                 dispatchEngine(EngineCommand.SetBikeSteeringMode(initialSettings.bikeSteeringMode))
                 if (existingSave != null) {
                     lastObservedWeather = existingSave.world.weather
+                    repository.progression.ensureSeededAndRefreshed(
+                        currentDay = existingSave.world.currentDay,
+                        progressionStage = existingSave.world.progressionStage,
+                    )
                     dispatchEngine(EngineCommand.LoadSnapshot(existingSave, enterGameplay = false))
                 } else {
                     dispatchEngine(EngineCommand.ApplyGraphics(initialSettings.graphicsQuality))
@@ -479,6 +492,46 @@ class GameViewModel(
                         _uiState.update { it.copy(npcRelationships = rels) }
                     }
             }
+            launch {
+                repository.zoneUnlocksFlow
+                    .catch { reportDatabaseStartupError("zoneUnlocksFlow", it) }
+                    .collectLatest { zones ->
+                        _uiState.update { it.copy(zoneUnlocks = zones) }
+                        val unlocked = buildSet {
+                            add(ZoneIds.CORE_VILLAGE)
+                            zones.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
+                        }
+                        dispatchEngine(EngineCommand.SyncUnlockedZones(unlocked))
+                    }
+            }
+            launch {
+                repository.buildingProgressionsFlow
+                    .catch { reportDatabaseStartupError("buildingProgressionsFlow", it) }
+                    .collectLatest { progs ->
+                        _uiState.update { it.copy(buildingProgressions = progs) }
+                    }
+            }
+            launch {
+                repository.endlessQuestsFlow
+                    .catch { reportDatabaseStartupError("endlessQuestsFlow", it) }
+                    .collectLatest { quests ->
+                        _uiState.update { it.copy(endlessQuests = quests) }
+                    }
+            }
+            launch {
+                repository.achievementsFlow
+                    .catch { reportDatabaseStartupError("achievementsFlow", it) }
+                    .collectLatest { achs ->
+                        _uiState.update { it.copy(achievements = achs) }
+                    }
+            }
+            launch {
+                repository.streakStateFlow
+                    .catch { reportDatabaseStartupError("streakStateFlow", it) }
+                    .collectLatest { streak ->
+                        _uiState.update { it.copy(streakState = streak) }
+                    }
+            }
         }
     }
 
@@ -562,6 +615,11 @@ class GameViewModel(
             onCommand(EngineCommand.SyncBuildings(snapshot.buildings))
         }
         onCommand(EngineCommand.SyncAnimals(snapshot.animals))
+        val unlockedOnBind = buildSet {
+            add(ZoneIds.CORE_VILLAGE)
+            snapshot.zoneUnlocks.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
+        }
+        onCommand(EngineCommand.SyncUnlockedZones(unlockedOnBind))
         onCommand(EngineCommand.SelectTool(snapshot.selectedToolId))
         onCommand(EngineCommand.SyncPetType(snapshot.petType))
         resetReticleCache()
@@ -769,6 +827,7 @@ class GameViewModel(
             InteractableType.TUBE_WELL -> refreshAtTubeWell(zone.x, zone.z)
             InteractableType.BENCH -> sitOnBench(zone.id)
             InteractableType.PET_COMPANION -> petCompanion()
+            InteractableType.HEALTH_CLINIC -> visitHealthClinic()
             InteractableType.VILLAGER_NPC -> zone.npcId?.let { openNpcDialogue(it, playClick = false) }
             InteractableType.CROP_PLOT -> {
                 val plotId = zone.plotId ?: return
@@ -1202,6 +1261,7 @@ class GameViewModel(
                                             if (wasFertilized) def.fertilizedBonusYield else 0
                                         emitToast(UiToast.PlotHarvested(harvestedCrop, totalYield))
                                     }
+                                    repository.progression.recordMetric(QuestMetricTypes.HARVEST, 1L)
                                 }
                             }
                         }
@@ -1306,6 +1366,7 @@ class GameViewModel(
                         )
                         emitToast(UiToast.PlotHarvested(crop, res.harvestedQuantity))
                     }
+                    repository.progression.recordMetric(QuestMetricTypes.HARVEST, 1L)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 is FarmActionResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
@@ -1366,6 +1427,7 @@ class GameViewModel(
                     )
                     emitHaptic(HapticKind.CONFIRM)
                     emitToast(UiToast.Sold(itemId, quantity, res.totalAmount))
+                    repository.progression.recordMetric(QuestMetricTypes.SELL_GOODS, quantity.toLong())
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 EconomyResult.NotSellable -> emitToast(UiToast.NotSellable)
@@ -1434,6 +1496,7 @@ class GameViewModel(
                     audioManager.triggerCue(AudioCue.SFX_WATER_SPLASH)
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
                     emitToast(UiToast.FishCaught(res.produceQuantity))
+                    repository.progression.recordMetric(QuestMetricTypes.CATCH_FISH, 1L)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 else -> emitLivestockError(res)
@@ -1472,6 +1535,7 @@ class GameViewModel(
                     audioManager.triggerCue(AudioCue.SFX_FEED_SCATTER)
                     animalType?.let(::triggerAnimalCue)
                     emitToast(UiToast.AnimalsFed(res.affectedCount))
+                    repository.progression.recordMetric(QuestMetricTypes.FEED_ANIMALS, res.affectedCount.toLong())
                 }
                 else -> emitLivestockError(res)
             }
@@ -1504,6 +1568,7 @@ class GameViewModel(
                     }
                     audioManager.triggerCue(cue)
                     emitToast(UiToast.AnimalsFed(res.affectedCount))
+                    repository.progression.recordMetric(QuestMetricTypes.FEED_ANIMALS, res.affectedCount.toLong())
                 }
                 else -> emitLivestockError(res)
             }
@@ -1558,6 +1623,8 @@ class GameViewModel(
                         emitToast(UiToast.EggsCollected(res.produceQuantity))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
+                    val collectMetric = if (animalType == AnimalType.COW) QuestMetricTypes.COLLECT_MILK else QuestMetricTypes.COLLECT_EGG
+                    repository.progression.recordMetric(collectMetric, res.affectedCount.toLong())
                 }
                 else -> emitLivestockError(res)
             }
@@ -1611,6 +1678,8 @@ class GameViewModel(
                         emitToast(UiToast.EggsCollected(res.produceQuantity))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
+                    val collectMetric = if (zoneId == AnimalZones.COW_SHED) QuestMetricTypes.COLLECT_MILK else QuestMetricTypes.COLLECT_EGG
+                    repository.progression.recordMetric(collectMetric, res.affectedCount.toLong())
                 }
                 else -> emitLivestockError(res)
             }
@@ -1630,6 +1699,7 @@ class GameViewModel(
                         emitToast(UiToast.BuildingUpgraded(buildingId, res.building.upgradeLevel))
                     }
                     celebrateCompletedMissions(res.completedMissionIds)
+                    repository.progression.recordMetric(QuestMetricTypes.UPGRADE_BUILDING, 1L)
                     delay(150L)
                     persistCurrentState(showToast = false)
                 }
@@ -1637,6 +1707,139 @@ class GameViewModel(
                 is BuildingActionResult.MissingMaterials -> emitToast(UiToast.MissingMaterials)
                 else -> emitToast(UiToast.InvalidAction)
             }
+        }
+    }
+
+    fun expandBuilding(buildingId: String) {
+        viewModelScope.launch {
+            when (val res = repository.progression.expandBuilding(buildingId)) {
+                is ExpansionResult.Success -> {
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.BuildingExpanded(res.buildingId, res.expansionLevel))
+                    persistCurrentState(showToast = false)
+                }
+                is ExpansionResult.InsufficientFunds -> emitToast(UiToast.InsufficientFunds(res.required))
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun ascendPrestige(buildingId: String) {
+        viewModelScope.launch {
+            when (val res = repository.progression.ascendPrestige(buildingId)) {
+                is PrestigeResult.Success -> {
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.bonusTaka, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.BuildingPrestiged(res.buildingId, res.prestigeStars, res.bonusTaka))
+                    persistCurrentState(showToast = false)
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun claimEndlessQuest(questId: String) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            when (val res = repository.progression.claimEndlessQuest(questId)) {
+                is QuestClaimResult.Success -> {
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.rewardTaka, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.EndlessQuestClaimed(res.rewardTaka))
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun claimAchievementTier(achievementId: String) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            when (val res = repository.progression.claimAchievementTier(achievementId)) {
+                is AchievementClaimResult.Success -> {
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.rewardTaka, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.AchievementClaimed(res.achievementId, res.newTier, res.rewardTaka))
+                }
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun claimDailyStreak() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            when (val res = repository.progression.claimDailyStreak()) {
+                is StreakClaimResult.Success -> {
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitPopup(
+                        labelRes = R.string.popup_plus_taka,
+                        arg1 = formatNumberLocalized(res.rewardTaka, isBengali()),
+                        isGold = true,
+                    )
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.StreakClaimed(res.streakDays, res.rewardTaka))
+                }
+                StreakClaimResult.AlreadyClaimedToday -> emitToast(UiToast.StreakAlreadyClaimed)
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun unlockZone(zoneId: String) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            when (val res = repository.progression.unlockZone(zoneId)) {
+                is ZoneUnlockResult.Success -> {
+                    val refreshedUnlocked = buildSet {
+                        add(ZoneIds.CORE_VILLAGE)
+                        _uiState.value.zoneUnlocks.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
+                        add(res.zoneId)
+                    }
+                    dispatchEngine(EngineCommand.SyncUnlockedZones(refreshedUnlocked))
+                    dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+                    audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
+                    emitHaptic(HapticKind.REWARD)
+                    emitToast(UiToast.ZoneUnlocked(res.zoneId))
+                    persistCurrentState(showToast = false)
+                }
+                is ZoneUnlockResult.HouseLevelRequired -> emitToast(UiToast.ZoneRequiresHouseLevel(zoneId, res.requiredLevel))
+                is ZoneUnlockResult.InsufficientFunds -> emitToast(UiToast.InsufficientFunds(res.required))
+                ZoneUnlockResult.AlreadyUnlocked -> emitToast(UiToast.ZoneAlreadyUnlocked)
+                else -> emitToast(UiToast.InvalidAction)
+            }
+        }
+    }
+
+    fun visitHealthClinic() {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        viewModelScope.launch {
+            _uiState.update { it.copy(energyCondition = FarmingBalance.ENERGY_MAX) }
+            dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
+            emitHaptic(HapticKind.REWARD)
+            emitToast(UiToast.ClinicRestored)
+            persistCurrentState(showToast = false)
         }
     }
 
@@ -1675,6 +1878,7 @@ class GameViewModel(
                     )
                     emitHaptic(HapticKind.CONFIRM)
                     emitToast(UiToast.CookedMeal(res.outputItemId))
+                    repository.progression.recordMetric(QuestMetricTypes.COOK_MEAL, 1L)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 is CookingResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
@@ -3031,6 +3235,10 @@ class GameViewModel(
                     markSavedCallback?.invoke()
                 }
             }
+            repository.progression.ensureSeededAndRefreshed(
+                currentDay = newDay,
+                progressionStage = _uiState.value.buildings.maxOfOrNull { it.upgradeLevel } ?: 1,
+            )
             val plots = repository.cropPlotsFlow.first()
             val animals = repository.animalsFlow.first()
             val readyCrops = plots.count { it.isReadyToHarvest }

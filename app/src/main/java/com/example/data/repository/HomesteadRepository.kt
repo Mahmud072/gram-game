@@ -14,6 +14,7 @@ import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
 import com.example.domain.GameCatalog
 import com.example.domain.HomesteadCatalog
+import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.LivestockActionResult
 import com.example.domain.LivestockBalance
 import com.example.domain.LivestockGrowthEngine
@@ -37,6 +38,7 @@ class HomesteadRepository(
     private val inventoryDao = database.inventoryDao()
     private val animalDao = database.animalDao()
     private val buildingDao = database.buildingDao()
+    private val buildingProgressionDao = database.buildingProgressionDao()
     private val transactionDao = database.transactionDao()
     private val missionDao = database.missionDao()
 
@@ -327,12 +329,21 @@ class HomesteadRepository(
                 var collectedCount = 0
                 var totalProduce = 0
 
+                val prog = buildingProgressionDao.getByBuildingId(zoneId)
+                val bldg = buildingDao.getBuilding(zoneId)
+                val multiplier = InfiniteProgressionEngine.yieldMultiplierFor(
+                    upgradeLevel = bldg?.upgradeLevel ?: 1,
+                    expansionLevel = prog?.expansionLevel ?: 0,
+                    prestigeStars = prog?.prestigeStars ?: 0,
+                )
+
                 for (animal in ready) {
                     val def = HomesteadCatalog.animalFor(animal.animalType)
                     if (energyLeft < def.collectEnergyCost) break
                     energyLeft -= def.collectEnergyCost
                     collectedCount += 1
-                    val yieldQty = if (def.clearsOnCollect) animal.quantity.coerceAtLeast(1) else def.produceYield
+                    val baseYield = if (def.clearsOnCollect) animal.quantity.coerceAtLeast(1) else def.produceYield
+                    val yieldQty = InfiniteProgressionEngine.applyYieldMultiplier(baseYield, multiplier)
                     totalProduce += yieldQty
                     produceTotals.merge(def.produceItemId, yieldQty, Int::plus)
                     if (def.clearsOnCollect) {
@@ -531,7 +542,15 @@ class HomesteadRepository(
         if (player.energyCondition < def.collectEnergyCost) {
             return LivestockActionResult.InsufficientEnergy(player.energyCondition, def.collectEnergyCost)
         }
-        val yieldQty = if (def.clearsOnCollect) animal.quantity.coerceAtLeast(1) else def.produceYield
+        val baseYield = if (def.clearsOnCollect) animal.quantity.coerceAtLeast(1) else def.produceYield
+        val prog = buildingProgressionDao.getByBuildingId(animal.zoneId)
+        val bldg = buildingDao.getBuilding(animal.zoneId)
+        val multiplier = InfiniteProgressionEngine.yieldMultiplierFor(
+            upgradeLevel = bldg?.upgradeLevel ?: 1,
+            expansionLevel = prog?.expansionLevel ?: 0,
+            prestigeStars = prog?.prestigeStars ?: 0,
+        )
+        val yieldQty = InfiniteProgressionEngine.applyYieldMultiplier(baseYield, multiplier)
         addCatalogItemLocked(def.produceItemId, yieldQty)
         if (def.clearsOnCollect) {
             animalDao.deleteById(animal.animalId)

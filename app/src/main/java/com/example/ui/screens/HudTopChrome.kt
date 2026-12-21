@@ -199,8 +199,8 @@ private fun HudGlassPillBrush(): Brush {
     val colors = MaterialTheme.colorScheme
     return Brush.verticalGradient(
         colors = listOf(
-            colors.surfaceContainerHigh.copy(alpha = 0.78f),
-            colors.surface.copy(alpha = 0.72f),
+            colors.surfaceContainerHigh.copy(alpha = 0.72f),
+            colors.surface.copy(alpha = 0.60f),
         ),
     )
 }
@@ -221,10 +221,18 @@ fun HudStatusPill(
 
     Surface(
         modifier = modifier.testTag("hud_status_bar"),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface.copy(alpha = 0.62f),
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.58f)),
-        shadowElevation = 4.dp,
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surface.copy(alpha = 0.56f),
+        border = BorderStroke(
+            1.dp,
+            Brush.horizontalGradient(
+                listOf(
+                    colors.tertiary.copy(alpha = 0.62f),
+                    colors.primary.copy(alpha = 0.42f),
+                )
+            ),
+        ),
+        shadowElevation = 6.dp,
     ) {
         Row(
             modifier = Modifier

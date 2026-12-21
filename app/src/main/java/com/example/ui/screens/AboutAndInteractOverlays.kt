@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.BuildingEntity
+import com.example.data.db.BuildingProgressionEntity
 import com.example.domain.FarmingBalance
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
@@ -174,6 +175,13 @@ fun InteractSheetOverlay(
     onAdoptPet: (String) -> Unit = {},
     onFeedPet: () -> Unit = {},
     onPetCompanion: () -> Unit = {},
+    mainHouseProgression: BuildingProgressionEntity? = null,
+    bikeShedProgression: BuildingProgressionEntity? = null,
+    onExpandMainHouse: (() -> Unit)? = null,
+    onAscendMainHouse: (() -> Unit)? = null,
+    onExpandBikeShed: (() -> Unit)? = null,
+    onAscendBikeShed: (() -> Unit)? = null,
+    onVisitClinic: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -199,6 +207,7 @@ fun InteractSheetOverlay(
         InteractableType.BENCH -> R.string.interact_bench_desc
         InteractableType.MELA_GROUND -> R.string.interact_mela_desc
         InteractableType.PET_COMPANION -> R.string.interact_pet_desc
+        InteractableType.HEALTH_CLINIC -> R.string.interact_clinic_desc
     }
     ModalScrimBox(modifier = modifier) {
         Surface(
@@ -232,6 +241,9 @@ fun InteractSheetOverlay(
                         ownedQuantity = ownedQuantity,
                         language = language,
                         onUpgrade = onUpgradeMainHouse,
+                        progression = mainHouseProgression,
+                        onExpand = onExpandMainHouse,
+                        onAscendPrestige = onAscendMainHouse,
                     )
                 }
                 if (isHomeDoor && bikeShed != null) {
@@ -241,6 +253,9 @@ fun InteractSheetOverlay(
                         ownedQuantity = ownedQuantity,
                         language = language,
                         onUpgrade = onBuildBikeShed,
+                        progression = bikeShedProgression,
+                        onExpand = onExpandBikeShed,
+                        onAscendPrestige = onAscendBikeShed,
                     )
                 }
                 if (isHomeDoor) {
@@ -550,6 +565,23 @@ fun InteractSheetOverlay(
                                 text = stringResource(
                                     if (restedToday) R.string.mosque_rested_today else R.string.mosque_action_rest,
                                 ),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else if (zone.type == InteractableType.HEALTH_CLINIC) {
+                        Button(
+                            onClick = onVisitClinic,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("interact_clinic_button"),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.interact_clinic_action),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

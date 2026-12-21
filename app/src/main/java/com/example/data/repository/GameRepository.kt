@@ -59,6 +59,7 @@ class GameRepository(
     val farming = FarmingRepository(database, ioDispatcher)
     val homestead = HomesteadRepository(database, ioDispatcher)
     val villageLife = VillageLifeRepository(database, ioDispatcher)
+    val progression = ProgressionRepository(database, ioDispatcher)
 
     val settingsFlow: Flow<GameSettingsEntity> =
         settingsDao.observeSettings().map { it ?: GameSettingsEntity() }
@@ -77,6 +78,11 @@ class GameRepository(
     val npcRelationshipsFlow: Flow<Map<String, NpcRelationshipEntity>> = villageLife.observeRelationshipsMap()
     val bikeFlow: Flow<VehicleStateEntity> =
         vehicleDao.observeVehicle().map { it ?: VehicleStateEntity() }
+    val zoneUnlocksFlow = progression.zoneUnlocksFlow
+    val buildingProgressionsFlow = progression.buildingProgressionsFlow
+    val endlessQuestsFlow = progression.endlessQuestsFlow
+    val achievementsFlow = progression.achievementsFlow
+    val streakStateFlow = progression.streakStateFlow
 
     /**
      * Ensures singleton settings exist on first launch without creating a fake active save.
@@ -224,6 +230,7 @@ class GameRepository(
                 val starterBike = VehicleStateEntity()
                 vehicleDao.upsert(starterBike)
                 MissionTracker.seedFreshMissionsLocked(missionDao)
+                progression.seedFreshLocked()
 
                 LoadedSaveSnapshot(
                     player = player,
@@ -579,15 +586,25 @@ class GameRepository(
                 baseSellPrice = existing.unitSellPrice,
                 day = world.currentDay,
             )
-            val totalEarned = runCatching { Math.multiplyExact(effectiveUnitPrice, quantity.toLong()) }
+            val baseEarned = runCatching { Math.multiplyExact(effectiveUnitPrice, quantity.toLong()) }
                 .getOrElse { return@withTransaction EconomyResult.InvalidInput }
+            val hasMegaHaat = database.zoneUnlockDao()
+                .getZone(com.example.domain.ZoneIds.EAST_MEGA_HAAT)?.isUnlocked == true
+            val totalEarned = if (hasMegaHaat) {
+                com.example.domain.InfiniteProgressionEngine.saturatingMultiply(
+                    baseEarned,
+                    com.example.engine.world.EastHaatLayout.WHOLESALE_SELL_MULTIPLIER,
+                ).coerceAtLeast(baseEarned)
+            } else {
+                baseEarned
+            }
             val remaining = existing.quantity - quantity
             if (remaining == 0) {
                 inventoryDao.deleteItem(itemId)
             } else {
                 inventoryDao.upsert(existing.copy(quantity = remaining))
             }
-            val newBalance = player.moneyTaka + totalEarned
+            val newBalance = com.example.domain.InfiniteProgressionEngine.saturatingAdd(player.moneyTaka, totalEarned)
             playerDao.updateMoney(newBalance)
             transactionDao.insert(
                 TransactionEntity(

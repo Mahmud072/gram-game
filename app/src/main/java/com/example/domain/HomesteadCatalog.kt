@@ -59,8 +59,11 @@ object LivestockBalance {
     const val ENERGY_FEED_COW = 3
     const val ENERGY_COLLECT_MILK = 4
 
-    const val MAX_CHICKEN_SHELTER_CAPACITY = 8
-    const val MAX_COW_SHED_CAPACITY = 4
+    const val MAX_CHICKEN_SHELTER_CAPACITY = 8 // GPU visual pool cap (do not raise)
+    const val MAX_COW_SHED_CAPACITY = 4 // GPU visual pool cap (do not raise)
+
+    const val MAX_LOGICAL_CHICKEN_CAPACITY = 48 // Full L12 poultry flock capacity
+    const val MAX_LOGICAL_COW_CAPACITY = 24 // Full L12 dairy herd capacity
 }
 
 data class AnimalDefinition(
@@ -289,7 +292,94 @@ object HomesteadCatalog {
             newCapacity = 0,
             ledgerItemId = ItemIds.UPGRADE_BIKE_SHED,
         ),
-    )
+    ) + extendedUpgradeTiers()
+
+    private fun extendedUpgradeTiers(): List<BuildingUpgradeTier> = buildList {
+        // Chicken Shelter: L3..L12 (+4 logical flock capacity per tier, up to 48; reuses chicken_shelter_l2 visual)
+        val coopCosts = listOf(1_100L, 1_800L, 2_700L, 3_900L, 5_400L, 7_200L, 9_500L, 12_500L, 16_000L, 20_500L)
+        for (i in coopCosts.indices) {
+            val toLevel = 3 + i
+            add(
+                BuildingUpgradeTier(
+                    buildingId = BuildingIds.CHICKEN_SHELTER,
+                    fromLevel = toLevel - 1,
+                    toLevel = toLevel,
+                    newBuildingType = "chicken_shelter_l2",
+                    costTaka = coopCosts[i],
+                    materials = listOf(
+                        MaterialCost(ItemIds.MAT_BAMBOO, 6 + i * 2),
+                        MaterialCost(ItemIds.MAT_BRICK, 4 + i * 2),
+                        MaterialCost(ItemIds.MAT_TIN, 2 + i),
+                    ),
+                    newCapacity = (8 + (i + 1) * 4).coerceAtMost(LivestockBalance.MAX_LOGICAL_CHICKEN_CAPACITY),
+                    ledgerItemId = ItemIds.UPGRADE_CHICKEN_SHELTER,
+                )
+            )
+        }
+        // Cow Shed: L3..L12 (+2 logical dairy capacity per tier, up to 24; reuses cow_shed_l2 visual)
+        val cowCosts = listOf(1_600L, 2_500L, 3_800L, 5_400L, 7_500L, 10_000L, 13_200L, 17_000L, 21_500L, 27_000L)
+        for (i in cowCosts.indices) {
+            val toLevel = 3 + i
+            add(
+                BuildingUpgradeTier(
+                    buildingId = BuildingIds.COW_SHED,
+                    fromLevel = toLevel - 1,
+                    toLevel = toLevel,
+                    newBuildingType = "cow_shed_l2",
+                    costTaka = cowCosts[i],
+                    materials = listOf(
+                        MaterialCost(ItemIds.MAT_BAMBOO, 6 + i * 2),
+                        MaterialCost(ItemIds.MAT_BRICK, 8 + i * 3),
+                        MaterialCost(ItemIds.MAT_TIN, 4 + i),
+                    ),
+                    newCapacity = (4 + (i + 1) * 2).coerceAtMost(LivestockBalance.MAX_LOGICAL_COW_CAPACITY),
+                    ledgerItemId = ItemIds.UPGRADE_COW_SHED,
+                )
+            )
+        }
+        // Main House: L5..L12 (Grand Estate tiers; reuses duplex_house_l4 visual)
+        val houseCosts = listOf(6_200L, 8_800L, 12_000L, 16_000L, 21_000L, 27_500L, 35_000L, 44_000L)
+        for (i in houseCosts.indices) {
+            val toLevel = 5 + i
+            add(
+                BuildingUpgradeTier(
+                    buildingId = BuildingIds.MAIN_HOUSE,
+                    fromLevel = toLevel - 1,
+                    toLevel = toLevel,
+                    newBuildingType = "duplex_house_l4",
+                    costTaka = houseCosts[i],
+                    materials = listOf(
+                        MaterialCost(ItemIds.MAT_BAMBOO, 10 + i * 2),
+                        MaterialCost(ItemIds.MAT_BRICK, 24 + i * 4),
+                        MaterialCost(ItemIds.MAT_TIN, 5 + i),
+                    ),
+                    newCapacity = 0,
+                    ledgerItemId = ItemIds.UPGRADE_MAIN_HOUSE,
+                )
+            )
+        }
+        // Bike Shed: L2..L10 (expanded garage / workshop tiers; reuses bike_shed visual)
+        val bikeCosts = listOf(850L, 1_400L, 2_200L, 3_300L, 4_700L, 6_500L, 8_800L, 11_500L, 15_000L)
+        for (i in bikeCosts.indices) {
+            val toLevel = 2 + i
+            add(
+                BuildingUpgradeTier(
+                    buildingId = BuildingIds.BIKE_SHED,
+                    fromLevel = toLevel - 1,
+                    toLevel = toLevel,
+                    newBuildingType = "bike_shed",
+                    costTaka = bikeCosts[i],
+                    materials = listOf(
+                        MaterialCost(ItemIds.MAT_BAMBOO, 4 + i),
+                        MaterialCost(ItemIds.MAT_BRICK, 4 + i * 2),
+                        MaterialCost(ItemIds.MAT_TIN, 3 + i),
+                    ),
+                    newCapacity = 0,
+                    ledgerItemId = ItemIds.UPGRADE_BIKE_SHED,
+                )
+            )
+        }
+    }
 
     val missions: List<MissionDefinition> = listOf(
         MissionDefinition(MissionIds.FIRST_HARVEST, "mission_first_harvest_title", "mission_first_harvest_desc", 2, 150L, 1),
@@ -321,16 +411,15 @@ object HomesteadCatalog {
 
     fun capacityFor(building: BuildingEntity?): Int {
         if (building == null || building.constructionStatus != ConstructionStatus.BUILT) return 0
+        val lvl = building.upgradeLevel
         return when (building.buildingId) {
             BuildingIds.CHICKEN_SHELTER -> when {
-                building.upgradeLevel >= 2 -> LivestockBalance.MAX_CHICKEN_SHELTER_CAPACITY
-                building.upgradeLevel == 1 -> 4
-                else -> 0
+                lvl <= 0 -> 0
+                else -> (lvl * 4).coerceAtMost(LivestockBalance.MAX_LOGICAL_CHICKEN_CAPACITY)
             }
             BuildingIds.COW_SHED -> when {
-                building.upgradeLevel >= 2 -> LivestockBalance.MAX_COW_SHED_CAPACITY
-                building.upgradeLevel == 1 -> 2
-                else -> 0
+                lvl <= 0 -> 0
+                else -> (lvl * 2).coerceAtMost(LivestockBalance.MAX_LOGICAL_COW_CAPACITY)
             }
             else -> 0
         }

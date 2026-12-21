@@ -148,6 +148,102 @@ object DatabaseMigrations {
     }
 
     /**
+     * Explicit, non-destructive schema migration from v6 (Milestone 8) to v7 (Milestone 9 Expansion).
+     * Creates additive tables for pay-to-unlock outer zones, infinite building expansion/prestige,
+     * procedural rotating quests, multi-tier achievements, and offline play-day streaks without
+     * altering any existing v6 player save tables.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `zone_unlocks` (
+                    `zoneId` TEXT NOT NULL,
+                    `isUnlocked` INTEGER NOT NULL,
+                    `unlockedDay` INTEGER NOT NULL,
+                    `costTaka` INTEGER NOT NULL,
+                    PRIMARY KEY(`zoneId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `zone_unlocks` (`zoneId`, `isUnlocked`, `unlockedDay`, `costTaka`) VALUES " +
+                    "('core_village', 1, 1, 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `zone_unlocks` (`zoneId`, `isUnlocked`, `unlockedDay`, `costTaka`) VALUES " +
+                    "('north_school_clinic', 0, 0, 15000)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `zone_unlocks` (`zoneId`, `isUnlocked`, `unlockedDay`, `costTaka`) VALUES " +
+                    "('east_mega_haat', 0, 0, 35000)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `zone_unlocks` (`zoneId`, `isUnlocked`, `unlockedDay`, `costTaka`) VALUES " +
+                    "('sw_agro_hub', 0, 0, 65000)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `building_progression` (
+                    `buildingId` TEXT NOT NULL,
+                    `expansionLevel` INTEGER NOT NULL,
+                    `prestigeStars` INTEGER NOT NULL,
+                    `yieldMultiplier` REAL NOT NULL,
+                    PRIMARY KEY(`buildingId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `endless_quests` (
+                    `questId` TEXT NOT NULL,
+                    `cadence` TEXT NOT NULL,
+                    `metricType` TEXT NOT NULL,
+                    `titleKey` TEXT NOT NULL,
+                    `targetCount` INTEGER NOT NULL,
+                    `currentCount` INTEGER NOT NULL,
+                    `rewardTaka` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `cycleDay` INTEGER NOT NULL,
+                    `sortOrder` INTEGER NOT NULL,
+                    PRIMARY KEY(`questId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_endless_quests_cadence_cycleDay` ON `endless_quests` (`cadence`, `cycleDay`)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `achievements` (
+                    `achievementId` TEXT NOT NULL,
+                    `currentValue` INTEGER NOT NULL,
+                    `claimedTier` INTEGER NOT NULL,
+                    PRIMARY KEY(`achievementId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `streak_state` (
+                    `streakId` INTEGER NOT NULL,
+                    `currentStreakDays` INTEGER NOT NULL,
+                    `longestStreakDays` INTEGER NOT NULL,
+                    `lastClaimGameDay` INTEGER NOT NULL,
+                    `lastClaimEpochMs` INTEGER NOT NULL,
+                    `totalDaysClaimed` INTEGER NOT NULL,
+                    PRIMARY KEY(`streakId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `streak_state` (`streakId`, `currentStreakDays`, `longestStreakDays`, `lastClaimGameDay`, `lastClaimEpochMs`, `totalDaysClaimed`) " +
+                    "VALUES (1, 0, 0, 0, 0, 0)"
+            )
+        }
+    }
+
+    /**
      * Explicit, non-destructive schema migration registry.
      * Destructive migration fallback is intentionally forbidden so player saves are never lost.
      */
@@ -157,6 +253,7 @@ object DatabaseMigrations {
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 }
 
@@ -173,6 +270,11 @@ object DatabaseMigrations {
         GameSettingsEntity::class,
         NpcRelationshipEntity::class,
         VehicleStateEntity::class,
+        ZoneUnlockEntity::class,
+        BuildingProgressionEntity::class,
+        EndlessQuestEntity::class,
+        AchievementEntity::class,
+        StreakStateEntity::class,
     ],
     version = AmarGramDatabase.SCHEMA_VERSION,
     exportSchema = true,
@@ -190,10 +292,15 @@ abstract class AmarGramDatabase : RoomDatabase() {
     abstract fun gameSettingsDao(): GameSettingsDao
     abstract fun npcRelationshipDao(): NpcRelationshipDao
     abstract fun vehicleDao(): VehicleDao
+    abstract fun zoneUnlockDao(): ZoneUnlockDao
+    abstract fun buildingProgressionDao(): BuildingProgressionDao
+    abstract fun endlessQuestDao(): EndlessQuestDao
+    abstract fun achievementDao(): AchievementDao
+    abstract fun streakStateDao(): StreakStateDao
 
     companion object {
         const val DATABASE_NAME = "amar_gram_offline.db"
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
 
         @Volatile
         private var instance: AmarGramDatabase? = null

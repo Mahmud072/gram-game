@@ -3,7 +3,7 @@
     <string name="app_name">Amar Gram</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">Rural Bangladesh 3D Life Simulator</string>
-    <string name="menu_milestone_badge">Milestone 8 · Moving Village Traffic</string>
+    <string name="menu_milestone_badge">Golden Bengal v0.9.0 · 4× World</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">Continue</string>
@@ -949,4 +949,99 @@
     <string name="toast_pet_petted">Tail wagging happily (+%1$s energy).</string>
     <string name="toast_pet_already_fed_today">You already fed your pet today.</string>
     <string name="toast_pet_already_petted_today">You already petted your companion today.</string>
+
+    <!-- Endless Progression, L12+ Prestige, Badges & Streaks (Milestone 9) -->
+    <string name="tier_estate_level">Estate Lv. %1$s</string>
+    <string name="tier_coop_expanded">Expanded Coop Lv. %1$s</string>
+    <string name="tier_cowshed_expanded">Modern Dairy Lv. %1$s</string>
+    <string name="tier_bike_shed_expanded">Workshop Garage Lv. %1$s</string>
+    <string name="building_level_badge">Lv. %1$s / %2$s</string>
+    <string name="building_prestige_stars">%1$s★</string>
+    <string name="building_expansion_heading">Infinite Expansion +%1$s</string>
+    <string name="building_expansion_multiplier">Yield Bonus: %1$s× · Speed +%2$s%%</string>
+    <string name="building_expansion_next_hint">Next expansion boosts output to %1$s×</string>
+    <string name="building_action_expand">Expand (+1) · ৳ %1$s</string>
+    <string name="building_action_ascend_star">Ascend ★%1$s (+৳ %2$s Bonus)</string>
+    <string name="building_ascend_progress">Prestige ★%1$s unlocks at Expansion +%2$s</string>
+
+    <string name="missions_tab_story">Story</string>
+    <string name="missions_tab_daily">Daily</string>
+    <string name="missions_tab_weekly">Season</string>
+    <string name="missions_tab_badges">Badges</string>
+    <string name="quest_cadence_weekly">Weekly Contract</string>
+    <string name="quest_cadence_seasonal">Seasonal Goal</string>
+    <string name="quest_daily_harvest">Harvest crops today</string>
+    <string name="quest_daily_eggs">Collect eggs from the coop</string>
+    <string name="quest_daily_milk">Collect fresh milk</string>
+    <string name="quest_daily_fish">Catch pond fish</string>
+    <string name="quest_daily_feed">Feed your animals</string>
+    <string name="quest_daily_sell">Sell goods at the market</string>
+    <string name="quest_daily_cook">Cook warm meals</string>
+    <string name="quest_weekly_harvest">Weekly harvest quota</string>
+    <string name="quest_weekly_livestock">Weekly egg supply</string>
+    <string name="quest_weekly_dairy">Weekly dairy contract</string>
+    <string name="quest_weekly_fish">Weekly fishery haul</string>
+    <string name="quest_weekly_trade">Weekly market trade</string>
+    <string name="quest_weekly_upgrade">Upgrade or expand buildings</string>
+    <string name="quest_season_harvest">Grand seasonal harvest</string>
+    <string name="quest_season_trade">Seasonal trade leader</string>
+    <string name="quest_season_builder">Seasonal estate expansion</string>
+    <string name="quest_season_dairy">Seasonal dairy reserve</string>
+    <string name="quest_empty">New contracts will appear tomorrow morning.</string>
+
+    <string name="streak_card_title">Play Streak · Day %1$s</string>
+    <string name="streak_card_desc">Best streak: %1$s days · Claim daily Taka bonus!</string>
+    <string name="streak_action_claim">Claim Day %1$s Bonus (৳ %2$s)</string>
+    <string name="streak_claimed_today">Claimed for today — come back tomorrow!</string>
+
+    <string name="ach_farm_harvest_title">Master Harvester</string>
+    <string name="ach_livestock_produce_title">Poultry &amp; Dairy Baron</string>
+    <string name="ach_fisher_king_title">Village Angler</string>
+    <string name="ach_master_trader_title">Haat Merchant</string>
+    <string name="ach_village_builder_title">Estate Architect</string>
+    <string name="ach_daily_devotion_title">Dedicated Villager</string>
+    <string name="ach_tier_locked">Unranked</string>
+    <string name="ach_tier_bronze">Bronze</string>
+    <string name="ach_tier_silver">Silver</string>
+    <string name="ach_tier_gold">Gold</string>
+    <string name="ach_tier_diamond">Diamond</string>
+    <string name="ach_tier_mythic">Mythic</string>
+    <string name="ach_action_claim">Claim Tier %1$s (৳ %2$s)</string>
+    <string name="ach_max_tier">Mythic Complete</string>
+
+    <string name="toast_building_expanded">Expanded %1$s to +%2$s!</string>
+    <string name="toast_building_prestiged">Ascended %1$s to ★%2$s (+৳ %3$s bonus)!</string>
+    <string name="toast_endless_quest_claimed">Contract reward claimed (+৳ %1$s)!</string>
+    <string name="toast_achievement_claimed">Badge Tier %1$s unlocked (+৳ %2$s)!</string>
+    <string name="toast_streak_claimed">Day %1$s streak bonus (+৳ %2$s)!</string>
+    <string name="toast_streak_already_claimed">Daily streak bonus already claimed today.</string>
+
+    <!-- Milestone 10: 4x Zoned Map Expansion & North School/Health Clinic -->
+    <string name="map_mode_core">Core</string>
+    <string name="map_mode_world_4x">4x World</string>
+    <string name="map_zones_section_title">Expansion Zones</string>
+    <string name="zone_core_village">Core Village</string>
+    <string name="zone_north_school_clinic">North School &amp; Clinic</string>
+    <string name="zone_east_mega_haat">East Mega Haat</string>
+    <string name="zone_sw_agro_hub">SW Agro Hub</string>
+    <string name="zone_north_school_clinic_desc">High school campus, rural health clinic, banyan bus stop &amp; paka road.</string>
+    <string name="zone_east_mega_haat_desc">Wide asphalt highway, wholesale haat sheds &amp; CNG stand. Permanent +20% sell bonus.</string>
+    <string name="zone_sw_agro_hub_desc">Commercial orchards, rice mill &amp; large fishery ponds. Permanent +25% harvest yield.</string>
+    <string name="zone_status_unlocked">Unlocked</string>
+    <string name="zone_status_locked">Locked</string>
+    <string name="zone_req_house_level">House L%1$s needed</string>
+    <string name="zone_action_unlock">Unlock (৳ %1$s)</string>
+    <string name="zone_gate_prompt">Locked Gate: %1$s</string>
+    <string name="zone_gate_open_map">Open Map</string>
+    <string name="interact_clinic_title">Community Health Clinic</string>
+    <string name="interact_clinic_desc">A clean village clinic offering quick checkups and full energy recovery.</string>
+    <string name="interact_clinic_action">Quick Checkup (Full Energy)</string>
+    <string name="toast_zone_unlocked">%1$s unlocked! Explore the new paka road.</string>
+    <string name="toast_zone_requires_house">%1$s requires Main House Level %2$s.</string>
+    <string name="toast_zone_already_unlocked">This zone is already unlocked.</string>
+    <string name="toast_clinic_restored">Feeling refreshed! Energy fully restored at the clinic.</string>
+    <string name="menu_zones_unlocked_chip">Zones %1$s/%2$s</string>
+    <string name="menu_streak_chip">Streak %1$sd</string>
+    <string name="gate_prompt_locked_title">%1$s (Locked)</string>
+    <string name="gate_prompt_unlock_action">Unlock ৳%1$s</string>
 </resources>

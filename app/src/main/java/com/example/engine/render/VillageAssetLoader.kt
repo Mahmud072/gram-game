@@ -113,6 +113,36 @@ class VillageAssetLoader(
         runCatching { assetLoader.destroyAsset(asset) }
     }
 
+    /**
+     * Loads a self-contained in-memory binary glTF 2.0 (.glb) buffer produced by
+     * [ProceduralGlbBuilder] using Filament's built-in UbershaderProvider.
+     */
+    fun loadFromBuffer(
+        glbBuffer: ByteBuffer,
+        scene: Scene,
+        addToScene: Boolean = true,
+    ): FilamentAsset? {
+        val asset = runCatching { assetLoader.createAsset(glbBuffer) }.getOrNull()
+        if (asset == null) {
+            Log.e(TAG, "Failed to parse procedural GLB buffer")
+            return null
+        }
+        val uploaded = runCatching {
+            resourceLoader.loadResources(asset)
+            asset.releaseSourceData()
+        }
+        if (uploaded.isFailure) {
+            Log.e(TAG, "Failed to upload procedural GLB buffer", uploaded.exceptionOrNull())
+            runCatching { assetLoader.destroyAsset(asset) }
+            return null
+        }
+        if (addToScene) {
+            scene.addEntities(asset.entities)
+        }
+        loadedAssets.add(asset)
+        return asset
+    }
+
     fun loadInstanced(
         assetPath: String,
         count: Int,

@@ -3,7 +3,7 @@
     <string name="app_name">আমার গ্রাম</string>
     <string name="app_title_bangla">আমার গ্রাম</string>
     <string name="app_subtitle">বাংলাদেশের গ্রামীণ জীবনের 3D সিমুলেটর</string>
-    <string name="menu_milestone_badge">মাইলস্টোন ৮ · চলমান গ্রামীণ যানবাহন</string>
+    <string name="menu_milestone_badge">সোনালি বাংলা v0.9.0 · ৪× গ্রাম</string>
 
     <!-- Main Menu -->
     <string name="menu_continue">চালিয়ে যান</string>
@@ -949,4 +949,99 @@
     <string name="toast_pet_petted">আনন্দে লেজ নাড়ছে (+%1$s শক্তি)।</string>
     <string name="toast_pet_already_fed_today">আজ ইতিমধ্যেই খাবার দিয়েছেন।</string>
     <string name="toast_pet_already_petted_today">আজ ইতিমধ্যেই আদর করেছেন।</string>
+
+    <!-- অসীম লেভেল, L12+ প্রেস্টিজ, ব্যাজ ও স্ট্রিক (মাইলস্টোন ৯) -->
+    <string name="tier_estate_level">জমিদার বাড়ি লে. %1$s</string>
+    <string name="tier_coop_expanded">বড় হাঁস-মুরগির খামার লে. %1$s</string>
+    <string name="tier_cowshed_expanded">আধুনিক গরুর খামার লে. %1$s</string>
+    <string name="tier_bike_shed_expanded">বড় গ্যারেজ ও ওয়ার্কশপ লে. %1$s</string>
+    <string name="building_level_badge">লে. %1$s / %2$s</string>
+    <string name="building_prestige_stars">%1$s★</string>
+    <string name="building_expansion_heading">অসীম এক্সপ্যানশন +%1$s</string>
+    <string name="building_expansion_multiplier">উৎপাদন গুণক: %1$s× · গতি +%2$s%%</string>
+    <string name="building_expansion_next_hint">পরের এক্সপ্যানশনে উৎপাদন হবে %1$s×</string>
+    <string name="building_action_expand">এক্সপ্যান্ড (+১) · ৳ %1$s</string>
+    <string name="building_action_ascend_star">প্রেস্টিজ ★%1$s (+৳ %2$s বোনাস)</string>
+    <string name="building_ascend_progress">প্রেস্টিজ ★%1$s খুলবে এক্সপ্যানশন +%2$s-এ</string>
+
+    <string name="missions_tab_story">মূল</string>
+    <string name="missions_tab_daily">দৈনিক</string>
+    <string name="missions_tab_weekly">সিজন</string>
+    <string name="missions_tab_badges">ব্যাজ</string>
+    <string name="quest_cadence_weekly">সাপ্তাহিক চুক্তি</string>
+    <string name="quest_cadence_seasonal">সিজনাল লক্ষ্য</string>
+    <string name="quest_daily_harvest">আজ ফসল তুলুন</string>
+    <string name="quest_daily_eggs">খামার থেকে ডিম সংগ্রহ করুন</string>
+    <string name="quest_daily_milk">তাজা দুধ সংগ্রহ করুন</string>
+    <string name="quest_daily_fish">পুকুর থেকে মাছ ধরুন</string>
+    <string name="quest_daily_feed">পশুপাখিকে খাবার দিন</string>
+    <string name="quest_daily_sell">বাজারে পণ্য বিক্রি করুন</string>
+    <string name="quest_daily_cook">রান্নাঘরে খাবার তৈরি করুন</string>
+    <string name="quest_weekly_harvest">সাপ্তাহিক ফসল লক্ষ্য</string>
+    <string name="quest_weekly_livestock">সাপ্তাহিক ডিম সরবরাহ</string>
+    <string name="quest_weekly_dairy">সাপ্তাহিক দুধ চুক্তি</string>
+    <string name="quest_weekly_fish">সাপ্তাহিক মাছ সংগ্রহ</string>
+    <string name="quest_weekly_trade">সাপ্তাহিক বাজার বাণিজ্য</string>
+    <string name="quest_weekly_upgrade">ভবন আপগ্রেড বা এক্সপ্যান্ড করুন</string>
+    <string name="quest_season_harvest">সিজনাল মহা-ফসল</string>
+    <string name="quest_season_trade">সিজনাল সেরা ব্যবসায়ী</string>
+    <string name="quest_season_builder">সিজনাল খামার বিস্তার</string>
+    <string name="quest_season_dairy">সিজনাল দুধ ভাণ্ডার</string>
+    <string name="quest_empty">আগামীকাল সকালে নতুন লক্ষ্য চালু হবে।</string>
+
+    <string name="streak_card_title">টানা খেলার স্ট্রিক · দিন %1$s</string>
+    <string name="streak_card_desc">সর্বোচ্চ স্ট্রিক: %1$s দিন · প্রতিদিনের বোনাস নিন!</string>
+    <string name="streak_action_claim">দিন %1$s বোনাস নিন (৳ %2$s)</string>
+    <string name="streak_claimed_today">আজকের বোনাস নেওয়া হয়েছে — কাল আবার আসুন!</string>
+
+    <string name="ach_farm_harvest_title">সেরা কৃষক</string>
+    <string name="ach_livestock_produce_title">হাঁস-মুরগি ও দুগ্ধপতি</string>
+    <string name="ach_fisher_king_title">মৎস্যরাজ</string>
+    <string name="ach_master_trader_title">হাটের মহাজন</string>
+    <string name="ach_village_builder_title">গ্রাম নির্মাতা</string>
+    <string name="ach_daily_devotion_title">নিয়মিত গ্রামবাসী</string>
+    <string name="ach_tier_locked">নতুন</string>
+    <string name="ach_tier_bronze">ব্রোঞ্জ</string>
+    <string name="ach_tier_silver">সিলভার</string>
+    <string name="ach_tier_gold">গোল্ড</string>
+    <string name="ach_tier_diamond">ডায়মন্ড</string>
+    <string name="ach_tier_mythic">মিথিক</string>
+    <string name="ach_action_claim">টিয়ার %1$s নিন (৳ %2$s)</string>
+    <string name="ach_max_tier">মিথিক সম্পন্ন</string>
+
+    <string name="toast_building_expanded">%1$s এক্সপ্যান্ড হয়ে +%2$s হয়েছে!</string>
+    <string name="toast_building_prestiged">%1$s প্রেস্টিজ ★%2$s (+৳ %3$s বোনাস)!</string>
+    <string name="toast_endless_quest_claimed">চুক্তির পুরস্কার পাওয়া গেছে (+৳ %1$s)!</string>
+    <string name="toast_achievement_claimed">ব্যাজ টিয়ার %1$s আনলক (+৳ %2$s)!</string>
+    <string name="toast_streak_claimed">দিন %1$s স্ট্রিক বোনাস (+৳ %2$s)!</string>
+    <string name="toast_streak_already_claimed">আজকের স্ট্রিক বোনাস ইতিমধ্যেই নেওয়া হয়েছে।</string>
+
+    <!-- Milestone 10: 4x Zoned Map Expansion & North School/Health Clinic -->
+    <string name="map_mode_core">মূল গ্রাম</string>
+    <string name="map_mode_world_4x">৪× ম্যাপ</string>
+    <string name="map_zones_section_title">নতুন এলাকা আনলক</string>
+    <string name="zone_core_village">মূল গ্রাম</string>
+    <string name="zone_north_school_clinic">উত্তর স্কুল ও স্বাস্থ্যকেন্দ্র</string>
+    <string name="zone_east_mega_haat">পূর্ব বড় হাট</string>
+    <string name="zone_sw_agro_hub">দক্ষিণ-পশ্চিম কৃষি হাব</string>
+    <string name="zone_north_school_clinic_desc">হাই স্কুল, কমিউনিটি ক্লিনিক, বটতলা বাসস্টপ ও পাকা রাস্তা।</string>
+    <string name="zone_east_mega_haat_desc">চওড়া পিচঢালা সড়ক, পাইকারি হাট ও সিএনজি স্ট্যান্ড। স্থায়ী +২০% বিক্রয় বোনাস।</string>
+    <string name="zone_sw_agro_hub_desc">বড় ফলের বাগান, রাইস মিল ও বাণিজ্যিক মৎস্য পুকুর। স্থায়ী +২৫% ফসল উৎপাদন বোনাস।</string>
+    <string name="zone_status_unlocked">খোলা আছে</string>
+    <string name="zone_status_locked">তালাবদ্ধ</string>
+    <string name="zone_req_house_level">বাড়ি L%1$s লাগবে</string>
+    <string name="zone_action_unlock">আনলক (৳ %1$s)</string>
+    <string name="zone_gate_prompt">তালাবদ্ধ গেট: %1$s</string>
+    <string name="zone_gate_open_map">ম্যাপ খুলুন</string>
+    <string name="interact_clinic_title">কমিউনিটি স্বাস্থ্যকেন্দ্র</string>
+    <string name="interact_clinic_desc">পরিচ্ছন্ন গ্রামীণ স্বাস্থ্যকেন্দ্র—এখানে বিশ্রাম ও স্বাস্থ্য পরীক্ষায় পূর্ণ শক্তি ফিরে পাবেন।</string>
+    <string name="interact_clinic_action">স্বাস্থ্য পরীক্ষা (পূর্ণ শক্তি)</string>
+    <string name="toast_zone_unlocked">%1$s আনলক হয়েছে! নতুন পাকা রাস্তা ঘুরে দেখুন।</string>
+    <string name="toast_zone_requires_house">%1$s খুলতে মূল বাড়ি লেভেল %2$s প্রয়োজন।</string>
+    <string name="toast_zone_already_unlocked">এই এলাকাটি ইতিমধ্যেই খোলা আছে।</string>
+    <string name="toast_clinic_restored">সুস্থ লাগছে! স্বাস্থ্যকেন্দ্রে পূর্ণ শক্তি ফিরে এসেছে।</string>
+    <string name="menu_zones_unlocked_chip">এলাকা %1$s/%2$s</string>
+    <string name="menu_streak_chip">স্ট্রিক %1$s দিন</string>
+    <string name="gate_prompt_locked_title">%1$s (তালাবদ্ধ)</string>
+    <string name="gate_prompt_unlock_action">খুলুন ৳%1$s</string>
 </resources>

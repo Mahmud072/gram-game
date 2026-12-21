@@ -417,6 +417,102 @@ fun VillageMinimapCanvas(
                         drawLine(brickRoadColor, Offset(toPxX(VillageLayout.MELA_PLAZA_X), toPxY(-ringHalf)), Offset(toPxX(VillageLayout.MELA_PLAZA_X), toPxY(-61.2f)), brickStrokeMain.width)
                         drawLine(brickRoadColor, Offset(toPxX(-ringHalf), toPxY(VillageLayout.RIVER_VIEWPOINT_Z)), Offset(toPxX(-55.8f), toPxY(VillageLayout.RIVER_VIEWPOINT_Z)), laneStrokeMain.width)
 
+                        // 4x Expansion: North paka road, School, Health Clinic & Bus Stop footprints
+                        if (safeSpan > MinimapProjection.FULL_VILLAGE_HALF_SPAN) {
+                            drawLine(
+                                color = ringRoadColor,
+                                start = Offset(toPxX(0f), toPxY(-ringHalf)),
+                                end = Offset(toPxX(0f), toPxY(com.example.engine.world.NorthZoneLayout.PAKA_ROAD_END_Z)),
+                                strokeWidth = (com.example.engine.world.NorthZoneLayout.PAKA_ROAD_HALF_WIDTH * 2f * pxPerMeterX).coerceAtLeast(2.6f),
+                                cap = StrokeCap.Round,
+                            )
+                            drawRoundRect(
+                                color = buildingAccent,
+                                topLeft = Offset(toPxX(com.example.engine.world.NorthZoneLayout.SCHOOL_X - 7f), toPxY(com.example.engine.world.NorthZoneLayout.SCHOOL_Z - 3.1f)),
+                                size = Size(14f * pxPerMeterX, 6.2f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = buildingHero,
+                                topLeft = Offset(toPxX(com.example.engine.world.NorthZoneLayout.CLINIC_X - 4.1f), toPxY(com.example.engine.world.NorthZoneLayout.CLINIC_Z - 2.9f)),
+                                size = Size(8.2f * pxPerMeterX, 5.8f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = bridgeDeckColor,
+                                topLeft = Offset(toPxX(com.example.engine.world.NorthZoneLayout.BUS_STOP_X - 2.4f), toPxY(com.example.engine.world.NorthZoneLayout.BUS_STOP_Z - 1.6f)),
+                                size = Size(4.8f * pxPerMeterX, 3.2f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+
+                            // East Mega Haat highway & wholesale sheds
+                            drawLine(
+                                color = ringRoadColor,
+                                start = Offset(toPxX(com.example.engine.world.EastHaatLayout.HIGHWAY_START_X), toPxY(com.example.engine.world.EastHaatLayout.HIGHWAY_CENTER_Z)),
+                                end = Offset(toPxX(com.example.engine.world.EastHaatLayout.HIGHWAY_END_X), toPxY(com.example.engine.world.EastHaatLayout.HIGHWAY_CENTER_Z)),
+                                strokeWidth = (com.example.engine.world.EastHaatLayout.HIGHWAY_HALF_WIDTH * 2f * pxPerMeterZ).coerceAtLeast(3.0f),
+                                cap = StrokeCap.Round,
+                            )
+                            drawRoundRect(
+                                color = buildingAccent,
+                                topLeft = Offset(toPxX(com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_X - 3.8f), toPxY(com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_Z - 2.3f)),
+                                size = Size(7.6f * pxPerMeterX, 4.6f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = buildingAccent,
+                                topLeft = Offset(toPxX(com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_X - 3.8f), toPxY(com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_Z - 2.3f)),
+                                size = Size(7.6f * pxPerMeterX, 4.6f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = bridgeDeckColor,
+                                topLeft = Offset(toPxX(com.example.engine.world.EastHaatLayout.CNG_STAND_X - 2.5f), toPxY(com.example.engine.world.EastHaatLayout.CNG_STAND_Z - 1.8f)),
+                                size = Size(5.0f * pxPerMeterX, 3.6f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+
+                            // SW Agro Hub road, Rice Mill, Orchard & Fishery Office
+                            drawLine(
+                                color = ringRoadColor,
+                                start = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.ROAD_START_X), toPxY(com.example.engine.world.SwAgroHubLayout.ROAD_Z)),
+                                end = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.ROAD_END_X), toPxY(com.example.engine.world.SwAgroHubLayout.ROAD_Z)),
+                                strokeWidth = (com.example.engine.world.SwAgroHubLayout.ROAD_HALF_WIDTH * 2f * pxPerMeterZ).coerceAtLeast(2.4f),
+                                cap = StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = ringRoadColor,
+                                start = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.ROAD_END_X), toPxY(com.example.engine.world.SwAgroHubLayout.ROAD_Z)),
+                                end = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.ROAD_END_X), toPxY(com.example.engine.world.SwAgroHubLayout.SPUR_END_Z)),
+                                strokeWidth = (com.example.engine.world.SwAgroHubLayout.ROAD_HALF_WIDTH * 2f * pxPerMeterX).coerceAtLeast(2.4f),
+                                cap = StrokeCap.Round,
+                            )
+                            drawRoundRect(
+                                color = farmPatchTint,
+                                topLeft = Offset(toPxX(-122f), toPxY(78f)),
+                                size = Size(54f * pxPerMeterX, 40f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(4f, 4f),
+                            )
+                            drawRoundRect(
+                                color = buildingHero,
+                                topLeft = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.RICE_MILL_X - 4.3f), toPxY(com.example.engine.world.SwAgroHubLayout.RICE_MILL_Z - 3.0f)),
+                                size = Size(8.6f * pxPerMeterX, 6.0f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = buildingNeutral,
+                                topLeft = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_X - 3.4f), toPxY(com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_Z - 2.5f)),
+                                size = Size(6.8f * pxPerMeterX, 5.0f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            drawRoundRect(
+                                color = waterFillColor,
+                                topLeft = Offset(toPxX(com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_X - 3.0f), toPxY(com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_Z - 2.1f)),
+                                size = Size(6.0f * pxPerMeterX, 4.2f * pxPerMeterZ),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                        }
+
                         // Main northern brick road + bridge connector
                         drawLine(
                             color = brickRoadColor,

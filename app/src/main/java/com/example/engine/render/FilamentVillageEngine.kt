@@ -202,6 +202,9 @@ class FilamentVillageEngine(
     }
     private var pendingBikeState: VehicleStateEntity? = null
     private var waterAsset: FilamentAsset? = null
+    private var expansionWorldRenderer: ProceduralExpansionWorldRenderer? = null
+    private var unlockedZoneIds: Set<String> = setOf(com.example.domain.ZoneIds.CORE_VILLAGE)
+    private var currentNearbyLockedGateZoneId: String? = null
     private var attachedSurfaceRef: WeakReference<SurfaceView>? = null
     private var activeColliders: List<AabbCollider> = VillageLayout.staticColliders
 
@@ -607,6 +610,19 @@ class FilamentVillageEngine(
             )
         }
         if (characterController.resolveAgainstColliders(activeColliders) && isGameplayActive) {
+            emitHudSnapshot()
+        }
+    }
+
+    fun updateUnlockedZones(zoneIds: Set<String>) {
+        val normalized = if (zoneIds.contains(com.example.domain.ZoneIds.CORE_VILLAGE)) {
+            zoneIds
+        } else {
+            zoneIds + com.example.domain.ZoneIds.CORE_VILLAGE
+        }
+        unlockedZoneIds = normalized
+        expansionWorldRenderer?.syncUnlockedZones(normalized)
+        if (isGameplayActive) {
             emitHudSnapshot()
         }
     }
@@ -1467,6 +1483,7 @@ class FilamentVillageEngine(
                         cameraMode = cameraController.mode,
                         canMove = canSimulate && !fishingActive,
                         colliders = activeColliders,
+                        unlockedZoneIds = unlockedZoneIds,
                         onFootstep = {},
                     )
                     focusX = characterController.posX
@@ -1513,6 +1530,7 @@ class FilamentVillageEngine(
                                 motorbikeController.fuelPercent,
                             )
                         },
+                        unlockedZoneIds = unlockedZoneIds,
                     )
                     worldDirty = true
                 }
@@ -1534,7 +1552,7 @@ class FilamentVillageEngine(
             }
             else -> {
                 if (!frozen) {
-                    motorbikeController.step(dt, 0f, 0f, 0f, activeColliders, weather == WeatherType.RAINY)
+                    motorbikeController.step(dt, 0f, 0f, 0f, activeColliders, weather == WeatherType.RAINY, unlockedZoneIds = unlockedZoneIds)
                 }
                 animState = characterController.update(
                     dt = if (frozen) 0f else dt,
@@ -1543,6 +1561,7 @@ class FilamentVillageEngine(
                     cameraMode = cameraController.mode,
                     canMove = canSimulate && !fishingActive,
                     colliders = activeColliders,
+                    unlockedZoneIds = unlockedZoneIds,
                     onFootstep = {
                         val cue = when (VillageTerrainMath.surfaceAt(characterController.posX, characterController.posZ)) {
                             GroundSurface.WOOD -> AudioCue.SFX_FOOTSTEP_WOOD
@@ -1862,12 +1881,21 @@ class FilamentVillageEngine(
                 farmPlotRenderer?.setHighlightedPlot(null)
             }
         }
+        val prevNearbyGate = currentNearbyLockedGateZoneId
+        currentNearbyLockedGateZoneId = if (isGameplayActive && !boatController.isBoating) {
+            val gx = if (motorbikeController.isRiding) motorbikeController.x else characterController.posX
+            val gz = if (motorbikeController.isRiding) motorbikeController.z else characterController.posZ
+            com.example.engine.world.ChunkStreamingEngine.nearbyLockedGate(gx, gz, unlockedZoneIds)?.zoneId
+        } else {
+            null
+        }
         val targetChanged = prevTarget?.plotId != currentTargetedSubCell?.plotId ||
             prevTarget?.cellIndex != currentTargetedSubCell?.cellIndex ||
             prevCanCast != currentCanCastFishingRod ||
             prevNearBike != currentIsNearBike ||
             prevNearPondBoat != currentIsNearPondBoat ||
-            prevNearCanalBoat != currentIsNearCanalBoat
+            prevNearCanalBoat != currentIsNearCanalBoat ||
+            prevNearbyGate != currentNearbyLockedGateZoneId
 
         fpsFrames += 1
         fpsTimer += dt
@@ -2257,6 +2285,9 @@ class FilamentVillageEngine(
                     placeSingle(eng, scn, loader, "models/structures/culvert_bridge.glb", VillageTerrainMath.EAST_CULVERT_X, VillageTerrainMath.EAST_CULVERT_Z, y = 0f)
                     placeSingle(eng, scn, loader, "models/structures/culvert_bridge.glb", VillageTerrainMath.WEST_CULVERT_X, VillageTerrainMath.WEST_CULVERT_Z, y = 0f)
                 }.onFailure { Log.e(TAG, "culvert_bridge.glb load skipped", it) }
+                expansionWorldRenderer = ProceduralExpansionWorldRenderer(eng, scn, loader).also { ewr ->
+                    ewr.build(unlockedZoneIds)
+                }
             }
             SceneLoadStage.HOMESTEAD -> {
                 // Upgradeable hero house & shelter sites (9 GLBs)
@@ -2283,6 +2314,56 @@ class FilamentVillageEngine(
                 runCatching {
                     placeSingle(eng, scn, loader, "models/structures/river_viewpoint.glb", VillageLayout.RIVER_VIEWPOINT_X, VillageLayout.RIVER_VIEWPOINT_Z, yaw = 0f)
                 }.onFailure { Log.e(TAG, "river_viewpoint.glb load skipped", it) }
+
+                // Milestone 4: North High School, Community Health Clinic & Banyan Bus Stop (modular GLB reuse + LOD culled)
+                runCatching {
+                    val school = placeSingle(
+                        eng, scn, loader, "models/buildings/school.glb",
+                        com.example.engine.world.NorthZoneLayout.SCHOOL_X,
+                        com.example.engine.world.NorthZoneLayout.SCHOOL_Z,
+                        y = 0f, yaw = 0f, scale = 1.08f,
+                    )
+                    school?.let { lod.registerCullable(com.example.engine.world.NorthZoneLayout.SCHOOL_X, com.example.engine.world.NorthZoneLayout.SCHOOL_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val clinic = placeSingle(
+                        eng, scn, loader, "models/buildings/brick_house.glb",
+                        com.example.engine.world.NorthZoneLayout.CLINIC_X,
+                        com.example.engine.world.NorthZoneLayout.CLINIC_Z,
+                        y = 0f, yaw = 180f, scale = 1.0f,
+                    )
+                    clinic?.let { lod.registerCullable(com.example.engine.world.NorthZoneLayout.CLINIC_X, com.example.engine.world.NorthZoneLayout.CLINIC_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val busStop = placeSingle(
+                        eng, scn, loader, "models/buildings/tea_stall.glb",
+                        com.example.engine.world.NorthZoneLayout.BUS_STOP_X,
+                        com.example.engine.world.NorthZoneLayout.BUS_STOP_Z,
+                        y = 0f, yaw = 180f, scale = 1.05f,
+                    )
+                    busStop?.let { lod.registerCullable(com.example.engine.world.NorthZoneLayout.BUS_STOP_X, com.example.engine.world.NorthZoneLayout.BUS_STOP_Z, it.entities, LodTier.FINE_PROP) }
+                }.onFailure { Log.e(TAG, "North zone landmark reuse skipped", it) }
+
+                // 3 Zone Gate signposts marking progressive pay-to-unlock outer borders
+                runCatching {
+                    val gatePlacements = com.example.engine.world.ChunkStreamingEngine.zoneGates.map { gate ->
+                        ModelPlacement(gate.x, gate.z, yawDegrees = 0f, scale = 1.25f)
+                    }
+                    placeInstanced(eng, scn, loader, lod, "models/environment/signpost.glb", gatePlacements, cast = true, receive = true, lodTier = LodTier.MEDIUM_PROP)
+                }.onFailure { Log.e(TAG, "Zone gate signposts skipped", it) }
+
+                // Milestone 5: East Mega Haat & SW Agro Hub modular landmarks (reused GLBs + LOD culled)
+                runCatching {
+                    val haatN = placeSingle(eng, scn, loader, "models/buildings/market_stall.glb", com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_X, com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_Z, y = 0f, yaw = 0f, scale = 1.3f)
+                    haatN?.let { lod.registerCullable(com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_X, com.example.engine.world.EastHaatLayout.HAAT_SHED_NORTH_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val haatS = placeSingle(eng, scn, loader, "models/buildings/market_stall.glb", com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_X, com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_Z, y = 0f, yaw = 180f, scale = 1.3f)
+                    haatS?.let { lod.registerCullable(com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_X, com.example.engine.world.EastHaatLayout.HAAT_SHED_SOUTH_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val cngStand = placeSingle(eng, scn, loader, "models/buildings/tea_stall.glb", com.example.engine.world.EastHaatLayout.CNG_STAND_X, com.example.engine.world.EastHaatLayout.CNG_STAND_Z, y = 0f, yaw = -90f, scale = 1.15f)
+                    cngStand?.let { lod.registerCullable(com.example.engine.world.EastHaatLayout.CNG_STAND_X, com.example.engine.world.EastHaatLayout.CNG_STAND_Z, it.entities, LodTier.FINE_PROP) }
+
+                    val riceMill = placeSingle(eng, scn, loader, "models/buildings/brick_house.glb", com.example.engine.world.SwAgroHubLayout.RICE_MILL_X, com.example.engine.world.SwAgroHubLayout.RICE_MILL_Z, y = 0f, yaw = 90f, scale = 1.1f)
+                    riceMill?.let { lod.registerCullable(com.example.engine.world.SwAgroHubLayout.RICE_MILL_X, com.example.engine.world.SwAgroHubLayout.RICE_MILL_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val orchard = placeSingle(eng, scn, loader, "models/buildings/mud_house.glb", com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_X, com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_Z, y = 0f, yaw = 45f, scale = 1.05f)
+                    orchard?.let { lod.registerCullable(com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_X, com.example.engine.world.SwAgroHubLayout.ORCHARD_STORE_Z, it.entities, LodTier.MEDIUM_PROP) }
+                    val fishery = placeSingle(eng, scn, loader, "models/buildings/tin_house_l2.glb", com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_X, com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_Z, y = 0f, yaw = 0f, scale = 0.9f)
+                    fishery?.let { lod.registerCullable(com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_X, com.example.engine.world.SwAgroHubLayout.FISHERY_OFFICE_Z, it.entities, LodTier.FINE_PROP) }
+                }.onFailure { Log.e(TAG, "East/SW expansion landmark reuse skipped", it) }
             }
             SceneLoadStage.FARMLAND -> {
                 // Interactive farmland plot beds, pooled crop growth stages, and selection highlight frame (15 GLBs)
@@ -2797,6 +2878,7 @@ class FilamentVillageEngine(
                 isNearCanalBoat = currentIsNearCanalBoat,
                 isBoatingCanal = boatController.isBoatingCanal,
                 isSittingOnBench = benchSeatController.isSitting,
+                nearbyLockedGateZoneId = currentNearbyLockedGateZoneId,
                 npcDots = buildList(npcController.count) {
                     for (i in 0 until npcController.count) {
                         val nx = npcController.posX[i]
@@ -2864,6 +2946,8 @@ class FilamentVillageEngine(
         particleRenderer = null
         dressingRenderer = null
         npcRenderer = null
+        expansionWorldRenderer?.destroy()
+        expansionWorldRenderer = null
         lodManager = null
         assetLoader = null
         farmPlotRenderer = null

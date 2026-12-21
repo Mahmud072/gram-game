@@ -248,7 +248,7 @@ class Milestone8Step3SmartphoneTest {
 
     @Test
     fun viewModelManagesSmartphoneLifecycleRecallAndBikeColorPersistence() = runTest {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         val dbName = "amar_gram_step3_smartphone_test.db"
         app.deleteDatabase(dbName)
         val db = Room.databaseBuilder(app, AmarGramDatabase::class.java, dbName)

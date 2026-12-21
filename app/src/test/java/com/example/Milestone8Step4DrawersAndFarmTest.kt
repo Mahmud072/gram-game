@@ -145,7 +145,7 @@ class Milestone8Step4DrawersAndFarmTest {
 
     @Test
     fun openingSevenDrawersNeverPausesWorldAndClearsTransientInput() = runTest {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         val dbName = "amar_gram_step4_drawers_test.db"
         app.deleteDatabase(dbName)
         val db = Room.databaseBuilder(app, AmarGramDatabase::class.java, dbName)

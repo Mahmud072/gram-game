@@ -14,10 +14,16 @@ import com.example.data.db.MissionEntity
 import com.example.data.db.MissionStatus
 import com.example.data.db.NpcRelationshipEntity
 import com.example.data.db.PlayerEntity
+import com.example.data.db.AchievementEntity
+import com.example.data.db.BuildingProgressionEntity
+import com.example.data.db.EndlessQuestEntity
+import com.example.data.db.QuestStatusValues
+import com.example.data.db.StreakStateEntity
 import com.example.data.db.TransactionEntity
 import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.db.WorldEntity
+import com.example.data.db.ZoneUnlockEntity
 import kotlin.math.ceil
 
 object VillageConstants {
@@ -88,6 +94,7 @@ enum class InteractableType {
     BENCH,
     MELA_GROUND,
     PET_COMPANION,
+    HEALTH_CLINIC,
 }
 
 data class InteractableZone(
@@ -236,6 +243,7 @@ data class SimulationHudSnapshot(
     val isBoatingCanal: Boolean = false,
     val isSittingOnBench: Boolean = false,
     val fuelPercent: Float = 100f,
+    val nearbyLockedGateZoneId: String? = null,
 ) {
     val dayPeriod: DayPeriod get() = DayPeriod.fromMinutes(timeOfDayMinutes)
 }
@@ -388,6 +396,16 @@ sealed interface UiToast {
     data class PetPetted(val petType: String, val energyRestored: Int) : UiToast
     data object PetAlreadyFedToday : UiToast
     data object PetAlreadyPettedToday : UiToast
+    data class BuildingExpanded(val buildingId: String, val expansionLevel: Int) : UiToast
+    data class BuildingPrestiged(val buildingId: String, val stars: Int, val bonusTaka: Long) : UiToast
+    data class EndlessQuestClaimed(val rewardTaka: Long) : UiToast
+    data class AchievementClaimed(val achievementId: String, val tier: Int, val rewardTaka: Long) : UiToast
+    data class StreakClaimed(val streakDays: Int, val rewardTaka: Long) : UiToast
+    data object StreakAlreadyClaimed : UiToast
+    data class ZoneUnlocked(val zoneId: String) : UiToast
+    data class ZoneRequiresHouseLevel(val zoneId: String, val requiredLevel: Int) : UiToast
+    data object ZoneAlreadyUnlocked : UiToast
+    data object ClinicRestored : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -424,6 +442,11 @@ data class GameUiState(
     val missions: List<MissionEntity> = emptyList(),
     val recentTransactions: List<TransactionEntity> = emptyList(),
     val npcRelationships: Map<String, NpcRelationshipEntity> = emptyMap(),
+    val zoneUnlocks: Map<String, ZoneUnlockEntity> = emptyMap(),
+    val buildingProgressions: Map<String, BuildingProgressionEntity> = emptyMap(),
+    val endlessQuests: List<EndlessQuestEntity> = emptyList(),
+    val achievements: Map<String, AchievementEntity> = emptyMap(),
+    val streakState: StreakStateEntity = StreakStateEntity(),
     val settings: GameSettingsEntity = GameSettingsEntity(),
     val bike: VehicleStateEntity = VehicleStateEntity(),
     val hud: SimulationHudSnapshot = SimulationHudSnapshot(),
@@ -459,14 +482,41 @@ data class GameUiState(
     fun buildingById(buildingId: String): BuildingEntity? =
         buildings.firstOrNull { it.buildingId == buildingId }
 
+    fun progressionFor(buildingId: String): BuildingProgressionEntity =
+        buildingProgressions[buildingId] ?: BuildingProgressionEntity(buildingId = buildingId)
+
+    val unlockedZoneIds: Set<String>
+        get() = buildSet {
+            add(ZoneIds.CORE_VILLAGE)
+            zoneUnlocks.values.forEach { if (it.isUnlocked) add(it.zoneId) }
+        }
+
+    fun isZoneUnlocked(zoneId: String): Boolean =
+        zoneId == ZoneIds.CORE_VILLAGE || (zoneUnlocks[zoneId]?.isUnlocked == true)
+
     fun animalsInZone(zoneId: String): List<AnimalEntity> =
         animals.filter { it.zoneId == zoneId }
 
     val pondFishBatch: AnimalEntity?
         get() = animals.firstOrNull { it.animalType == AnimalType.POND_FISH_BATCH }
 
+    val claimableEndlessQuestCount: Int
+        get() = endlessQuests.count { it.status == QuestStatusValues.COMPLETED }
+
+    val claimableAchievementCount: Int
+        get() = AchievementCatalog.definitions.count { def ->
+            val entity = achievements[def.achievementId] ?: return@count false
+            AchievementCatalog.canClaimNextTier(entity, def)
+        }
+
+    val canClaimDailyStreak: Boolean
+        get() = StreakRewardCalculator.canClaimToday(streakState, hud.currentDay)
+
     val claimableMissionCount: Int
-        get() = missions.count { it.status == MissionStatus.COMPLETED }
+        get() = missions.count { it.status == MissionStatus.COMPLETED } +
+            claimableEndlessQuestCount +
+            claimableAchievementCount +
+            if (canClaimDailyStreak && hasActiveSave) 1 else 0
 
     val hasSteelHoe: Boolean get() = ownedQuantity(ItemIds.TOOL_STEEL_HOE) > 0
     val hasLargeWateringCan: Boolean get() = ownedQuantity(ItemIds.TOOL_LARGE_WATERING_CAN) > 0

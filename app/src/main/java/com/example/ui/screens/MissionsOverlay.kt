@@ -31,7 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,11 +45,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.db.AchievementEntity
 import com.example.data.db.AppLanguage
+import com.example.data.db.EndlessQuestEntity
 import com.example.data.db.MissionEntity
 import com.example.data.db.MissionStatus
+import com.example.data.db.QuestCadenceValues
+import com.example.data.db.QuestStatusValues
+import com.example.data.db.StreakStateEntity
+import com.example.domain.AchievementCatalog
+import com.example.domain.StreakRewardCalculator
 import com.example.domain.formatNumberLocalized
 import com.example.ui.controls.RightSideGameplayDrawer
+
+private enum class MissionsTab { STORY, DAILY, SEASON, BADGES }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,6 +69,14 @@ fun MissionsOverlay(
     onClaimMission: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    endlessQuests: List<EndlessQuestEntity> = emptyList(),
+    achievements: Map<String, AchievementEntity> = emptyMap(),
+    streakState: StreakStateEntity = StreakStateEntity(),
+    currentDay: Int = 1,
+    progressionStage: Int = 1,
+    onClaimEndlessQuest: (String) -> Unit = {},
+    onClaimAchievement: (String) -> Unit = {},
+    onClaimStreak: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -72,6 +93,22 @@ fun MissionsOverlay(
         )
     }
     val completedCount = missions.count { it.status == MissionStatus.COMPLETED || it.status == MissionStatus.CLAIMED }
+    var selectedTab by remember { mutableStateOf(MissionsTab.STORY) }
+    val dailyQuests = remember(endlessQuests) {
+        endlessQuests.filter { it.cadence == QuestCadenceValues.DAILY }
+    }
+    val seasonQuests = remember(endlessQuests) {
+        endlessQuests.filter {
+            it.cadence == QuestCadenceValues.WEEKLY || it.cadence == QuestCadenceValues.SEASONAL
+        }
+    }
+    val storyBadge = missions.count { it.status == MissionStatus.COMPLETED }
+    val dailyBadge = dailyQuests.count { it.status == QuestStatusValues.COMPLETED }
+    val seasonBadge = seasonQuests.count { it.status == QuestStatusValues.COMPLETED }
+    val badgesClaimable = AchievementCatalog.definitions.count { def ->
+        val entity = achievements[def.achievementId] ?: return@count false
+        AchievementCatalog.canClaimNextTier(entity, def)
+    } + if (StreakRewardCalculator.canClaimToday(streakState, currentDay)) 1 else 0
 
     RightSideGameplayDrawer(testTag = "missions_overlay", modifier = modifier) {
             Column(
@@ -139,21 +176,97 @@ fun MissionsOverlay(
                     )
                 }
 
-                if (sorted.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.missions_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val tabs = listOf(
+                        Triple(MissionsTab.STORY, R.string.missions_tab_story, storyBadge),
+                        Triple(MissionsTab.DAILY, R.string.missions_tab_daily, dailyBadge),
+                        Triple(MissionsTab.SEASON, R.string.missions_tab_weekly, seasonBadge),
+                        Triple(MissionsTab.BADGES, R.string.missions_tab_badges, badgesClaimable),
                     )
-                } else {
-                    for (mission in sorted) {
-                        MissionCard(
-                            mission = mission,
-                            isBengali = isBengali,
-                            onClaim = { onClaimMission(mission.missionId) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    for ((tab, labelRes, readyCount) in tabs) {
+                        val selected = selectedTab == tab
+                        val tag = when (tab) {
+                            MissionsTab.STORY -> "missions_tab_story"
+                            MissionsTab.DAILY -> "missions_tab_daily"
+                            MissionsTab.SEASON -> "missions_tab_season"
+                            MissionsTab.BADGES -> "missions_tab_badges"
+                        }
+                        Button(
+                            onClick = { selectedTab = tab },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag(tag),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                                contentColor = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            ),
+                        ) {
+                            val label = stringResource(labelRes)
+                            Text(
+                                text = if (readyCount > 0) "$label (${formatNumberLocalized(readyCount, isBengali)})" else label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected || readyCount > 0) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
+                }
+
+                when (selectedTab) {
+                    MissionsTab.STORY -> {
+                        if (sorted.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.missions_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            for (mission in sorted) {
+                                MissionCard(
+                                    mission = mission,
+                                    isBengali = isBengali,
+                                    onClaim = { onClaimMission(mission.missionId) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                    MissionsTab.DAILY -> EndlessQuestListSection(
+                        quests = dailyQuests,
+                        isBengali = isBengali,
+                        showCadenceBadge = false,
+                        onClaimQuest = onClaimEndlessQuest,
+                    )
+                    MissionsTab.SEASON -> EndlessQuestListSection(
+                        quests = seasonQuests,
+                        isBengali = isBengali,
+                        showCadenceBadge = true,
+                        onClaimQuest = onClaimEndlessQuest,
+                    )
+                    MissionsTab.BADGES -> BadgesAndStreakSection(
+                        streakState = streakState,
+                        currentDay = currentDay,
+                        progressionStage = progressionStage,
+                        achievements = achievements,
+                        isBengali = isBengali,
+                        onClaimStreak = onClaimStreak,
+                        onClaimAchievement = onClaimAchievement,
+                    )
                 }
             }
     }

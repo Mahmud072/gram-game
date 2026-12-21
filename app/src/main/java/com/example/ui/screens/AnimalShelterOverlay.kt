@@ -51,6 +51,7 @@ import com.example.data.db.AnimalEntity
 import com.example.data.db.AnimalType
 import com.example.data.db.AppLanguage
 import com.example.data.db.BuildingEntity
+import com.example.data.db.BuildingProgressionEntity
 import com.example.data.db.ConstructionStatus
 import com.example.domain.BuildingIds
 import com.example.domain.HomesteadCatalog
@@ -77,6 +78,9 @@ fun AnimalShelterOverlay(
     onUpgradeOrBuild: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    progression: BuildingProgressionEntity? = null,
+    onExpand: (() -> Unit)? = null,
+    onAscendPrestige: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -189,6 +193,9 @@ fun AnimalShelterOverlay(
                         ownedQuantity = ownedQuantity,
                         language = language,
                         onUpgrade = onUpgradeOrBuild,
+                        progression = progression,
+                        onExpand = onExpand,
+                        onAscendPrestige = onAscendPrestige,
                     )
                 } else {
                     val hungryCount = animals.count { LivestockGrowthEngine.canFeed(it, nowGameMinute) }
@@ -325,6 +332,9 @@ fun AnimalShelterOverlay(
                         ownedQuantity = ownedQuantity,
                         language = language,
                         onUpgrade = onUpgradeOrBuild,
+                        progression = progression,
+                        onExpand = onExpand,
+                        onAscendPrestige = onAscendPrestige,
                     )
                 }
             }

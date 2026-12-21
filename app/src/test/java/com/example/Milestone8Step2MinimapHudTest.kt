@@ -266,7 +266,7 @@ class Milestone8Step2MinimapHudTest {
 
     @Test
     fun roomV6PersistsActiveWaypointAndShowMinimapWithoutSchemaBump() = runTest {
-        assertEquals(6, AmarGramDatabase.SCHEMA_VERSION)
+        assertEquals(7, AmarGramDatabase.SCHEMA_VERSION)
         val dbName = "amar_gram_step2_persistence_test.db"
         app.deleteDatabase(dbName)
         val db = Room.databaseBuilder(app, AmarGramDatabase::class.java, dbName)

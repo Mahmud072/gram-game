@@ -33,8 +33,9 @@ object VillageCollision {
         desiredZ: Float,
         radius: Float = VillageConstants.PLAYER_RADIUS,
         colliders: List<AabbCollider> = VillageLayout.staticColliders,
+        maxBound: Float = VillageConstants.PLAYABLE_HALF_BOUND,
     ): ResolvedPosition2D {
-        val bound = VillageConstants.PLAYABLE_HALF_BOUND
+        val bound = maxBound
         var x = desiredX.coerceIn(-bound, bound)
         var z = desiredZ.coerceIn(-bound, bound)
 

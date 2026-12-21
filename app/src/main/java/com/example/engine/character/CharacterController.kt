@@ -4,8 +4,11 @@ import com.example.data.db.CameraMode
 import com.example.domain.CharacterActionAnim
 import com.example.domain.InteractableZone
 import com.example.domain.VillageConstants
+import com.example.domain.ZoneIds
 import com.example.engine.input.TouchInputState
 import com.example.engine.world.AabbCollider
+import com.example.engine.world.ChunkStreamingEngine
+import com.example.engine.world.ResolvedPosition2D
 import com.example.engine.world.VillageCollision
 import com.example.engine.world.VillageLayout
 import com.example.engine.world.VillageTerrainMath
@@ -68,10 +71,23 @@ class CharacterController {
     private var activeActionDuration: Float = 0.36f
     private var lastFootstepHalfCycle: Int = 0
 
-    fun teleport(x: Float, y: Float, z: Float, yawDeg: Float) {
-        posX = x.coerceIn(-VillageConstants.PLAYABLE_HALF_BOUND, VillageConstants.PLAYABLE_HALF_BOUND)
-        posZ = z.coerceIn(-VillageConstants.PLAYABLE_HALF_BOUND, VillageConstants.PLAYABLE_HALF_BOUND)
-        val ground = VillageTerrainMath.getWalkableHeight(posX, posZ)
+    fun teleport(
+        x: Float,
+        y: Float,
+        z: Float,
+        yawDeg: Float,
+        unlockedZoneIds: Set<String> = setOf(ZoneIds.CORE_VILLAGE),
+    ) {
+        val clamped = ChunkStreamingEngine.clampToUnlockedWorld(
+            prevX = 0f,
+            prevZ = 0f,
+            desiredX = x,
+            desiredZ = z,
+            unlockedZones = unlockedZoneIds,
+        )
+        posX = clamped.x
+        posZ = clamped.z
+        val ground = VillageTerrainMath.getWalkableHeight4x(posX, posZ)
         posY = if (y.isFinite() && y >= ground - 0.1f && y < ground + 8f) y else ground
         yawDegrees = ((yawDeg % 360f) + 360f) % 360f
         velX = 0f
@@ -130,7 +146,7 @@ class CharacterController {
         if (moved) {
             posX = resolved.x
             posZ = resolved.z
-            val ground = VillageTerrainMath.getWalkableHeight(posX, posZ)
+            val ground = VillageTerrainMath.getWalkableHeight4x(posX, posZ)
             if (isGrounded || posY < ground) {
                 posY = ground
             }
@@ -148,6 +164,7 @@ class CharacterController {
         cameraMode: CameraMode,
         canMove: Boolean,
         colliders: List<AabbCollider> = VillageLayout.staticColliders,
+        unlockedZoneIds: Set<String> = setOf(ZoneIds.CORE_VILLAGE),
         onFootstep: () -> Unit = {},
     ): CharacterAnimState {
         val clampedDt = dt.coerceIn(0.001f, 0.05f)
@@ -174,12 +191,14 @@ class CharacterController {
         isRunning = sprintActive
         val maxSpeed = if (sprintActive) VillageConstants.RUN_SPEED_MPS else VillageConstants.WALK_SPEED_MPS
 
-        // Camera-relative basis in right-handed Y-up (forward = (sin yaw, 0, cos yaw), right = (cos yaw, 0, -sin yaw))
+        // Camera-relative basis in right-handed Y-up:
+        // forward = (sin yaw, 0, cos yaw)
+        // screen-right = forward x up = (-cos yaw, 0, sin yaw)
         val camRad = cameraYawDegrees * DEG_TO_RAD
         val fwdX = sin(camRad)
         val fwdZ = cos(camRad)
-        val rightX = cos(camRad)
-        val rightZ = -sin(camRad)
+        val rightX = -cos(camRad)
+        val rightZ = sin(camRad)
 
         val targetVx = (fwdX * dirInY + rightX * dirInX) * maxSpeed * normalizedMag
         val targetVz = (fwdZ * dirInY + rightZ * dirInX) * maxSpeed * normalizedMag
@@ -195,16 +214,34 @@ class CharacterController {
             input.consumeJump()
         }
 
-        // Integrate horizontal displacement + sliding collision
+        // Integrate horizontal displacement + sliding collision + 4x unlocked zone boundary
         val prevX = posX
         val prevZ = posZ
-        val resolved = VillageCollision.resolvePlayerPosition(
+        val desiredX = posX + velX * clampedDt
+        val desiredZ = posZ + velZ * clampedDt
+        val zoneClamped = ChunkStreamingEngine.clampToUnlockedWorld(
             prevX = prevX,
             prevZ = prevZ,
-            desiredX = posX + velX * clampedDt,
-            desiredZ = posZ + velZ * clampedDt,
-            colliders = colliders,
+            desiredX = desiredX,
+            desiredZ = desiredZ,
+            unlockedZones = unlockedZoneIds,
         )
+        val expandedLimit = if (unlockedZoneIds.size > 1) {
+            ChunkStreamingEngine.PLAYABLE_HALF_4X
+        } else {
+            VillageConstants.PLAYABLE_HALF_BOUND
+        }
+        val resolved = if (expandedLimit > VillageConstants.PLAYABLE_HALF_BOUND) {
+            resolveExpandedColliderSlide(prevX, prevZ, zoneClamped.x, zoneClamped.z, colliders, unlockedZoneIds)
+        } else {
+            VillageCollision.resolvePlayerPosition(
+                prevX = prevX,
+                prevZ = prevZ,
+                desiredX = zoneClamped.x,
+                desiredZ = zoneClamped.z,
+                colliders = colliders,
+            )
+        }
         val actualDx = resolved.x - prevX
         val actualDz = resolved.z - prevZ
         val actualHorizDist = hypot(actualDx, actualDz)
@@ -214,10 +251,10 @@ class CharacterController {
             isDirty = true
         }
 
-        // Integrate vertical motion & terrain/bridge grounding
+        // Integrate vertical motion & 4x terrain/bridge grounding
         velY += VillageConstants.GRAVITY_MPS2 * clampedDt
         posY += velY * clampedDt
-        val groundY = VillageTerrainMath.getWalkableHeight(posX, posZ)
+        val groundY = VillageTerrainMath.getWalkableHeight4x(posX, posZ)
         if (posY <= groundY + if (isGrounded && velY <= 0f) 0.22f else 0f) {
             posY = groundY
             velY = 0f
@@ -281,6 +318,31 @@ class CharacterController {
             }
         }
         return best
+    }
+
+    private fun resolveExpandedColliderSlide(
+        prevX: Float,
+        prevZ: Float,
+        desiredX: Float,
+        desiredZ: Float,
+        colliders: List<AabbCollider>,
+        unlockedZoneIds: Set<String>,
+    ): ResolvedPosition2D {
+        val collided = VillageCollision.resolvePlayerPosition(
+            prevX = prevX,
+            prevZ = prevZ,
+            desiredX = desiredX,
+            desiredZ = desiredZ,
+            colliders = colliders,
+            maxBound = ChunkStreamingEngine.PLAYABLE_HALF_4X,
+        )
+        return ChunkStreamingEngine.clampToUnlockedWorld(
+            prevX = prevX,
+            prevZ = prevZ,
+            desiredX = collided.x,
+            desiredZ = collided.z,
+            unlockedZones = unlockedZoneIds,
+        )
     }
 
     private fun lerpAngle(current: Float, target: Float, t: Float): Float {
