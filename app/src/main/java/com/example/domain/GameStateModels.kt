@@ -24,6 +24,7 @@ import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
 import com.example.data.db.WorldEntity
 import com.example.data.db.ZoneUnlockEntity
+import com.example.data.repository.ExpansionUiSnapshot
 import kotlin.math.ceil
 
 object VillageConstants {
@@ -406,6 +407,7 @@ sealed interface UiToast {
     data class ZoneRequiresHouseLevel(val zoneId: String, val requiredLevel: Int) : UiToast
     data object ZoneAlreadyUnlocked : UiToast
     data object ClinicRestored : UiToast
+    data class ExpansionFeedback(val key: String) : UiToast
     data object InvalidAction : UiToast
 }
 
@@ -448,6 +450,7 @@ data class GameUiState(
     val achievements: Map<String, AchievementEntity> = emptyMap(),
     val streakState: StreakStateEntity = StreakStateEntity(),
     val settings: GameSettingsEntity = GameSettingsEntity(),
+    val smartCleanHud: Boolean = true,
     val bike: VehicleStateEntity = VehicleStateEntity(),
     val hud: SimulationHudSnapshot = SimulationHudSnapshot(),
     val floatingPopups: List<FloatingPopup> = emptyList(),
@@ -471,6 +474,8 @@ data class GameUiState(
     val lastGiftFeedback: GiftFeedbackState? = null,
     val customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     val importingCharacterSlotId: String? = null,
+    val expansion: ExpansionUiSnapshot = ExpansionUiSnapshot(),
+    val isExpansionHubOpen: Boolean = false,
     val toast: UiToast? = null,
     val toastCounter: Int = 0,
 ) {

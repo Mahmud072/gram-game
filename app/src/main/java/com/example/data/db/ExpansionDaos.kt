@@ -7,109 +7,178 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ZoneUnlockDao {
-    @Query("SELECT * FROM zone_unlocks ORDER BY costTaka ASC, zoneId ASC")
-    fun observeAll(): Flow<List<ZoneUnlockEntity>>
+interface PlayerXpDao {
+    @Query("SELECT * FROM player_xp WHERE id = 1 LIMIT 1")
+    fun observeXp(): Flow<PlayerXpEntity?>
 
-    @Query("SELECT * FROM zone_unlocks ORDER BY costTaka ASC, zoneId ASC")
-    suspend fun getAll(): List<ZoneUnlockEntity>
-
-    @Query("SELECT * FROM zone_unlocks WHERE zoneId = :zoneId LIMIT 1")
-    suspend fun getZone(zoneId: String): ZoneUnlockEntity?
+    @Query("SELECT * FROM player_xp WHERE id = 1 LIMIT 1")
+    suspend fun getXp(): PlayerXpEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(zone: ZoneUnlockEntity)
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnoreAll(zones: List<ZoneUnlockEntity>)
-
-    @Query("DELETE FROM zone_unlocks")
-    suspend fun clearAll()
+    suspend fun upsert(xp: PlayerXpEntity)
 }
 
 @Dao
-interface BuildingProgressionDao {
-    @Query("SELECT * FROM building_progression ORDER BY buildingId ASC")
-    fun observeAll(): Flow<List<BuildingProgressionEntity>>
+interface OrchardTreeDao {
+    @Query("SELECT * FROM orchard_trees ORDER BY treeId ASC")
+    fun observeTrees(): Flow<List<OrchardTreeEntity>>
 
-    @Query("SELECT * FROM building_progression ORDER BY buildingId ASC")
-    suspend fun getAll(): List<BuildingProgressionEntity>
+    @Query("SELECT * FROM orchard_trees ORDER BY treeId ASC")
+    suspend fun getTrees(): List<OrchardTreeEntity>
 
-    @Query("SELECT * FROM building_progression WHERE buildingId = :buildingId LIMIT 1")
-    suspend fun getByBuildingId(buildingId: String): BuildingProgressionEntity?
+    @Query("SELECT * FROM orchard_trees WHERE treeId = :treeId LIMIT 1")
+    suspend fun getTree(treeId: String): OrchardTreeEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(progression: BuildingProgressionEntity)
+    suspend fun upsert(tree: OrchardTreeEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnoreAll(items: List<BuildingProgressionEntity>)
-
-    @Query("DELETE FROM building_progression")
-    suspend fun clearAll()
+    suspend fun insertAllIgnore(trees: List<OrchardTreeEntity>)
 }
 
 @Dao
-interface EndlessQuestDao {
-    @Query("SELECT * FROM endless_quests ORDER BY cadence ASC, sortOrder ASC")
-    fun observeAll(): Flow<List<EndlessQuestEntity>>
+interface FactoryJobDao {
+    @Query("SELECT * FROM factory_jobs WHERE status != 'COLLECTED' ORDER BY jobId DESC")
+    fun observeActiveJobs(): Flow<List<FactoryJobEntity>>
 
-    @Query("SELECT * FROM endless_quests ORDER BY cadence ASC, sortOrder ASC")
-    suspend fun getAll(): List<EndlessQuestEntity>
+    @Query("SELECT * FROM factory_jobs WHERE status != 'COLLECTED' ORDER BY jobId ASC")
+    suspend fun getActiveJobs(): List<FactoryJobEntity>
 
-    @Query("SELECT * FROM endless_quests WHERE questId = :questId LIMIT 1")
-    suspend fun getById(questId: String): EndlessQuestEntity?
-
-    @Query("SELECT * FROM endless_quests WHERE cadence = :cadence ORDER BY sortOrder ASC")
-    suspend fun getByCadence(cadence: String): List<EndlessQuestEntity>
-
-    @Query("DELETE FROM endless_quests WHERE cadence = :cadence AND cycleDay != :cycleDay")
-    suspend fun deleteStaleForCadence(cadence: String, cycleDay: Int)
+    @Query("SELECT * FROM factory_jobs WHERE jobId = :jobId LIMIT 1")
+    suspend fun getJob(jobId: Long): FactoryJobEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(quest: EndlessQuestEntity)
+    suspend fun upsert(job: FactoryJobEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(quests: List<EndlessQuestEntity>)
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnoreAll(quests: List<EndlessQuestEntity>)
-
-    @Query("DELETE FROM endless_quests")
-    suspend fun clearAll()
+    @Query("DELETE FROM factory_jobs WHERE status = 'COLLECTED'")
+    suspend fun clearCollected()
 }
 
 @Dao
-interface AchievementDao {
-    @Query("SELECT * FROM achievements ORDER BY achievementId ASC")
-    fun observeAll(): Flow<List<AchievementEntity>>
+interface StorageItemDao {
+    @Query("SELECT * FROM storage_items WHERE quantity > 0 ORDER BY itemId ASC")
+    fun observeItems(): Flow<List<StorageItemEntity>>
 
-    @Query("SELECT * FROM achievements ORDER BY achievementId ASC")
-    suspend fun getAll(): List<AchievementEntity>
+    @Query("SELECT * FROM storage_items WHERE itemId = :itemId LIMIT 1")
+    suspend fun getItem(itemId: String): StorageItemEntity?
 
-    @Query("SELECT * FROM achievements WHERE achievementId = :achievementId LIMIT 1")
-    suspend fun getById(achievementId: String): AchievementEntity?
+    @Query("SELECT * FROM storage_items WHERE quantity > 0")
+    suspend fun getAllItems(): List<StorageItemEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(achievement: AchievementEntity)
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnoreAll(items: List<AchievementEntity>)
-
-    @Query("DELETE FROM achievements")
-    suspend fun clearAll()
+    suspend fun upsert(item: StorageItemEntity)
 }
 
 @Dao
-interface StreakStateDao {
-    @Query("SELECT * FROM streak_state WHERE streakId = 1 LIMIT 1")
-    fun observeStreak(): Flow<StreakStateEntity?>
+interface WorkerDao {
+    @Query("SELECT * FROM workers ORDER BY dailyWageTaka ASC, workerId ASC")
+    fun observeWorkers(): Flow<List<WorkerEntity>>
 
-    @Query("SELECT * FROM streak_state WHERE streakId = 1 LIMIT 1")
-    suspend fun getStreak(): StreakStateEntity?
+    @Query("SELECT * FROM workers ORDER BY dailyWageTaka ASC, workerId ASC")
+    suspend fun getWorkers(): List<WorkerEntity>
+
+    @Query("SELECT * FROM workers WHERE workerId = :workerId LIMIT 1")
+    suspend fun getWorker(workerId: String): WorkerEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(state: StreakStateEntity)
+    suspend fun upsert(worker: WorkerEntity)
 
-    @Query("DELETE FROM streak_state")
-    suspend fun clearAll()
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(workers: List<WorkerEntity>)
+}
+
+@Dao
+interface FleetVehicleDao {
+    @Query("SELECT * FROM fleet_vehicles ORDER BY vehicleId ASC")
+    fun observeVehicles(): Flow<List<FleetVehicleEntity>>
+
+    @Query("SELECT * FROM fleet_vehicles ORDER BY vehicleId ASC")
+    suspend fun getVehicles(): List<FleetVehicleEntity>
+
+    @Query("SELECT * FROM fleet_vehicles WHERE vehicleId = :vehicleId LIMIT 1")
+    suspend fun getVehicle(vehicleId: String): FleetVehicleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(vehicle: FleetVehicleEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(vehicles: List<FleetVehicleEntity>)
+}
+
+@Dao
+interface HatcheryPondDao {
+    @Query("SELECT * FROM hatchery_ponds ORDER BY pondId ASC")
+    fun observePonds(): Flow<List<HatcheryPondEntity>>
+
+    @Query("SELECT * FROM hatchery_ponds ORDER BY pondId ASC")
+    suspend fun getPonds(): List<HatcheryPondEntity>
+
+    @Query("SELECT * FROM hatchery_ponds WHERE pondId = :pondId LIMIT 1")
+    suspend fun getPond(pondId: String): HatcheryPondEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(pond: HatcheryPondEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(ponds: List<HatcheryPondEntity>)
+}
+
+@Dao
+interface FurnitureItemDao {
+    @Query("SELECT * FROM furniture_items WHERE isPlaced = 1 ORDER BY instanceId ASC")
+    fun observePlacedFurniture(): Flow<List<FurnitureItemEntity>>
+
+    @Query("SELECT * FROM furniture_items WHERE isPlaced = 1 ORDER BY instanceId ASC")
+    suspend fun getPlacedFurniture(): List<FurnitureItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FurnitureItemEntity): Long
+
+    @Query("DELETE FROM furniture_items WHERE instanceId = :instanceId")
+    suspend fun deleteById(instanceId: Long)
+
+    @Query("DELETE FROM furniture_items WHERE zone = :zone")
+    suspend fun clearZone(zone: String)
+}
+
+@Dao
+interface BankAccountDao {
+    @Query("SELECT * FROM bank_account WHERE accountId = 1 LIMIT 1")
+    fun observeAccount(): Flow<BankAccountEntity?>
+
+    @Query("SELECT * FROM bank_account WHERE accountId = 1 LIMIT 1")
+    suspend fun getAccount(): BankAccountEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(account: BankAccountEntity)
+}
+
+@Dao
+interface DistrictSectorDao {
+    @Query("SELECT * FROM district_sectors ORDER BY requiredPlayerLevel ASC, sectorId ASC")
+    fun observeSectors(): Flow<List<DistrictSectorEntity>>
+
+    @Query("SELECT * FROM district_sectors ORDER BY requiredPlayerLevel ASC, sectorId ASC")
+    suspend fun getSectors(): List<DistrictSectorEntity>
+
+    @Query("SELECT * FROM district_sectors WHERE sectorId = :sectorId LIMIT 1")
+    suspend fun getSector(sectorId: String): DistrictSectorEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(sector: DistrictSectorEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(sectors: List<DistrictSectorEntity>)
+}
+
+@Dao
+interface ExpansionMetaDao {
+    @Query("SELECT * FROM expansion_meta")
+    fun observeAll(): Flow<List<ExpansionMetaEntity>>
+
+    @Query("SELECT metaValue FROM expansion_meta WHERE metaKey = :key LIMIT 1")
+    suspend fun getValue(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: ExpansionMetaEntity)
 }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
@@ -108,7 +109,21 @@ fun HudTopBar(
     modifier: Modifier = Modifier,
     hasPhoneAlert: Boolean = false,
     onToggleSmartphone: () -> Unit = {},
+    smartCleanHud: Boolean = true,
+    isMenuExpanded: Boolean = false,
+    onToggleMenu: () -> Unit = {},
+    onDismissMenu: () -> Unit = {},
+    playerLevel: Int = 1,
+    xpProgressFraction: Float = 0f,
+    onOpenExpansionHub: () -> Unit = {},
 ) {
+    val colors = MaterialTheme.colorScheme
+    val lowEnergy = energyCondition < SmartHudDefaults.LOW_ENERGY_THRESHOLD
+    val lowFuel = hud.isRidingBike && hud.fuelPercent < SmartHudDefaults.LOW_FUEL_THRESHOLD_PCT
+    val hasMenuAlert = claimableMissionCount > 0 ||
+        hasPhoneAlert ||
+        readyWaypointIds.isNotEmpty() ||
+        SeasonCalendar.isHaatDay(hud.currentDay)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -159,7 +174,20 @@ fun HudTopBar(
                 moneyTaka = moneyTaka,
                 energyCondition = energyCondition,
                 isBengali = isBengali,
+                minimal = smartCleanHud,
+                xpProgressFraction = xpProgressFraction,
+                showXpHairline = smartCleanHud,
             )
+            AnimatedVisibility(
+                visible = smartCleanHud && (lowEnergy || lowFuel),
+                enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(150)) + shrinkVertically(tween(150)),
+            ) {
+                HudCriticalWarningPill(
+                    lowEnergy = lowEnergy,
+                    lowFuel = lowFuel,
+                )
+            }
             AnimatedVisibility(
                 visible = activeWaypoint != null,
                 enter = fadeIn(tween(200)) + expandVertically(tween(200)),
@@ -176,21 +204,105 @@ fun HudTopBar(
             }
         }
 
-        // Right cluster: FPS pill + primary HUD actions
-        HudTopActionButtons(
-            fpsEstimate = hud.fpsEstimate,
-            isRidingBike = hud.isRidingBike,
-            activeCameraMode = hud.activeCameraMode,
-            claimableMissionCount = claimableMissionCount,
-            isBengali = isBengali,
-            onOpenPhotoMode = onOpenPhotoMode,
-            onOpenMissions = onOpenMissions,
-            onOpenInventory = onOpenInventory,
-            onSwitchCamera = onSwitchCamera,
-            onPause = onPause,
-            hasPhoneAlert = hasPhoneAlert,
-            onToggleSmartphone = onToggleSmartphone,
-        )
+        // Right cluster: Smart Clean compact Menu+Pause (+ slide-down tray) or Classic full row
+        if (smartCleanHud) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(modifier = Modifier.size(48.dp)) {
+                        HudGlassCircleButton(
+                            icon = if (isMenuExpanded) Icons.Default.Close else Icons.Default.Apps,
+                            contentDesc = stringResource(R.string.cd_hud_menu_toggle),
+                            testTagName = "hud_menu_button",
+                            iconTint = if (isMenuExpanded || hasMenuAlert) colors.tertiary else colors.onSurface,
+                            borderColor = if (isMenuExpanded || hasMenuAlert) {
+                                colors.tertiary.copy(alpha = 0.85f)
+                            } else {
+                                colors.outline.copy(alpha = 0.62f)
+                            },
+                            onClick = onToggleMenu,
+                        )
+                        if (!isMenuExpanded && claimableMissionCount > 0) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(20.dp)
+                                    .testTag("hud_menu_alert_badge"),
+                                shape = CircleShape,
+                                color = colors.tertiary,
+                                border = BorderStroke(1.dp, colors.surface),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = formatNumberLocalized(claimableMissionCount.coerceAtMost(9), isBengali),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.onTertiary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        } else if (!isMenuExpanded && hasMenuAlert) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 4.dp, end = 4.dp)
+                                    .size(10.dp)
+                                    .testTag("hud_menu_alert_dot"),
+                                shape = CircleShape,
+                                color = colors.tertiary,
+                                border = BorderStroke(1.dp, colors.surface),
+                            ) {}
+                        }
+                    }
+                    HudGlassCircleButton(
+                        icon = Icons.Default.Pause,
+                        contentDesc = stringResource(R.string.cd_pause),
+                        testTagName = "pause_button",
+                        iconTint = colors.onSurface,
+                        borderColor = colors.outline.copy(alpha = 0.60f),
+                        iconSizeDp = 24,
+                        onClick = onPause,
+                    )
+                }
+
+                HudExpandableMenuTray(
+                    visible = isMenuExpanded,
+                    hud = hud,
+                    claimableMissionCount = claimableMissionCount,
+                    hasPhoneAlert = hasPhoneAlert,
+                    isBengali = isBengali,
+                    onDismiss = onDismissMenu,
+                    onToggleSmartphone = onToggleSmartphone,
+                    onOpenMissions = onOpenMissions,
+                    onOpenInventory = onOpenInventory,
+                    onOpenPhotoMode = onOpenPhotoMode,
+                    onSwitchCamera = onSwitchCamera,
+                    playerLevel = playerLevel,
+                    onOpenExpansionHub = onOpenExpansionHub,
+                )
+            }
+        } else {
+            HudTopActionButtons(
+                fpsEstimate = hud.fpsEstimate,
+                isRidingBike = hud.isRidingBike,
+                activeCameraMode = hud.activeCameraMode,
+                claimableMissionCount = claimableMissionCount,
+                isBengali = isBengali,
+                onOpenPhotoMode = onOpenPhotoMode,
+                onOpenMissions = onOpenMissions,
+                onOpenInventory = onOpenInventory,
+                onSwitchCamera = onSwitchCamera,
+                onPause = onPause,
+                hasPhoneAlert = hasPhoneAlert,
+                onToggleSmartphone = onToggleSmartphone,
+            )
+        }
     }
 }
 
@@ -212,6 +324,9 @@ fun HudStatusPill(
     energyCondition: Int,
     isBengali: Boolean,
     modifier: Modifier = Modifier,
+    minimal: Boolean = false,
+    xpProgressFraction: Float = 0f,
+    showXpHairline: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val clampedEnergy = energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX)
@@ -234,9 +349,9 @@ fun HudStatusPill(
         ),
         shadowElevation = 6.dp,
     ) {
+        Column(modifier = Modifier.background(glassBrush)) {
         Row(
             modifier = Modifier
-                .background(glassBrush)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -309,61 +424,63 @@ fun HudStatusPill(
                     .background(colors.outlineVariant.copy(alpha = 0.70f)),
             )
 
-            // Day
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.hud_day_format,
-                        formatNumberLocalized(hud.currentDay, isBengali),
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                )
-            }
+            if (!minimal) {
+                // Day
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.hud_day_format,
+                            formatNumberLocalized(hud.currentDay, isBengali),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                    )
+                }
 
-            // Season badge
-            val season = SeasonCalendar.seasonForDay(hud.currentDay)
-            Surface(
-                modifier = Modifier.testTag("hud_season_chip"),
-                shape = RoundedCornerShape(10.dp),
-                color = colors.primaryContainer.copy(alpha = 0.85f),
-                border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.50f)),
-            ) {
-                Text(
-                    text = stringResource(seasonNameRes(season)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                )
-            }
-
-            // Optional Haat day badge
-            if (SeasonCalendar.isHaatDay(hud.currentDay)) {
+                // Season badge
+                val season = SeasonCalendar.seasonForDay(hud.currentDay)
                 Surface(
-                    modifier = Modifier.testTag("hud_haat_badge"),
+                    modifier = Modifier.testTag("hud_season_chip"),
                     shape = RoundedCornerShape(10.dp),
-                    color = colors.tertiary,
+                    color = colors.primaryContainer.copy(alpha = 0.85f),
+                    border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.50f)),
                 ) {
                     Text(
-                        text = stringResource(R.string.hud_haat_badge),
+                        text = stringResource(seasonNameRes(season)),
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.onTertiary,
-                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
+                }
+
+                // Optional Haat day badge
+                if (SeasonCalendar.isHaatDay(hud.currentDay)) {
+                    Surface(
+                        modifier = Modifier.testTag("hud_haat_badge"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.tertiary,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.hud_haat_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onTertiary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
 
@@ -386,41 +503,59 @@ fun HudStatusPill(
                 )
             }
 
-            // Weather
-            val weatherIcon = when {
-                hud.weather == WeatherType.RAINY -> Icons.Default.WaterDrop
-                hud.weather == WeatherType.CLOUDY -> Icons.Default.Cloud
-                hud.dayPeriod == DayPeriod.NIGHT -> Icons.Default.NightsStay
-                else -> Icons.Default.WbSunny
+            if (!minimal) {
+                // Weather
+                val weatherIcon = when {
+                    hud.weather == WeatherType.RAINY -> Icons.Default.WaterDrop
+                    hud.weather == WeatherType.CLOUDY -> Icons.Default.Cloud
+                    hud.dayPeriod == DayPeriod.NIGHT -> Icons.Default.NightsStay
+                    else -> Icons.Default.WbSunny
+                }
+                val weatherTint = when (hud.weather) {
+                    WeatherType.RAINY -> colors.onPrimaryContainer
+                    WeatherType.CLOUDY -> colors.onSurfaceVariant
+                    WeatherType.SUNNY -> colors.tertiary
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = weatherIcon,
+                        contentDescription = stringResource(R.string.cd_weather),
+                        tint = weatherTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            when (hud.weather) {
+                                WeatherType.SUNNY -> R.string.weather_sunny
+                                WeatherType.CLOUDY -> R.string.weather_cloudy
+                                WeatherType.RAINY -> R.string.weather_rainy
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                    )
+                }
             }
-            val weatherTint = when (hud.weather) {
-                WeatherType.RAINY -> colors.onPrimaryContainer
-                WeatherType.CLOUDY -> colors.onSurfaceVariant
-                WeatherType.SUNNY -> colors.tertiary
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        }
+        if (showXpHairline) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(colors.surfaceVariant.copy(alpha = 0.50f)),
             ) {
-                Icon(
-                    imageVector = weatherIcon,
-                    contentDescription = stringResource(R.string.cd_weather),
-                    tint = weatherTint,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(
-                        when (hud.weather) {
-                            WeatherType.SUNNY -> R.string.weather_sunny
-                            WeatherType.CLOUDY -> R.string.weather_cloudy
-                            WeatherType.RAINY -> R.string.weather_rainy
-                        },
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurface,
-                    maxLines = 1,
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(xpProgressFraction.coerceIn(0f, 1f))
+                        .background(colors.tertiary),
                 )
             }
+        }
         }
     }
 }

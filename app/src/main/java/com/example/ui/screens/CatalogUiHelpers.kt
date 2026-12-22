@@ -559,7 +559,46 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
     )
     UiToast.ZoneAlreadyUnlocked -> stringResource(R.string.toast_zone_already_unlocked)
     UiToast.ClinicRestored -> stringResource(R.string.toast_clinic_restored)
+    is UiToast.ExpansionFeedback -> stringResource(expansionFeedbackRes(toast.key))
     UiToast.InvalidAction -> stringResource(R.string.toast_invalid_action)
+}
+
+@StringRes
+private fun expansionFeedbackRes(key: String): Int = when (key) {
+    "exp_toast_milestone_claimed" -> R.string.exp_toast_milestone_claimed
+    "exp_toast_orchard_planted" -> R.string.exp_toast_orchard_planted
+    "exp_toast_orchard_harvested" -> R.string.exp_toast_orchard_harvested
+    "exp_toast_factory_started" -> R.string.exp_toast_factory_started
+    "exp_toast_stored_cold" -> R.string.exp_toast_stored_cold
+    "exp_toast_factory_sold" -> R.string.exp_toast_factory_sold
+    "exp_toast_storage_sold" -> R.string.exp_toast_storage_sold
+    "exp_toast_worker_hired" -> R.string.exp_toast_worker_hired
+    "exp_toast_worker_released" -> R.string.exp_toast_worker_released
+    "exp_toast_vehicle_bought" -> R.string.exp_toast_vehicle_bought
+    "exp_toast_vehicle_upgraded" -> R.string.exp_toast_vehicle_upgraded
+    "exp_toast_vehicle_recalled" -> R.string.exp_toast_vehicle_recalled
+    "exp_toast_hatchery_stocked" -> R.string.exp_toast_hatchery_stocked
+    "exp_toast_hatchery_sold" -> R.string.exp_toast_hatchery_sold
+    "exp_toast_sector_unlocked" -> R.string.exp_toast_sector_unlocked
+    "exp_toast_furn_placed" -> R.string.exp_toast_furn_placed
+    "exp_toast_room_reset" -> R.string.exp_toast_room_reset
+    "exp_toast_bank_deposited" -> R.string.exp_toast_bank_deposited
+    "exp_toast_bank_withdrawn" -> R.string.exp_toast_bank_withdrawn
+    "exp_toast_loan_taken" -> R.string.exp_toast_loan_taken
+    "exp_toast_loan_repaid" -> R.string.exp_toast_loan_repaid
+    "exp_toast_worker_shift_done" -> R.string.exp_toast_worker_shift_done
+    "exp_err_level_locked" -> R.string.exp_err_level_locked
+    "exp_err_already_claimed" -> R.string.exp_err_already_claimed
+    "exp_err_already_unlocked" -> R.string.exp_err_already_unlocked
+    "exp_err_insufficient_taka" -> R.string.exp_err_insufficient_taka
+    "exp_err_insufficient_funds" -> R.string.exp_err_insufficient_funds
+    "exp_err_not_ready" -> R.string.exp_err_not_ready
+    "exp_err_furn_bounds" -> R.string.exp_err_furn_bounds
+    "exp_err_furn_doorway" -> R.string.exp_err_furn_doorway
+    "exp_err_furn_occupied" -> R.string.exp_err_furn_occupied
+    "exp_err_loan_denied" -> R.string.exp_err_loan_denied
+    "exp_err_no_loan" -> R.string.exp_err_no_loan
+    else -> R.string.toast_invalid_action
 }
 
 @StringRes

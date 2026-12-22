@@ -200,6 +200,8 @@ fun SettingsOverlay(
     onSfxVolumeChangeFinished: () -> Unit = {},
     onToggleHaptics: (Boolean) -> Unit = {},
     onToggleShowMinimap: (Boolean) -> Unit = {},
+    smartCleanHud: Boolean = true,
+    onToggleSmartCleanHud: (Boolean) -> Unit = {},
     customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     importingCharacterSlotId: String? = null,
     onImportCustomCharacter: (slotId: String, uri: Uri) -> Unit = { _, _ -> },
@@ -436,6 +438,29 @@ fun SettingsOverlay(
                         checked = settings.showMinimap,
                         onCheckedChange = onToggleShowMinimap,
                         modifier = Modifier.testTag("settings_show_minimap_switch"),
+                    )
+                }
+
+                // Smart Clean / Classic HUD mode toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SettingSectionLabel(stringResource(R.string.settings_smart_clean_hud))
+                        Text(
+                            text = stringResource(R.string.settings_smart_clean_hud_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = smartCleanHud,
+                        onCheckedChange = onToggleSmartCleanHud,
+                        modifier = Modifier.testTag("settings_smart_clean_hud_switch"),
                     )
                 }
 

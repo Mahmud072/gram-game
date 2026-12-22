@@ -191,6 +191,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                             if (state.overlay == OverlayScreen.PLAYING &&
                                 !state.isExpandedMapOpen &&
                                 !state.isSmartphoneOpen &&
+                                !state.isExpansionHubOpen &&
                                 state.liveFishing == null &&
                                 !state.hud.isRidingBike
                             ) {
@@ -275,6 +276,10 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onRefuelBike = viewModel::refuelBike,
                         mainHouseLevel = state.buildings.firstOrNull { it.buildingId == com.example.domain.BuildingIds.MAIN_HOUSE }?.upgradeLevel ?: 1,
                         onUnlockZone = viewModel::unlockZone,
+                        smartCleanHud = state.smartCleanHud,
+                        playerLevel = state.expansion.xpSnapshot.level,
+                        xpProgressFraction = state.expansion.xpSnapshot.progressFraction,
+                        onOpenExpansionHub = viewModel::openExpansionHub,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -298,6 +303,8 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSfxVolumeChangeFinished = viewModel::previewSfxVolume,
                         onToggleHaptics = viewModel::setHapticsEnabled,
                         onToggleShowMinimap = viewModel::setShowMinimap,
+                        smartCleanHud = state.smartCleanHud,
+                        onToggleSmartCleanHud = viewModel::setSmartCleanHud,
                         customCharacters = state.customCharacters,
                         importingCharacterSlotId = state.importingCharacterSlotId,
                         onImportCustomCharacter = viewModel::importCustomCharacter,
@@ -557,6 +564,43 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSelectBikeColor = viewModel::setBikeColor,
                         onClaimMission = viewModel::claimMission,
                         onOpenPhotoMode = viewModel::openPhotoMode,
+                    )
+                }
+
+                val showExpansionHub = state.overlay == OverlayScreen.PLAYING &&
+                    state.isExpansionHubOpen &&
+                    state.liveFishing == null
+                AnimatedVisibility(
+                    visible = showExpansionHub,
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
+                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.97f, animationSpec = tween(140)),
+                ) {
+                    ExpansionHubOverlay(
+                        snapshot = state.expansion,
+                        moneyTaka = state.moneyTaka,
+                        currentDay = state.hud.currentDay,
+                        currentGameMinute = state.hud.totalElapsedGameMinutes,
+                        playerX = state.hud.posX,
+                        playerZ = state.hud.posZ,
+                        isBengali = isBengali,
+                        onClaimMilestone = viewModel::claimRoadmapMilestone,
+                        onUnlockSector = viewModel::unlockDistrictSector,
+                        onOrchardAction = viewModel::orchardAction,
+                        onHatcheryAction = viewModel::hatcheryAction,
+                        onStartFactory = viewModel::startFactory,
+                        onCollectFactory = viewModel::collectFactory,
+                        onSellStorage = viewModel::sellStorageItem,
+                        onToggleWorker = viewModel::toggleWorker,
+                        onRunWorkerShift = viewModel::runWorkerShift,
+                        onVehicleBuyUpgrade = viewModel::buyOrUpgradeFleetVehicle,
+                        onVehicleRecall = viewModel::recallFleetVehicle,
+                        onPlaceFurniture = viewModel::placeFurniture,
+                        onResetFurniture = viewModel::resetFurnitureZone,
+                        onBankDeposit = viewModel::bankDeposit,
+                        onBankWithdraw = viewModel::bankWithdraw,
+                        onBankBorrow = viewModel::bankBorrow,
+                        onBankRepay = viewModel::bankRepay,
+                        onClose = viewModel::closeExpansionHub,
                     )
                 }
 

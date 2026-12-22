@@ -1,7 +1,17 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EventSeat
@@ -28,14 +39,22 @@ import androidx.compose.material.icons.filled.Sailing
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -134,8 +153,54 @@ fun GameplayHudOverlay(
     onStandFromBench: () -> Unit = {},
     mainHouseLevel: Int = 1,
     onUnlockZone: (String) -> Unit = {},
+    smartCleanHud: Boolean = true,
+    playerLevel: Int = 1,
+    xpProgressFraction: Float = 0f,
+    onOpenExpansionHub: () -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
+    var isMenuExpanded by remember(smartCleanHud) { mutableStateOf(false) }
+    val nearFarmOrPond = remember(
+        hud.nearbyInteractable?.type,
+        hud.targetedSubCell,
+        hud.canCastFishingRod,
+    ) {
+        isNearFarmOrPondContext(hud)
+    }
+    val hasCriticalWarning = isCriticalVitalWarning(energyCondition = energyCondition, hud = hud)
+    val hasGatePrompt = hud.nearbyLockedGateZoneId != null && liveFishing == null
+    val suppressIdleFade = shouldSuppressIdleFade(
+        smartCleanHud = smartCleanHud,
+        isFishing = liveFishing != null,
+        isRidingBike = hud.isRidingBike,
+        isBoating = hud.isBoating,
+        hasGatePrompt = hasGatePrompt,
+        hasCriticalWarning = hasCriticalWarning,
+        isMenuExpanded = isMenuExpanded,
+    )
+    val smartHud = rememberSmartHudState(
+        smartCleanHud = smartCleanHud,
+        nearFarmOrPond = nearFarmOrPond,
+        suppressIdleFade = suppressIdleFade,
+    )
+    val controlAlpha by animateFloatAsState(
+        targetValue = if (smartHud.isIdleDimmed && !suppressIdleFade) {
+            SmartHudDefaults.IDLE_GHOST_ALPHA
+        } else {
+            SmartHudDefaults.ACTIVE_ALPHA
+        },
+        animationSpec = tween(
+            durationMillis = if (smartHud.isIdleDimmed) {
+                SmartHudDefaults.IDLE_FADE_MS
+            } else {
+                SmartHudDefaults.WAKE_FADE_MS
+            },
+        ),
+        label = "hud_controls_idle_alpha",
+    )
+    BackHandler(enabled = isMenuExpanded) {
+        isMenuExpanded = false
+    }
     val chickenBuilt = remember(buildings) {
         buildings.firstOrNull { it.buildingId == BuildingIds.CHICKEN_SHELTER }
             ?.constructionStatus == ConstructionStatus.BUILT
@@ -194,6 +259,19 @@ fun GameplayHudOverlay(
             )
         }
 
+        // Non-consuming outside-tap catcher to auto-collapse the expandable HUD menu tray
+        if (isMenuExpanded && liveFishing == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { isMenuExpanded = false },
+                    ),
+            )
+        }
+
         // Safe-area anchored HUD chrome
         Box(
             modifier = Modifier
@@ -214,29 +292,62 @@ fun GameplayHudOverlay(
                     readyWaypointIds = readyWaypointIds,
                     chickenBuilt = chickenBuilt,
                     cowBuilt = cowBuilt,
-                    onOpenExpandedMap = onOpenExpandedMap,
+                    onOpenExpandedMap = {
+                        isMenuExpanded = false
+                        onOpenExpandedMap()
+                    },
                     onClearWaypoint = onClearWaypoint,
                     onOpenPhotoMode = onOpenPhotoMode,
                     onOpenMissions = onOpenMissions,
                     onOpenInventory = onOpenInventory,
                     onSwitchCamera = onSwitchCamera,
-                    onPause = onPause,
+                    onPause = {
+                        isMenuExpanded = false
+                        onPause()
+                    },
                     modifier = Modifier.align(Alignment.TopCenter),
                     hasPhoneAlert = claimableMissionCount > 0 || readyWaypointIds.isNotEmpty(),
                     onToggleSmartphone = onToggleSmartphone,
+                    smartCleanHud = smartCleanHud,
+                    isMenuExpanded = isMenuExpanded,
+                    onToggleMenu = {
+                        smartHud.wakeControls()
+                        isMenuExpanded = !isMenuExpanded
+                    },
+                    onDismissMenu = { isMenuExpanded = false },
+                    playerLevel = playerLevel,
+                    xpProgressFraction = xpProgressFraction,
+                    onOpenExpansionHub = {
+                        isMenuExpanded = false
+                        onOpenExpansionHub()
+                    },
                 )
             }
 
-            // Bottom-left: Virtual Joystick (hidden only when riding the bike with left/right steer buttons)
+            // Bottom-left: Virtual Joystick (auto-fades smoothly when idle; non-consuming initial pass wakes & closes menu)
             if (!(hud.isRidingBike && bikeSteeringMode == BikeSteeringMode.BUTTONS)) {
                 val dimJoystick = liveFishing != null && liveFishing.phase != LiveFishingPhase.AIMING
+                val currentMenuExpanded by rememberUpdatedState(isMenuExpanded)
                 VirtualJoystick(
                     inputState = inputState,
                     contentDescriptionText = stringResource(R.string.cd_joystick),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 8.dp, bottom = 6.dp)
-                        .alpha(if (dimJoystick) 0.28f else 1f),
+                        .pointerInput(smartHud) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { it.pressed }) {
+                                        smartHud.wakeControls()
+                                        if (currentMenuExpanded) isMenuExpanded = false
+                                    }
+                                }
+                            }
+                        }
+                        .graphicsLayer {
+                            alpha = if (dimJoystick) 0.28f else controlAlpha
+                        },
                 )
             }
 
@@ -271,21 +382,73 @@ fun GameplayHudOverlay(
                 return@Box
             }
 
-            // Bottom-center: 7-slot scrollable toolbelt (hidden while steering the dingi boat)
+            // Bottom-center: Context-aware 7-slot toolbelt (auto-shows near farmland/pond with hysteresis, or via peek icon)
             if (!hud.isBoating) {
-                ToolbeltBar(
-                    selectedToolId = selectedToolId,
-                    selectedSeedCrop = selectedSeedCrop,
-                    inventory = inventory,
-                    hasSteelHoe = hasSteelHoe,
-                    hasLargeWateringCan = hasLargeWateringCan,
-                    isBengali = isBengali,
-                    onSelectTool = onSelectTool,
-                    onCycleSeedCrop = onCycleSeedCrop,
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 164.dp, end = 150.dp, bottom = 6.dp),
-                )
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    AnimatedVisibility(
+                        visible = smartHud.effectiveToolbeltVisible,
+                        enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 },
+                        exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 2 },
+                    ) {
+                        ToolbeltBar(
+                            selectedToolId = selectedToolId,
+                            selectedSeedCrop = selectedSeedCrop,
+                            inventory = inventory,
+                            hasSteelHoe = hasSteelHoe,
+                            hasLargeWateringCan = hasLargeWateringCan,
+                            isBengali = isBengali,
+                            onSelectTool = { toolId ->
+                                smartHud.wakeControls()
+                                onSelectTool(toolId)
+                            },
+                            onCycleSeedCrop = {
+                                smartHud.wakeControls()
+                                onCycleSeedCrop()
+                            },
+                            modifier = Modifier.pointerInput(smartHud) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.changes.any { it.pressed }) {
+                                            smartHud.wakeControls()
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = smartCleanHud && !smartHud.effectiveToolbeltVisible,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140)),
+                    ) {
+                        Surface(
+                            onClick = { smartHud.peekToolbelt() },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .graphicsLayer { alpha = controlAlpha }
+                                .testTag("toolbelt_peek_button"),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                            shadowElevation = 3.dp,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Agriculture,
+                                    contentDescription = stringResource(R.string.cd_toolbelt_peek),
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Bottom-right: Jump, Run, Camera Switch, TPS Zoom, Contextual Interact (+ Details chip)
@@ -555,7 +718,18 @@ fun GameplayHudOverlay(
                 onInteract = primaryAction,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = 6.dp),
+                    .padding(end = 4.dp, bottom = 6.dp)
+                    .pointerInput(smartHud) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.any { it.pressed }) {
+                                    smartHud.wakeControls()
+                                }
+                            }
+                        }
+                    }
+                    .graphicsLayer { alpha = controlAlpha },
             )
         }
 

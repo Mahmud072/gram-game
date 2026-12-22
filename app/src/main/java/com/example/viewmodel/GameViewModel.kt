@@ -33,8 +33,12 @@ import com.example.data.repository.AchievementClaimResult
 import com.example.data.repository.CookingResult
 import com.example.data.repository.CustomCharacterRepository
 import com.example.data.repository.EatFoodResult
+import com.example.data.repository.ExpansionOpResult
+import com.example.data.repository.ExpansionRepository
 import com.example.data.repository.ExpansionResult
 import com.example.data.repository.GameRepository
+import com.example.data.repository.HudPreferenceStore
+import com.example.data.repository.PreMigrationBackupHelper
 import com.example.data.repository.MosqueRestResult
 import com.example.data.repository.NpcGiftResult
 import com.example.data.repository.NpcTalkResult
@@ -94,8 +98,10 @@ import com.example.domain.SubCellFarmingEngine
 import com.example.domain.TargetedSubCell
 import com.example.domain.UiToast
 import com.example.domain.VillageConstants
+import com.example.domain.FestivalWeatherCalendarEngine
 import com.example.domain.WaypointCatalog
 import com.example.domain.WaypointIds
+import com.example.domain.XpRewards
 import com.example.domain.formatNumberLocalized
 import com.example.engine.character.MotorbikeController
 import com.example.engine.input.TouchInputState
@@ -190,6 +196,12 @@ class GameViewModel(
     val inputState = TouchInputState()
     val audioManager = VillageAudioManager(application.applicationContext)
     private val customCharacterRepo = CustomCharacterRepository(application.applicationContext)
+    private val hudPreferenceStore = HudPreferenceStore(application.applicationContext)
+    private val expansionBackupHelper = PreMigrationBackupHelper(application.applicationContext.filesDir)
+    private val expansionRepository = ExpansionRepository(
+        database = AmarGramDatabase.getInstance(application),
+        backupHelper = expansionBackupHelper,
+    )
 
     private val initialSafety = startupGuard.evaluateOnLaunch()
     private val _uiState = MutableStateFlow(
@@ -199,6 +211,7 @@ class GameViewModel(
             consecutiveStartupFailures = initialSafety.consecutiveFailures,
             lastCrashReport = initialSafety.lastCrashReport,
             showCrashBannerOnMenu = initialSafety.showCrashBannerOnMenu,
+            smartCleanHud = hudPreferenceStore.readSmartCleanHud(defaultValue = true),
         )
     )
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -236,11 +249,12 @@ class GameViewModel(
         viewModelScope.launch {
             _uiState.map { it.overlay }.distinctUntilChanged().collectLatest { overlay ->
                 val cur = _uiState.value
-                if (overlay != OverlayScreen.PLAYING && (cur.isExpandedMapOpen || cur.isSmartphoneOpen)) {
+                if (overlay != OverlayScreen.PLAYING && (cur.isExpandedMapOpen || cur.isSmartphoneOpen || cur.isExpansionHubOpen)) {
                     _uiState.update {
                         it.copy(
                             isExpandedMapOpen = false,
                             isSmartphoneOpen = false,
+                            isExpansionHubOpen = false,
                             smartphoneApp = SmartphoneApp.HOME,
                         )
                     }
@@ -336,6 +350,7 @@ class GameViewModel(
                         currentDay = existingSave.world.currentDay,
                         progressionStage = existingSave.world.progressionStage,
                     )
+                    expansionRepository.ensureSeededAndBackedUp(existingSave.world.currentDay)
                     dispatchEngine(EngineCommand.LoadSnapshot(existingSave, enterGameplay = false))
                 } else {
                     dispatchEngine(EngineCommand.ApplyGraphics(initialSettings.graphicsQuality))
@@ -530,6 +545,13 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("streakStateFlow", it) }
                     .collectLatest { streak ->
                         _uiState.update { it.copy(streakState = streak) }
+                    }
+            }
+            launch {
+                expansionRepository.observeSnapshot()
+                    .catch { reportDatabaseStartupError("expansionSnapshotFlow", it) }
+                    .collectLatest { exp ->
+                        _uiState.update { it.copy(expansion = exp) }
                     }
             }
         }
@@ -1367,6 +1389,7 @@ class GameViewModel(
                         emitToast(UiToast.PlotHarvested(crop, res.harvestedQuantity))
                     }
                     repository.progression.recordMetric(QuestMetricTypes.HARVEST, 1L)
+                    expansionRepository.grantXp(XpRewards.HARVEST_CROP)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 is FarmActionResult.InsufficientEnergy -> emitToast(UiToast.LowEnergy(res.required))
@@ -1428,6 +1451,7 @@ class GameViewModel(
                     emitHaptic(HapticKind.CONFIRM)
                     emitToast(UiToast.Sold(itemId, quantity, res.totalAmount))
                     repository.progression.recordMetric(QuestMetricTypes.SELL_GOODS, quantity.toLong())
+                    expansionRepository.grantXp(XpRewards.SELL_ORDER)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 EconomyResult.NotSellable -> emitToast(UiToast.NotSellable)
@@ -1497,6 +1521,7 @@ class GameViewModel(
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
                     emitToast(UiToast.FishCaught(res.produceQuantity))
                     repository.progression.recordMetric(QuestMetricTypes.CATCH_FISH, 1L)
+                    expansionRepository.grantXp(XpRewards.CATCH_FISH)
                     celebrateCompletedMissions(res.completedMissionIds)
                 }
                 else -> emitLivestockError(res)
@@ -2311,6 +2336,136 @@ class GameViewModel(
         _uiState.update { it.copy(isSmartphoneOpen = false, smartphoneApp = SmartphoneApp.HOME) }
     }
 
+    fun openExpansionHub() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.08f)
+        emitHaptic(HapticKind.LIGHT)
+        _uiState.update {
+            it.copy(
+                isExpansionHubOpen = true,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+            )
+        }
+        viewModelScope.launch {
+            runCatching { expansionRepository.ensureSeededAndBackedUp(currentSimDay()) }
+        }
+    }
+
+    fun closeExpansionHub() {
+        if (!_uiState.value.isExpansionHubOpen) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.95f)
+        _uiState.update { it.copy(isExpansionHubOpen = false) }
+    }
+
+    private fun currentFestivalPriceMult(): Float {
+        val day = currentSimDay()
+        val season = SeasonCalendar.seasonForDay(day)
+        return FestivalWeatherCalendarEngine.evaluate(day, season).festival.priceBonusMult
+    }
+
+    private fun emitExpansionResult(result: ExpansionOpResult) {
+        when (result) {
+            is ExpansionOpResult.Success -> {
+                audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.12f)
+                emitHaptic(if (result.xpGain > 0L || result.takaDelta > 0L) HapticKind.REWARD else HapticKind.CONFIRM)
+                emitToast(UiToast.ExpansionFeedback(result.messageKey))
+            }
+            is ExpansionOpResult.Failure -> {
+                emitHaptic(HapticKind.LIGHT)
+                emitToast(UiToast.ExpansionFeedback(result.reasonKey))
+            }
+        }
+    }
+
+    fun claimRoadmapMilestone(level: Int) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.claimRoadmapMilestone(level)) }
+    }
+
+    fun unlockDistrictSector(sectorId: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.unlockDistrictSector(sectorId, currentSimDay())) }
+    }
+
+    fun orchardAction(treeId: String) {
+        viewModelScope.launch {
+            emitExpansionResult(expansionRepository.plantOrHarvestOrchard(treeId, currentSimDay(), currentFestivalPriceMult()))
+        }
+    }
+
+    fun hatcheryAction(pondId: String) {
+        viewModelScope.launch {
+            emitExpansionResult(expansionRepository.stockOrHarvestHatchery(pondId, currentSimDay(), currentFestivalPriceMult()))
+        }
+    }
+
+    fun startFactory(recipeId: String) {
+        val (nowMin, _) = currentSimClock()
+        viewModelScope.launch { emitExpansionResult(expansionRepository.startFactoryBatch(recipeId, nowMin)) }
+    }
+
+    fun collectFactory(jobId: Long, storeCold: Boolean) {
+        val (nowMin, _) = currentSimClock()
+        viewModelScope.launch {
+            emitExpansionResult(
+                expansionRepository.collectFactoryJob(jobId, nowMin, currentSimDay(), currentFestivalPriceMult(), storeCold)
+            )
+        }
+    }
+
+    fun sellStorageItem(itemId: String) {
+        viewModelScope.launch {
+            emitExpansionResult(expansionRepository.sellStorageItem(itemId, currentSimDay(), currentFestivalPriceMult()))
+        }
+    }
+
+    fun toggleWorker(workerId: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.toggleHireWorker(workerId)) }
+    }
+
+    fun runWorkerShift() {
+        viewModelScope.launch {
+            val report = expansionRepository.runWorkerAutomationShift(elapsedGameHours = 8)
+            if (report.tasksCompleted > 0) {
+                emitHaptic(HapticKind.REWARD)
+                emitToast(UiToast.ExpansionFeedback("exp_toast_worker_shift_done"))
+            }
+        }
+    }
+
+    fun buyOrUpgradeFleetVehicle(vehicleId: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.buyOrUpgradeFleetVehicle(vehicleId)) }
+    }
+
+    fun recallFleetVehicle(vehicleId: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.recallFleetVehicle(vehicleId)) }
+    }
+
+    fun placeFurniture(furnitureId: String, gridX: Int, gridY: Int) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.placeFurniture(furnitureId, gridX, gridY)) }
+    }
+
+    fun resetFurnitureZone(zone: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.resetFurnitureZone(zone)) }
+    }
+
+    fun bankDeposit(amount: Long) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.bankDeposit(amount, currentSimDay())) }
+    }
+
+    fun bankWithdraw(amount: Long) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.bankWithdraw(amount, currentSimDay())) }
+    }
+
+    fun bankBorrow(amount: Long) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.bankBorrow(amount, currentSimDay())) }
+    }
+
+    fun bankRepay(amount: Long) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.bankRepay(amount)) }
+    }
+
     fun selectSmartphoneApp(app: SmartphoneApp) {
         val state = _uiState.value
         if (!state.isSmartphoneOpen || state.smartphoneApp == app) return
@@ -3120,6 +3275,14 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         viewModelScope.launch {
             repository.updateSettings { it.copy(showMinimap = enabled) }
+        }
+    }
+
+    fun setSmartCleanHud(enabled: Boolean) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        _uiState.update { it.copy(smartCleanHud = enabled) }
+        viewModelScope.launch(Dispatchers.IO) {
+            hudPreferenceStore.writeSmartCleanHud(enabled)
         }
     }
 

@@ -244,6 +244,234 @@ object DatabaseMigrations {
     }
 
     /**
+     * Explicit, non-destructive schema migration from v7 (Milestone 9-12) to v8 (Gram-to-District-Town v1.0.0-v1.3.1).
+     * Purely additive CREATE TABLE IF NOT EXISTS + INSERT OR IGNORE seeds — existing v7 tables are untouched.
+     */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `player_xp` (
+                    `id` INTEGER NOT NULL,
+                    `totalXp` INTEGER NOT NULL,
+                    `level` INTEGER NOT NULL,
+                    `claimedRoadmapLevelsCsv` TEXT NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("INSERT OR IGNORE INTO `player_xp` (`id`, `totalXp`, `level`, `claimedRoadmapLevelsCsv`) VALUES (1, 0, 1, '')")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `orchard_trees` (
+                    `treeId` TEXT NOT NULL,
+                    `fruitType` TEXT NOT NULL,
+                    `sectorId` TEXT NOT NULL,
+                    `plantedDay` INTEGER NOT NULL,
+                    `lastHarvestDay` INTEGER NOT NULL,
+                    `isPlanted` INTEGER NOT NULL,
+                    PRIMARY KEY(`treeId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `orchard_trees` (`treeId`, `fruitType`, `sectorId`, `plantedDay`, `lastHarvestDay`, `isPlanted`) VALUES " +
+                    "('tree_mango_1', 'MANGO', 'core_village', 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `orchard_trees` (`treeId`, `fruitType`, `sectorId`, `plantedDay`, `lastHarvestDay`, `isPlanted`) VALUES " +
+                    "('tree_banana_1', 'BANANA', 'core_village', 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `orchard_trees` (`treeId`, `fruitType`, `sectorId`, `plantedDay`, `lastHarvestDay`, `isPlanted`) VALUES " +
+                    "('tree_litchi_1', 'LITCHI', 'river_port_char', 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `orchard_trees` (`treeId`, `fruitType`, `sectorId`, `plantedDay`, `lastHarvestDay`, `isPlanted`) VALUES " +
+                    "('tree_jackfruit_1', 'JACKFRUIT', 'river_port_char', 0, 0, 0)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `factory_jobs` (
+                    `jobId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `factoryId` TEXT NOT NULL,
+                    `recipeId` TEXT NOT NULL,
+                    `batchCount` INTEGER NOT NULL,
+                    `startedGameMinute` REAL NOT NULL,
+                    `durationMinutes` REAL NOT NULL,
+                    `outputItemId` TEXT NOT NULL,
+                    `outputQty` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `storage_items` (
+                    `itemId` TEXT NOT NULL,
+                    `quantity` INTEGER NOT NULL,
+                    `preserved` INTEGER NOT NULL,
+                    PRIMARY KEY(`itemId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workers` (
+                    `workerId` TEXT NOT NULL,
+                    `role` TEXT NOT NULL,
+                    `displayKey` TEXT NOT NULL,
+                    `skillLevel` INTEGER NOT NULL,
+                    `dailyWageTaka` INTEGER NOT NULL,
+                    `isHired` INTEGER NOT NULL,
+                    `assignedTask` TEXT NOT NULL,
+                    `lastReportDay` INTEGER NOT NULL,
+                    PRIMARY KEY(`workerId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `workers` (`workerId`, `role`, `displayKey`, `skillLevel`, `dailyWageTaka`, `isHired`, `assignedTask`, `lastReportDay`) VALUES " +
+                    "('w_farmer_rahim', 'FARMER', 'worker_rahim', 1, 180, 0, 'WATER_CROPS', 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `workers` (`workerId`, `role`, `displayKey`, `skillLevel`, `dailyWageTaka`, `isHired`, `assignedTask`, `lastReportDay`) VALUES " +
+                    "('w_gardener_amina', 'GARDENER', 'worker_amina', 1, 220, 0, 'HARVEST_ORCHARD', 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `workers` (`workerId`, `role`, `displayKey`, `skillLevel`, `dailyWageTaka`, `isHired`, `assignedTask`, `lastReportDay`) VALUES " +
+                    "('w_miller_karim', 'MILL_OPERATOR', 'worker_karim', 2, 320, 0, 'RUN_MILL', 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `workers` (`workerId`, `role`, `displayKey`, `skillLevel`, `dailyWageTaka`, `isHired`, `assignedTask`, `lastReportDay`) VALUES " +
+                    "('w_livestock_salam', 'LIVESTOCK_HELPER', 'worker_salam', 2, 260, 0, 'FEED_ANIMALS', 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `workers` (`workerId`, `role`, `displayKey`, `skillLevel`, `dailyWageTaka`, `isHired`, `assignedTask`, `lastReportDay`) VALUES " +
+                    "('w_delivery_babul', 'DELIVERY_HELPER', 'worker_babul', 3, 400, 0, 'SELL_SURPLUS', 0)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `fleet_vehicles` (
+                    `vehicleId` TEXT NOT NULL,
+                    `isOwned` INTEGER NOT NULL,
+                    `upgradeLevel` INTEGER NOT NULL,
+                    `fuelPercent` REAL NOT NULL,
+                    `cargoUsed` INTEGER NOT NULL,
+                    `cargoCapacity` INTEGER NOT NULL,
+                    `posX` REAL NOT NULL,
+                    `posZ` REAL NOT NULL,
+                    `colorId` TEXT NOT NULL,
+                    PRIMARY KEY(`vehicleId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `fleet_vehicles` (`vehicleId`, `isOwned`, `upgradeLevel`, `fuelPercent`, `cargoUsed`, `cargoCapacity`, `posX`, `posZ`, `colorId`) VALUES " +
+                    "('cargo_van', 0, 1, 100.0, 0, 40, 12.0, 18.0, 'emerald')"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `fleet_vehicles` (`vehicleId`, `isOwned`, `upgradeLevel`, `fuelPercent`, `cargoUsed`, `cargoCapacity`, `posX`, `posZ`, `colorId`) VALUES " +
+                    "('mini_tractor', 0, 1, 100.0, 0, 28, -18.0, 12.0, 'crimson')"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `fleet_vehicles` (`vehicleId`, `isOwned`, `upgradeLevel`, `fuelPercent`, `cargoUsed`, `cargoCapacity`, `posX`, `posZ`, `colorId`) VALUES " +
+                    "('engine_trawler', 0, 1, 100.0, 0, 60, -165.0, 65.0, 'cobalt')"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `hatchery_ponds` (
+                    `pondId` TEXT NOT NULL,
+                    `species` TEXT NOT NULL,
+                    `stockCount` INTEGER NOT NULL,
+                    `fedUntilGameMinute` REAL NOT NULL,
+                    `growthProgress` REAL NOT NULL,
+                    `isReady` INTEGER NOT NULL,
+                    `lastHarvestDay` INTEGER NOT NULL,
+                    PRIMARY KEY(`pondId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `hatchery_ponds` (`pondId`, `species`, `stockCount`, `fedUntilGameMinute`, `growthProgress`, `isReady`, `lastHarvestDay`) VALUES " +
+                    "('hatchery_rohu', 'ROHU', 0, 0.0, 0.0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `hatchery_ponds` (`pondId`, `species`, `stockCount`, `fedUntilGameMinute`, `growthProgress`, `isReady`, `lastHarvestDay`) VALUES " +
+                    "('hatchery_hilsa', 'HILSA', 0, 0.0, 0.0, 0, 0)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `furniture_items` (
+                    `instanceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `furnitureId` TEXT NOT NULL,
+                    `zone` TEXT NOT NULL,
+                    `gridX` INTEGER NOT NULL,
+                    `gridY` INTEGER NOT NULL,
+                    `rotationDeg` INTEGER NOT NULL,
+                    `isPlaced` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `bank_account` (
+                    `accountId` INTEGER NOT NULL,
+                    `savingsBalance` INTEGER NOT NULL,
+                    `loanPrincipal` INTEGER NOT NULL,
+                    `loanDueGameDay` INTEGER NOT NULL,
+                    `dailyInterestRateBps` INTEGER NOT NULL,
+                    `lastInterestDay` INTEGER NOT NULL,
+                    PRIMARY KEY(`accountId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `bank_account` (`accountId`, `savingsBalance`, `loanPrincipal`, `loanDueGameDay`, `dailyInterestRateBps`, `lastInterestDay`) VALUES " +
+                    "(1, 0, 0, 0, 150, 0)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `district_sectors` (
+                    `sectorId` TEXT NOT NULL,
+                    `isUnlocked` INTEGER NOT NULL,
+                    `unlockedDay` INTEGER NOT NULL,
+                    `requiredPlayerLevel` INTEGER NOT NULL,
+                    `costTaka` INTEGER NOT NULL,
+                    PRIMARY KEY(`sectorId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `district_sectors` (`sectorId`, `isUnlocked`, `unlockedDay`, `requiredPlayerLevel`, `costTaka`) VALUES " +
+                    "('union_ganj', 0, 0, 11, 25000)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `district_sectors` (`sectorId`, `isUnlocked`, `unlockedDay`, `requiredPlayerLevel`, `costTaka`) VALUES " +
+                    "('river_port_char', 0, 0, 22, 65000)"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `district_sectors` (`sectorId`, `isUnlocked`, `unlockedDay`, `requiredPlayerLevel`, `costTaka`) VALUES " +
+                    "('district_town', 0, 0, 35, 160000)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `expansion_meta` (
+                    `metaKey` TEXT NOT NULL,
+                    `metaValue` TEXT NOT NULL,
+                    PRIMARY KEY(`metaKey`)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
+    /**
      * Explicit, non-destructive schema migration registry.
      * Destructive migration fallback is intentionally forbidden so player saves are never lost.
      */
@@ -254,6 +482,7 @@ object DatabaseMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
     )
 }
 
@@ -275,6 +504,17 @@ object DatabaseMigrations {
         EndlessQuestEntity::class,
         AchievementEntity::class,
         StreakStateEntity::class,
+        PlayerXpEntity::class,
+        OrchardTreeEntity::class,
+        FactoryJobEntity::class,
+        StorageItemEntity::class,
+        WorkerEntity::class,
+        FleetVehicleEntity::class,
+        HatcheryPondEntity::class,
+        FurnitureItemEntity::class,
+        BankAccountEntity::class,
+        DistrictSectorEntity::class,
+        ExpansionMetaEntity::class,
     ],
     version = AmarGramDatabase.SCHEMA_VERSION,
     exportSchema = true,
@@ -297,10 +537,21 @@ abstract class AmarGramDatabase : RoomDatabase() {
     abstract fun endlessQuestDao(): EndlessQuestDao
     abstract fun achievementDao(): AchievementDao
     abstract fun streakStateDao(): StreakStateDao
+    abstract fun playerXpDao(): PlayerXpDao
+    abstract fun orchardTreeDao(): OrchardTreeDao
+    abstract fun factoryJobDao(): FactoryJobDao
+    abstract fun storageItemDao(): StorageItemDao
+    abstract fun workerDao(): WorkerDao
+    abstract fun fleetVehicleDao(): FleetVehicleDao
+    abstract fun hatcheryPondDao(): HatcheryPondDao
+    abstract fun furnitureItemDao(): FurnitureItemDao
+    abstract fun bankAccountDao(): BankAccountDao
+    abstract fun districtSectorDao(): DistrictSectorDao
+    abstract fun expansionMetaDao(): ExpansionMetaDao
 
     companion object {
         const val DATABASE_NAME = "amar_gram_offline.db"
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
 
         @Volatile
         private var instance: AmarGramDatabase? = null
