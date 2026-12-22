@@ -318,6 +318,16 @@ sealed interface UiToast {
     data object PlotWatered : UiToast
     data object PlotFertilized : UiToast
     data class PlotHarvested(val cropType: CropType, val quantity: Int) : UiToast
+    data class BulkPlotDone(val action: SubCellAction, val completedCount: Int) : UiToast
+    data class BulkPlotPlanted(val cropType: CropType, val completedCount: Int) : UiToast
+    data class BulkPlotPartial(val completedCount: Int, val stopReason: BulkStopReason) : UiToast
+    data class BulkPlotHarvested(
+        val cropType: CropType,
+        val quantity: Int,
+        val completedCount: Int,
+        val ridgeBonus: Boolean,
+        val stopReason: BulkStopReason,
+    ) : UiToast
     data object PlotCleared : UiToast
     data object RainWateredPlots : UiToast
     data class CropsReady(val count: Int) : UiToast
@@ -565,6 +575,33 @@ sealed interface FarmActionResult {
     data class MissingItem(val itemId: String) : FarmActionResult
     data object InvalidState : FarmActionResult
     data object NoActiveSave : FarmActionResult
+}
+
+enum class BulkStopReason {
+    NONE,
+    LOW_ENERGY,
+    MISSING_SEED,
+    MISSING_FERTILIZER,
+}
+
+sealed interface BulkPlotActionResult {
+    data class Success(
+        val plot: CropPlotEntity,
+        val remainingEnergy: Int,
+        val cellsAppliedNow: Int,
+        val completedCellCount: Int,
+        val isPlotCompleted: Boolean,
+        val stoppedReason: BulkStopReason = BulkStopReason.NONE,
+        val harvestedCrop: CropType? = null,
+        val harvestedQuantity: Int = 0,
+        val completedMissionIds: List<String> = emptyList(),
+        val ridgeBonusApplied: Boolean = false,
+    ) : BulkPlotActionResult
+
+    data class InsufficientEnergy(val available: Int, val required: Int) : BulkPlotActionResult
+    data class MissingItem(val itemId: String) : BulkPlotActionResult
+    data object InvalidState : BulkPlotActionResult
+    data object NoActiveSave : BulkPlotActionResult
 }
 
 data class GrowthSyncResult(

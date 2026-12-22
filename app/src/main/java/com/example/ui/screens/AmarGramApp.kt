@@ -259,6 +259,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onCycleSeedCrop = viewModel::cycleSeedCrop,
                         onUseFarmTool = { viewModel.useFarmTool(isRepeat = false) },
                         onUseFarmToolRepeat = { viewModel.useFarmTool(isRepeat = true) },
+                        onUseFarmToolWholePlot = { viewModel.useFarmToolWholePlot() },
                         onReleaseFarmTool = viewModel::releaseFarmTool,
                         onFishingButtonHeld = viewModel::setFishingButtonHeld,
                         onCancelLiveFishing = viewModel::cancelLiveFishing,

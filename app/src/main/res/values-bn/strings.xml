@@ -1210,4 +1210,17 @@
     <string name="exp_err_furn_occupied">এই ঘরে আগেই আসবাবপত্র আছে।</string>
     <string name="exp_err_loan_denied">ঋণ পাওয়া যাবে না। আগের ঋণ শোধ বা লেভেল বাড়ান।</string>
     <string name="exp_err_no_loan">পরিশোধ করার মতো কোনো ঋণ নেই।</string>
+
+    <string name="cd_hold_whole_plot">চেপে ধরলে পুরো জমির ৬ ভাগেই একসাথে হবে</string>
+    <string name="toast_bulk_tilled">পুরো জমি চাষ সম্পন্ন (%1$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_ridged">পুরো জমিতে আল তোলা সম্পন্ন (%1$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_planted">পুরো জমিতে %1$s রোপণ সম্পন্ন (%2$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_watered">পুরো জমিতে পানি দেওয়া সম্পন্ন (%1$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_fertilized">পুরো জমিতে সার দেওয়া সম্পন্ন (%1$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_harvested">একসাথে %1$sটি %2$s সংগ্রহ সম্পন্ন (%3$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_harvested_bonus">আল বোনাসসহ %1$sটি %2$s সংগ্রহ (%3$s/৬ ভাগ)!</string>
+    <string name="toast_bulk_partial_energy">৬টির মধ্যে %1$s ভাগ হয়েছে — এনার্জি শেষ।</string>
+    <string name="toast_bulk_partial_seed">৬টির মধ্যে %1$s ভাগ হয়েছে — বীজ শেষ।</string>
+    <string name="toast_bulk_partial_fert">৬টির মধ্যে %1$s ভাগ হয়েছে — সার শেষ।</string>
+    <string name="toast_bulk_harvest_partial_energy">%1$sটি %2$s কাটা হয়েছে (%3$s/৬) — বাকিটায় এনার্জি কম।</string>
 </resources>

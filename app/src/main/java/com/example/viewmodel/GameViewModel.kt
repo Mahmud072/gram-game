@@ -55,6 +55,8 @@ import com.example.domain.AnimalZones
 import com.example.domain.BikeRecallOutcome
 import com.example.domain.BuildingActionResult
 import com.example.domain.BuildingIds
+import com.example.domain.BulkPlotActionResult
+import com.example.domain.BulkStopReason
 import com.example.domain.ZoneIds
 import com.example.domain.CharacterActionAnim
 import com.example.domain.CropGrowthEngine
@@ -1295,6 +1297,147 @@ class GameViewModel(
                     is FarmActionResult.MissingItem -> {
                         if (!isRepeat) emitThrottledFarmToast(UiToast.MissingItem(res.itemId))
                     }
+                    else -> Unit
+                }
+            } finally {
+                farmActionInFlight.set(false)
+            }
+        }
+    }
+
+    /**
+     * Hold-to-sweep farming: applies the active tool action across all remaining eligible
+     * sub-cells (up to 6) of the targeted plot in one atomic Room transaction.
+     */
+    fun useFarmToolWholePlot(ridgeMode: Boolean = false) {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING ||
+            state.liveFishing != null ||
+            state.hud.isBoating ||
+            state.hud.isRidingBike
+        ) {
+            lockedRepeatFarmAction = null
+            return
+        }
+        val target = state.hud.targetedSubCell ?: return
+        val plot = state.cropPlots.firstOrNull { it.plotId == target.plotId } ?: return
+        val seedId = GameCatalog.cropFor(state.selectedSeedCrop).seedItemId
+        val hasSeed = state.ownedQuantity(seedId) > 0
+        val hasFert = state.ownedQuantity(ItemIds.FERTILIZER_COMPOST) > 0
+
+        val resolved = SubCellFarmingEngine.resolveToolAction(
+            toolId = state.selectedToolId,
+            selectedSeed = state.selectedSeedCrop,
+            plot = plot,
+            cellIndex = target.cellIndex,
+            ridgeMode = ridgeMode,
+            hasSeedInBag = hasSeed,
+            hasFertilizerInBag = hasFert,
+        )
+        val action = resolved.action ?: return
+        val chosenCrop = resolved.cropType
+
+        if (!farmActionInFlight.compareAndSet(false, true)) return
+        val (nowMin, raining) = currentSimClock()
+        lockedRepeatFarmAction = null
+
+        viewModelScope.launch {
+            try {
+                when (
+                    val res = repository.farming.performWholePlotAction(
+                        plotId = target.plotId,
+                        action = action,
+                        cropType = chosenCrop,
+                        nowGameMinute = nowMin,
+                        isRaining = raining,
+                    )
+                ) {
+                    is BulkPlotActionResult.Success -> {
+                        dispatchEngine(
+                            EngineCommand.PlayActionAnim(
+                                anim = SubCellFarmingEngine.animationFor(action),
+                                durationSec = 0.52f,
+                                targetX = target.worldX,
+                                targetZ = target.worldZ,
+                            )
+                        )
+                        val fx = when (action) {
+                            SubCellAction.WATER -> FxBurstType.SPLASH
+                            SubCellAction.HARVEST -> FxBurstType.SPARKLE
+                            SubCellAction.TILL,
+                            SubCellAction.RIDGE,
+                            SubCellAction.PLANT,
+                            SubCellAction.FERTILIZE -> FxBurstType.DIRT
+                        }
+                        val offsets = listOf(
+                            -0.45f to -0.30f,
+                            0.45f to -0.30f,
+                            -0.45f to 0.30f,
+                            0.45f to 0.30f,
+                        )
+                        val burstCount = res.cellsAppliedNow.coerceIn(1, offsets.size)
+                        for (i in 0 until burstCount) {
+                            val (ox, oz) = offsets[i]
+                            dispatchEngine(
+                                EngineCommand.SpawnFxBurst(
+                                    type = fx,
+                                    x = target.worldX + ox,
+                                    y = target.worldY + 0.08f,
+                                    z = target.worldZ + oz,
+                                )
+                            )
+                        }
+                        val cue = when (action) {
+                            SubCellAction.WATER -> AudioCue.SFX_FARM_WATER
+                            SubCellAction.HARVEST -> AudioCue.SFX_FARM_HARVEST
+                            SubCellAction.TILL,
+                            SubCellAction.RIDGE,
+                            SubCellAction.PLANT,
+                            SubCellAction.FERTILIZE -> AudioCue.SFX_FARM_DIG
+                        }
+                        audioManager.triggerCue(cue, pitchMultiplier = 1.08f)
+                        emitHaptic(
+                            when {
+                                action == SubCellAction.HARVEST && res.isPlotCompleted -> HapticKind.REWARD
+                                res.isPlotCompleted -> HapticKind.CONFIRM
+                                else -> HapticKind.LIGHT
+                            }
+                        )
+
+                        val harvestedCrop = res.harvestedCrop
+                        if (action == SubCellAction.HARVEST && harvestedCrop != null && res.harvestedQuantity > 0) {
+                            emitPopup(
+                                labelRes = R.string.popup_plus_item,
+                                arg1 = formatNumberLocalized(res.harvestedQuantity, isBengali()),
+                                arg2 = GameCatalog.cropFor(harvestedCrop).cropItemId,
+                                isGold = res.isPlotCompleted || res.ridgeBonusApplied,
+                            )
+                            emitToast(
+                                UiToast.BulkPlotHarvested(
+                                    cropType = harvestedCrop,
+                                    quantity = res.harvestedQuantity,
+                                    completedCount = res.completedCellCount,
+                                    ridgeBonus = res.ridgeBonusApplied,
+                                    stopReason = res.stoppedReason,
+                                )
+                            )
+                            if (res.isPlotCompleted) {
+                                repository.progression.recordMetric(QuestMetricTypes.HARVEST, 1L)
+                                expansionRepository.grantXp(XpRewards.HARVEST_CROP)
+                            }
+                        } else if (res.stoppedReason != BulkStopReason.NONE) {
+                            emitToast(UiToast.BulkPlotPartial(res.completedCellCount, res.stoppedReason))
+                        } else if (action == SubCellAction.PLANT && chosenCrop != null) {
+                            emitToast(UiToast.BulkPlotPlanted(chosenCrop, res.completedCellCount))
+                        } else {
+                            emitToast(UiToast.BulkPlotDone(action, res.completedCellCount))
+                        }
+                        celebrateCompletedMissions(res.completedMissionIds)
+                    }
+                    is BulkPlotActionResult.InsufficientEnergy ->
+                        emitThrottledFarmToast(UiToast.LowEnergy(res.required))
+                    is BulkPlotActionResult.MissingItem ->
+                        emitThrottledFarmToast(UiToast.MissingItem(res.itemId))
                     else -> Unit
                 }
             } finally {

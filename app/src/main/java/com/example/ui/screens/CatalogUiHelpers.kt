@@ -34,6 +34,7 @@ import com.example.data.db.ItemCategory
 import com.example.domain.AchievementIds
 import com.example.domain.BangladeshSeason
 import com.example.domain.BuildingIds
+import com.example.domain.BulkStopReason
 import com.example.domain.CharacterSlotCatalog
 import com.example.domain.FriendshipTier
 import com.example.domain.GlbErrorReason
@@ -42,6 +43,7 @@ import com.example.domain.ItemIds
 import com.example.domain.MissionIds
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PhotoFilter
+import com.example.domain.SubCellAction
 import com.example.domain.UiToast
 import com.example.domain.WaypointIds
 import com.example.domain.ZoneIds
@@ -329,6 +331,44 @@ fun formatToastMessage(toast: UiToast, isBengali: Boolean): String = when (toast
         formatNumberLocalized(toast.quantity, isBengali),
         stringResource(cropNameRes(toast.cropType)),
     )
+    is UiToast.BulkPlotDone -> {
+        val res = when (toast.action) {
+            SubCellAction.TILL -> R.string.toast_bulk_tilled
+            SubCellAction.RIDGE -> R.string.toast_bulk_ridged
+            SubCellAction.WATER -> R.string.toast_bulk_watered
+            SubCellAction.FERTILIZE -> R.string.toast_bulk_fertilized
+            SubCellAction.PLANT,
+            SubCellAction.HARVEST -> R.string.toast_bulk_tilled
+        }
+        stringResource(res, formatNumberLocalized(toast.completedCount, isBengali))
+    }
+    is UiToast.BulkPlotPlanted -> stringResource(
+        R.string.toast_bulk_planted,
+        stringResource(cropNameRes(toast.cropType)),
+        formatNumberLocalized(toast.completedCount, isBengali),
+    )
+    is UiToast.BulkPlotPartial -> {
+        val res = when (toast.stopReason) {
+            BulkStopReason.MISSING_SEED -> R.string.toast_bulk_partial_seed
+            BulkStopReason.MISSING_FERTILIZER -> R.string.toast_bulk_partial_fert
+            BulkStopReason.LOW_ENERGY,
+            BulkStopReason.NONE -> R.string.toast_bulk_partial_energy
+        }
+        stringResource(res, formatNumberLocalized(toast.completedCount, isBengali))
+    }
+    is UiToast.BulkPlotHarvested -> {
+        val qtyStr = formatNumberLocalized(toast.quantity, isBengali)
+        val cropStr = stringResource(cropNameRes(toast.cropType))
+        val doneStr = formatNumberLocalized(toast.completedCount, isBengali)
+        when {
+            toast.stopReason == BulkStopReason.LOW_ENERGY ->
+                stringResource(R.string.toast_bulk_harvest_partial_energy, qtyStr, cropStr, doneStr)
+            toast.ridgeBonus ->
+                stringResource(R.string.toast_bulk_harvested_bonus, qtyStr, cropStr, doneStr)
+            else ->
+                stringResource(R.string.toast_bulk_harvested, qtyStr, cropStr, doneStr)
+        }
+    }
     UiToast.PlotCleared -> stringResource(R.string.toast_plot_cleared)
     UiToast.RainWateredPlots -> stringResource(R.string.toast_rain_watered)
     is UiToast.CropsReady -> stringResource(

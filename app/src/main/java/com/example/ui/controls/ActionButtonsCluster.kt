@@ -5,6 +5,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -38,15 +41,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +72,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+const val HOLD_WHOLE_PLOT_DURATION_MS = 420L
 
 @Composable
 fun ActionButtonsCluster(
@@ -83,6 +97,8 @@ fun ActionButtonsCluster(
     holdRepeatInteract: Boolean = false,
     onInteractRepeat: (() -> Unit)? = null,
     onInteractRelease: (() -> Unit)? = null,
+    onInteractHoldWholePlot: (() -> Unit)? = null,
+    holdWholePlotLabel: String? = null,
     interactTestTag: String = "interact_button",
 ) {
     Column(
@@ -133,7 +149,116 @@ fun ActionButtonsCluster(
                             }
                         }
                     }
-                    if (holdRepeatInteract) {
+                    if (holdRepeatInteract && onInteractHoldWholePlot != null) {
+                        val currentOnInteract by rememberUpdatedState(onInteract)
+                        val currentOnHoldWholePlot by rememberUpdatedState(onInteractHoldWholePlot)
+                        val currentOnRelease by rememberUpdatedState(onInteractRelease)
+                        val holdProgress = remember { Animatable(0f) }
+                        val haptics = LocalHapticFeedback.current
+                        val fillColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)
+                        val ringColor = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.92f)
+                        val a11yWholeLabel = holdWholePlotLabel ?: stringResource(R.string.cd_hold_whole_plot)
+                        DisposableEffect(Unit) {
+                            onDispose { currentOnRelease?.invoke() }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .height(50.dp)
+                                .testTag(interactTestTag)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = "$interactLabel — $a11yWholeLabel"
+                                    onClick {
+                                        currentOnInteract()
+                                        currentOnRelease?.invoke()
+                                        true
+                                    }
+                                    customActions = listOf(
+                                        CustomAccessibilityAction(label = a11yWholeLabel) {
+                                            currentOnHoldWholePlot()
+                                            currentOnRelease?.invoke()
+                                            true
+                                        }
+                                    )
+                                }
+                                .pointerInput(Unit) {
+                                    coroutineScope {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            down.consume()
+                                            var holdConsumed = false
+                                            val holdJob = launch {
+                                                holdProgress.snapTo(0f)
+                                                holdProgress.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(
+                                                        durationMillis = HOLD_WHOLE_PLOT_DURATION_MS.toInt(),
+                                                        easing = LinearEasing,
+                                                    ),
+                                                )
+                                                if (isActive) {
+                                                    holdConsumed = true
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    currentOnHoldWholePlot()
+                                                    holdProgress.snapTo(0f)
+                                                }
+                                            }
+                                            val up = try {
+                                                waitForUpOrCancellation()
+                                            } finally {
+                                                holdJob.cancel()
+                                            }
+                                            launch { holdProgress.snapTo(0f) }
+                                            if (!holdConsumed && up != null) {
+                                                currentOnInteract()
+                                            }
+                                            currentOnRelease?.invoke()
+                                        }
+                                    }
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val p = holdProgress.value
+                                    if (p > 0.01f) {
+                                        val r = size.height / 2f
+                                        drawRoundRect(
+                                            color = fillColor,
+                                            size = Size(width = size.width * p, height = size.height),
+                                            cornerRadius = CornerRadius(r, r),
+                                        )
+                                        drawRoundRect(
+                                            color = ringColor,
+                                            size = size,
+                                            cornerRadius = CornerRadius(r, r),
+                                            style = Stroke(width = 3.dp.toPx()),
+                                        )
+                                    }
+                                },
+                            shape = RoundedCornerShape(25.dp),
+                            color = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary,
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = interactIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = interactLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else if (holdRepeatInteract) {
                         val currentOnInteract by rememberUpdatedState(onInteract)
                         val currentOnRepeat by rememberUpdatedState(onInteractRepeat)
                         val currentOnRelease by rememberUpdatedState(onInteractRelease)

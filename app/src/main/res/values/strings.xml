@@ -1210,4 +1210,17 @@
     <string name="exp_err_furn_occupied">That grid cell already has furniture.</string>
     <string name="exp_err_loan_denied">Loan denied. Repay existing loan or level up first.</string>
     <string name="exp_err_no_loan">You have no active loan to repay.</string>
+
+    <string name="cd_hold_whole_plot">Hold to complete all 6 sections</string>
+    <string name="toast_bulk_tilled">Whole plot tilled (%1$s/6 sections)!</string>
+    <string name="toast_bulk_ridged">Whole plot ridged (%1$s/6 sections)!</string>
+    <string name="toast_bulk_planted">Whole plot planted with %1$s (%2$s/6)!</string>
+    <string name="toast_bulk_watered">Whole plot watered (%1$s/6 sections)!</string>
+    <string name="toast_bulk_fertilized">Whole plot fertilized (%1$s/6 sections)!</string>
+    <string name="toast_bulk_harvested">Harvested %1$s %2$s (%3$s/6 sections)!</string>
+    <string name="toast_bulk_harvested_bonus">Harvested %1$s %2$s with ridge bonus (%3$s/6)!</string>
+    <string name="toast_bulk_partial_energy">Completed %1$s/6 sections — low energy.</string>
+    <string name="toast_bulk_partial_seed">Completed %1$s/6 sections — out of seeds.</string>
+    <string name="toast_bulk_partial_fert">Completed %1$s/6 sections — out of compost.</string>
+    <string name="toast_bulk_harvest_partial_energy">Harvested %1$s %2$s (%3$s/6) — low energy for the rest.</string>
 </resources>
