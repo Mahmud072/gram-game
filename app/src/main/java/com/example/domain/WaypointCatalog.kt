@@ -62,6 +62,7 @@ data class MinimapNpcDot(
     val x: Float,
     val z: Float,
     val isStationary: Boolean = false,
+    val isWorker: Boolean = false,
 )
 
 /**

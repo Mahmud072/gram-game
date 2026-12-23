@@ -65,6 +65,7 @@ import com.example.domain.PlayerXpEngine
 import com.example.domain.SeasonCalendar
 import com.example.domain.SectorStreamingManager
 import com.example.domain.VillageFestivalType
+import com.example.domain.WorkerLiveStatus
 import com.example.domain.formatNumberLocalized
 
 enum class ExpansionHubTab(val testTag: String) {
@@ -93,6 +94,9 @@ fun ExpansionHubOverlay(
     onCollectFactory: (Long, Boolean) -> Unit,
     onSellStorage: (String) -> Unit,
     onToggleWorker: (String) -> Unit,
+    onSetWorkerTask: (String, String) -> Unit = { _, _ -> },
+    onToggleWorkerPaused: (String) -> Unit = {},
+    onLocateWorker: (String) -> Unit = {},
     onRunWorkerShift: () -> Unit,
     onVehicleBuyUpgrade: (String) -> Unit,
     onVehicleRecall: (String) -> Unit,
@@ -103,6 +107,7 @@ fun ExpansionHubOverlay(
     onBankBorrow: (Long) -> Unit,
     onBankRepay: (Long) -> Unit,
     onClose: () -> Unit,
+    workerLiveStatuses: Map<String, WorkerLiveStatus> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onClose)
@@ -129,6 +134,7 @@ fun ExpansionHubOverlay(
                 .testTag("expansion_hub_overlay"),
             shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 1.2.dp,
                 Brush.horizontalGradient(
@@ -239,7 +245,11 @@ fun ExpansionHubOverlay(
                             snapshot = snapshot,
                             moneyTaka = moneyTaka,
                             isBengali = isBengali,
+                            workerLiveStatuses = workerLiveStatuses,
                             onToggleWorker = onToggleWorker,
+                            onSetWorkerTask = onSetWorkerTask,
+                            onToggleWorkerPaused = onToggleWorkerPaused,
+                            onLocateWorker = onLocateWorker,
                             onRunWorkerShift = onRunWorkerShift,
                             onVehicleBuyUpgrade = onVehicleBuyUpgrade,
                             onVehicleRecall = onVehicleRecall,

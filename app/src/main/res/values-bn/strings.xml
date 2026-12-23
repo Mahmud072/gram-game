@@ -1223,4 +1223,81 @@
     <string name="toast_bulk_partial_seed">৬টির মধ্যে %1$s ভাগ হয়েছে — বীজ শেষ।</string>
     <string name="toast_bulk_partial_fert">৬টির মধ্যে %1$s ভাগ হয়েছে — সার শেষ।</string>
     <string name="toast_bulk_harvest_partial_energy">%1$sটি %2$s কাটা হয়েছে (%3$s/৬) — বাকিটায় এনার্জি কম।</string>
+
+    <!-- v1.3.2 Enterable Rooms, Offline Bengali Voice & 12 Random Roaming Villagers -->
+    <string name="room_main_house_title">জমিদার বাড়ির ঘর</string>
+    <string name="room_kitchen_title">গ্রামের রান্নাঘর</string>
+    <string name="room_door_state_open">দরজা খোলা</string>
+    <string name="room_door_state_closed">দরজা বন্ধ</string>
+    <string name="room_action_enter_house">ঘরে ঢুকুন</string>
+    <string name="room_action_enter_kitchen">রান্নাঘরে ঢুকুন</string>
+    <string name="room_action_open_door">দরজা খুলুন</string>
+    <string name="room_action_close_door">দরজা লাগান</string>
+    <string name="room_action_sleep_bed">খাটে ঘুমান</string>
+    <string name="room_action_wake_up">ঘুম থেকে উঠুন</string>
+    <string name="room_action_cook_stove">রান্না করুন</string>
+    <string name="room_action_decorate">সাজান</string>
+    <string name="room_action_exit">বাইরে যান</string>
+    <string name="cd_npc_voice_on">গ্রামবাসীর ভয়েস চালু — শুনতে বা বন্ধ করতে ট্যাপ করুন</string>
+    <string name="cd_npc_voice_off">গ্রামবাসীর ভয়েস বন্ধ — চালু করতে ট্যাপ করুন</string>
+    <string name="settings_npc_voice">গ্রামবাসীর ভয়েস (অফলাইন)</string>
+    <string name="settings_npc_voice_desc">ফোনের অফলাইন বাংলা ভয়েস দিয়ে আলাদা পিচে গ্রামবাসীর কথা শোনাবে।</string>
+
+    <string name="npc_jashim_name">জসিম</string>
+    <string name="npc_fatema_name">ফাতেমা</string>
+    <string name="npc_kader_name">কাদের</string>
+    <string name="npc_rabeya_name">রাবেয়া</string>
+    <string name="npc_salma_name">সালমা</string>
+    <string name="npc_rafi_name">রাফি</string>
+    <string name="npc_harun_name">হারুন</string>
+    <string name="npc_noor_name">নূর</string>
+    <string name="npc_boshir_name">বশির</string>
+    <string name="npc_tania_name">তানিয়া</string>
+    <string name="npc_kalu_name">কালু</string>
+    <string name="npc_monir_name">মনির</string>
+
+    <string name="npc_role_fisherman">জেলে</string>
+    <string name="npc_role_weaver">তাঁতী</string>
+    <string name="npc_role_hawker">ফেরিওয়ালা</string>
+    <string name="npc_role_student">ছাত্র</string>
+    <string name="npc_role_artisan">কারিগর</string>
+    <string name="npc_role_boatman">মাঝি</string>
+    <string name="npc_role_milkman">গোয়ালা</string>
+    <string name="npc_role_florist">মালি</string>
+    <string name="npc_role_blacksmith">কামার</string>
+    <string name="npc_role_herder">রাখাল</string>
+
+    <!-- v1.3.3 Unified Full-Screen Camera Gestures -->
+    <string name="camera_zoom_in">জুম ইন হচ্ছে</string>
+    <string name="camera_zoom_out">জুম আউট হচ্ছে</string>
+    <string name="settings_camera_smoothing">ক্যামেরা স্মুথিং (%1$s%%)</string>
+    <string name="settings_invert_camera_y">উল্লম্ব ক্যামেরা উল্টান (Invert Y)</string>
+    <string name="settings_invert_camera_y_desc">পুরো অ্যাপে ওপরে-নিচে ক্যামেরা ঘোরানোর দিক উল্টে দেয়।</string>
+
+    <!-- v1.3.4 Live 3D Autonomous Hired Workers & Permanent Daily Contracts -->
+    <string name="exp_toast_worker_task_updated">শ্রমিকের কাজ পরিবর্তন করা হয়েছে।</string>
+    <string name="exp_toast_worker_paused">শ্রমিককে বিশ্রামে রাখা হয়েছে।</string>
+    <string name="exp_toast_worker_resumed">শ্রমিক আবার কাজ শুরু করেছে।</string>
+    <string name="morning_workers_title">নিয়োগকৃত শ্রমিক (%1$s জন সক্রিয়)</string>
+    <string name="morning_workers_stats">সম্পন্ন কাজ: %1$s • জমা পণ্য: %2$s • মজুরি: ৳%3$s</string>
+    <string name="morning_workers_unpaid_notice">টাকা কম থাকায় %1$s জন শ্রমিক বিরতিতে আছে (চুক্তি সুরক্ষিত আছে)।</string>
+    <string name="exp_worker_permanent_badge">স্থায়ী চুক্তি</string>
+    <string name="exp_worker_unpaid_badge">বকেয়া — বিরতিতে</string>
+    <string name="exp_worker_action_pause">বিরতি</string>
+    <string name="exp_worker_action_resume">চালু</string>
+    <string name="exp_worker_action_locate">খুঁজুন</string>
+    <string name="worker_task_water_crops">পানি দেওয়া</string>
+    <string name="worker_task_harvest_crops">ফসল কাটা</string>
+    <string name="worker_task_harvest_orchard">ফল বাগান</string>
+    <string name="worker_task_feed_animals">পশু খাওয়ানো</string>
+    <string name="worker_task_collect_products">ডিম/দুধ সংগ্রহ</string>
+    <string name="worker_task_run_mill">মিল চালানো</string>
+    <string name="worker_task_sell_surplus">উদ্বৃত্ত বিক্রি</string>
+    <string name="worker_status_hidden">নিয়োগ হয়নি</string>
+    <string name="worker_status_paused">বিরতিতে (বিশ্রাম)</string>
+    <string name="worker_status_unpaid">বিরতিতে (ব্যালেন্স কম)</string>
+    <string name="worker_status_idle">কাজের অপেক্ষায়</string>
+    <string name="worker_status_walking">কাজের দিকে যাচ্ছে</string>
+    <string name="worker_status_working">কাজ করছে</string>
+    <string name="worker_status_delivering">স্টোরেজে জমা দিচ্ছে</string>
 </resources>

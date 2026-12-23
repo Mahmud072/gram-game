@@ -126,6 +126,7 @@ fun FishingMiniGameOverlay(
                 .fillMaxWidth(0.88f),
             shape = RoundedCornerShape(22.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.94f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 1.5.dp,
                 if (simState.isOverlapping) colors.tertiary else WaterAqua.copy(alpha = 0.75f),

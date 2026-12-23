@@ -285,6 +285,7 @@ data class MorningSummaryState(
     val readyEggs: Int,
     val readyMilk: Int,
     val readyFish: Int,
+    val workerReport: MorningWorkerReport? = null,
 )
 
 enum class PhotoFilter {
@@ -438,6 +439,8 @@ data class GameUiState(
     val overlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val previousOverlay: OverlayScreen = OverlayScreen.MAIN_MENU,
     val hasActiveSave: Boolean = false,
+    val hasEverPlayed: Boolean = false,
+    val isInitialSaveCheckComplete: Boolean = false,
     val showNewGameConfirm: Boolean = false,
     val activeInteractable: InteractableZone? = null,
     val selectedPlotId: Int? = null,
@@ -485,7 +488,13 @@ data class GameUiState(
     val customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     val importingCharacterSlotId: String? = null,
     val expansion: ExpansionUiSnapshot = ExpansionUiSnapshot(),
+    val workerLiveStatuses: Map<String, WorkerLiveStatus> = emptyMap(),
     val isExpansionHubOpen: Boolean = false,
+    val interiorRoom: InteriorRoomState = InteriorRoomState(),
+    val npcVoiceEnabled: Boolean = true,
+    val isNpcSpeaking: Boolean = false,
+    val invertCameraY: Boolean = false,
+    val cameraSmoothing: Float = 0.65f,
     val toast: UiToast? = null,
     val toastCounter: Int = 0,
 ) {

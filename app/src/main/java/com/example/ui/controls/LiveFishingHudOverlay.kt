@@ -172,6 +172,7 @@ fun LiveFishingHudOverlay(
                 .testTag("live_fishing_cancel_button"),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -193,6 +194,7 @@ fun LiveFishingHudOverlay(
                     .testTag("live_fishing_meters"),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(
                     1.dp,
                     if (state.phase == LiveFishingPhase.FIGHTING && state.isFishSurging) {

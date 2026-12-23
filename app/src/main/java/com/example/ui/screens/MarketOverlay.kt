@@ -171,6 +171,7 @@ fun MarketOverlay(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
                     ) {
                         Row(
@@ -203,6 +204,7 @@ fun MarketOverlay(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
                     },
+                    contentColor = if (haatInfo.isHaatDay) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(
                         1.dp,
                         if (haatInfo.isHaatDay) {
@@ -473,6 +475,7 @@ private fun MarketBuyCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
@@ -489,6 +492,7 @@ private fun MarketBuyCard(
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -583,6 +587,7 @@ private fun MarketBuyCard(
                         .height(48.dp),
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -692,6 +697,7 @@ private fun MarketSellCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
@@ -708,6 +714,7 @@ private fun MarketSellCard(
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

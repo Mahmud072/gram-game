@@ -13,20 +13,30 @@ import com.example.data.db.OrchardTreeEntity
 import com.example.data.db.PlayerXpEntity
 import com.example.data.db.StorageItemEntity
 import com.example.data.db.WorkerEntity
+import com.example.domain.CropGrowthEngine
 import com.example.domain.DistrictSectorCatalog
 import com.example.domain.ExpansionCropCatalog
 import com.example.domain.FactoryCatalog
+import com.example.domain.FarmingBalance
 import com.example.domain.FleetVehicleCatalog
 import com.example.domain.FurnitureCatalog
 import com.example.domain.FurnitureGridValidator
 import com.example.domain.FurniturePlaceResult
+import com.example.domain.GameCatalog
 import com.example.domain.HatcheryCatalog
+import com.example.domain.HomesteadCatalog
 import com.example.domain.InfiniteProgressionEngine
+import com.example.domain.LivestockBalance
+import com.example.domain.LivestockGrowthEngine
 import com.example.domain.MarketPriceBoardEngine
+import com.example.domain.MorningWorkerReport
 import com.example.domain.PlayerXpEngine
 import com.example.domain.RuralBankEngine
+import com.example.domain.SubCellFarmingEngine
 import com.example.domain.WorkerAutomationEngine
 import com.example.domain.WorkerAutomationReport
+import com.example.domain.WorkerSettlementPlanner
+import com.example.domain.WorkerTasks
 import com.example.domain.XpRewards
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -47,6 +57,7 @@ data class ExpansionUiSnapshot(
     val bankAccount: BankAccountEntity = BankAccountEntity(),
     val districtSectors: List<DistrictSectorEntity> = emptyList(),
     val lastAutomationReport: WorkerAutomationReport? = null,
+    val unpaidWorkerIds: Set<String> = emptySet(),
 ) {
     val xpSnapshot get() = PlayerXpEngine.evaluate(playerXp.totalXp)
     val claimedLevels get() = PlayerXpEngine.parseClaimedLevels(playerXp.claimedRoadmapLevelsCsv)
@@ -61,6 +72,16 @@ sealed interface ExpansionOpResult {
     data class Success(val messageKey: String, val takaDelta: Long = 0L, val xpGain: Long = 0L) : ExpansionOpResult
     data class Failure(val reasonKey: String) : ExpansionOpResult
 }
+
+data class LiveWorkerActionOutcome(
+    val executed: Boolean,
+    val taskKey: String,
+    val targetId: String,
+    val itemsStored: Int = 0,
+    val earnedTaka: Long = 0L,
+    val plotsChanged: Boolean = false,
+    val animalsChanged: Boolean = false,
+)
 
 /**
  * Single repository owning all Room v8 Gram-to-District-Town persistence and transactions.
@@ -81,6 +102,10 @@ class ExpansionRepository(
     private val sectorDao = database.districtSectorDao()
     private val metaDao = database.expansionMetaDao()
     private val playerDao = database.playerDao()
+    private val worldDao = database.worldDao()
+    private val cropPlotDao = database.cropPlotDao()
+    private val animalDao = database.animalDao()
+    private val inventoryDao = database.inventoryDao()
 
     fun observeSnapshot(): Flow<ExpansionUiSnapshot> {
         val partA = combine(
@@ -101,7 +126,12 @@ class ExpansionRepository(
         ) { vehicles, ponds, furniture, bank, sectors ->
             Tuple5(vehicles, ponds, furniture, bank, sectors)
         }
-        return combine(partA, partB) { a, b ->
+        val unpaidFlow = metaDao.observeAll().map { entries ->
+            entries.filter { it.metaKey.startsWith(META_UNPAID_PREFIX) && it.metaValue == "1" }
+                .map { it.metaKey.removePrefix(META_UNPAID_PREFIX) }
+                .toSet()
+        }
+        return combine(partA, partB, unpaidFlow) { a, b, unpaidIds ->
             ExpansionUiSnapshot(
                 playerXp = a.first,
                 orchards = a.second,
@@ -113,6 +143,7 @@ class ExpansionRepository(
                 placedFurniture = b.third,
                 bankAccount = b.fourth,
                 districtSectors = b.fifth,
+                unpaidWorkerIds = unpaidIds,
             )
         }
     }
@@ -335,20 +366,497 @@ class ExpansionRepository(
             ExpansionOpResult.Success("exp_toast_storage_sold", earned, XpRewards.SELL_ORDER)
         }
 
-    suspend fun toggleHireWorker(workerId: String): ExpansionOpResult = database.withTransaction {
+    suspend fun toggleHireWorker(workerId: String, currentDay: Int = 1): ExpansionOpResult = database.withTransaction {
         val worker = workerDao.getWorker(workerId) ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
         val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
+        val effectiveDay = maxOf(currentDay, worldDao.getWorld()?.currentDay ?: currentDay).coerceAtLeast(1)
         if (!worker.isHired) {
             val signFee = worker.dailyWageTaka * 2L
             if (player.moneyTaka < signFee) return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
             playerDao.updateMoney(player.moneyTaka - signFee)
-            workerDao.upsert(worker.copy(isHired = true))
+            val resumeTask = if (WorkerTasks.isPaused(worker.assignedTask)) {
+                metaDao.getValue("$META_LAST_TASK_PREFIX$workerId")
+                    ?.takeIf { WorkerTasks.isValidAssignable(it) }
+                    ?: WorkerTasks.defaultTaskForRole(worker.role)
+            } else {
+                worker.assignedTask
+            }
+            workerDao.upsert(
+                worker.copy(
+                    isHired = true,
+                    assignedTask = resumeTask,
+                    lastReportDay = effectiveDay,
+                )
+            )
+            metaDao.upsert(ExpansionMetaEntity("$META_UNPAID_PREFIX$workerId", "0"))
+            metaDao.upsert(ExpansionMetaEntity("$META_LAST_TASK_PREFIX$workerId", resumeTask))
             grantXpInternal(XpRewards.HIRE_WORKER)
             ExpansionOpResult.Success("exp_toast_worker_hired", -signFee, XpRewards.HIRE_WORKER)
         } else {
             workerDao.upsert(worker.copy(isHired = false))
+            metaDao.upsert(ExpansionMetaEntity("$META_UNPAID_PREFIX$workerId", "0"))
             ExpansionOpResult.Success("exp_toast_worker_released")
         }
+    }
+
+    suspend fun setWorkerTask(workerId: String, taskKey: String): ExpansionOpResult = database.withTransaction {
+        val worker = workerDao.getWorker(workerId) ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
+        if (!WorkerTasks.isValidAssignable(taskKey)) return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
+        workerDao.upsert(worker.copy(assignedTask = taskKey))
+        metaDao.upsert(ExpansionMetaEntity("$META_LAST_TASK_PREFIX$workerId", taskKey))
+        metaDao.upsert(ExpansionMetaEntity("$META_UNPAID_PREFIX$workerId", "0"))
+        ExpansionOpResult.Success("exp_toast_worker_task_updated")
+    }
+
+    suspend fun setWorkerPaused(workerId: String, paused: Boolean): ExpansionOpResult = database.withTransaction {
+        val worker = workerDao.getWorker(workerId) ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
+        if (paused) {
+            if (!WorkerTasks.isPaused(worker.assignedTask)) {
+                metaDao.upsert(ExpansionMetaEntity("$META_LAST_TASK_PREFIX$workerId", worker.assignedTask))
+            }
+            workerDao.upsert(worker.copy(assignedTask = WorkerTasks.PAUSED))
+            ExpansionOpResult.Success("exp_toast_worker_paused")
+        } else {
+            val prev = metaDao.getValue("$META_LAST_TASK_PREFIX$workerId")
+                ?.takeIf { WorkerTasks.isValidAssignable(it) }
+                ?: WorkerTasks.defaultTaskForRole(worker.role)
+            workerDao.upsert(worker.copy(assignedTask = prev))
+            metaDao.upsert(ExpansionMetaEntity("$META_UNPAID_PREFIX$workerId", "0"))
+            ExpansionOpResult.Success("exp_toast_worker_resumed")
+        }
+    }
+
+    /**
+     * Executes a single real game action performed by a live 3D hired worker.
+     * Runs atomically inside a Room transaction, never drains player energy, and safely
+     * stores harvested/collected items in cold storage (falling back to market sale if full).
+     */
+    suspend fun executeLiveWorkerTask(
+        workerId: String,
+        taskKey: String,
+        targetId: String,
+        nowGameMinute: Double,
+        currentDay: Int,
+        isRaining: Boolean = false,
+        festivalMult: Float = 1f,
+    ): LiveWorkerActionOutcome = database.withTransaction {
+        val worker = workerDao.getWorker(workerId)
+            ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+        if (!worker.isHired || WorkerTasks.isPaused(worker.assignedTask)) {
+            return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+        }
+        val unpaid = metaDao.getValue("$META_UNPAID_PREFIX$workerId") == "1"
+        if (unpaid) {
+            return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+        }
+        val world = worldDao.getWorld() ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+        if (!world.hasActiveSave) return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+        val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
+        val safeDay = maxOf(currentDay, world.currentDay).coerceAtLeast(1)
+
+        when (taskKey) {
+            WorkerTasks.WATER_CROPS -> {
+                val plotId = targetId.removePrefix("plot_").toIntOrNull()
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val plot = cropPlotDao.getPlot(plotId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                if ((!plot.soilPrepared && plot.cropType == null) || plot.isWatered) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val updated = plot.copy(
+                    isWatered = true,
+                    wateredUntilGameMinute = safeNow + FarmingBalance.WATER_DURATION_MINUTES,
+                    lastEvaluatedGameMinute = safeNow,
+                    wateredMask = SubCellFarmingEngine.FULL_MASK,
+                )
+                cropPlotDao.upsert(updated)
+                grantXpInternal(4L)
+                LiveWorkerActionOutcome(true, taskKey, targetId, plotsChanged = true)
+            }
+            WorkerTasks.HARVEST_CROPS -> {
+                val plotId = targetId.removePrefix("plot_").toIntOrNull()
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val rawPlot = cropPlotDao.getPlot(plotId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val evalPlot = CropGrowthEngine.evaluatePlot(
+                    plot = rawPlot,
+                    nowGameMinute = safeNow,
+                    isRaining = isRaining,
+                    seasonSpeedMultiplier = 1.0,
+                ).plot
+                val crop = evalPlot.cropType ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                if (!evalPlot.isReadyToHarvest) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val def = GameCatalog.cropFor(crop)
+                val qty = def.baseYield + if (evalPlot.isFertilized) def.fertilizedBonusYield else 0
+                val (stored, earned) = depositToStorageOrSellLocked(def.cropItemId, qty, safeDay, festivalMult)
+                cropPlotDao.upsert(
+                    evalPlot.copy(
+                        cropType = null,
+                        plantedAtGameMinute = 0.0,
+                        growthStage = 0,
+                        growthProgressMinutes = 0.0,
+                        isReadyToHarvest = false,
+                        isFertilized = false,
+                        isWatered = isRaining,
+                        wateredUntilGameMinute = if (isRaining) safeNow + FarmingBalance.WATER_DURATION_MINUTES else 0.0,
+                        lastEvaluatedGameMinute = safeNow,
+                        wateredMask = if (isRaining) SubCellFarmingEngine.FULL_MASK else 0,
+                        plantedMask = 0,
+                        fertilizedMask = 0,
+                        ridgedMask = 0,
+                    )
+                )
+                grantXpInternal(8L)
+                LiveWorkerActionOutcome(true, taskKey, targetId, itemsStored = stored, earnedTaka = earned, plotsChanged = true)
+            }
+            WorkerTasks.HARVEST_ORCHARD -> {
+                val treeId = targetId.removePrefix("orchard_")
+                val tree = orchardDao.getTree(treeId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val spec = ExpansionCropCatalog.orchard(tree.fruitType)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                if (!tree.isPlanted || !ExpansionCropCatalog.isOrchardReady(tree.plantedDay, tree.lastHarvestDay, safeDay, spec.regrowDays)) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val (stored, earned) = depositToStorageOrSellLocked(spec.fruitId, spec.yieldQty, safeDay, festivalMult, spec.harvestSellTaka)
+                orchardDao.upsert(tree.copy(lastHarvestDay = safeDay))
+                grantXpInternal(10L)
+                LiveWorkerActionOutcome(true, taskKey, targetId, itemsStored = stored, earnedTaka = earned)
+            }
+            WorkerTasks.FEED_ANIMALS -> {
+                val animalId = targetId.removePrefix("animal_").toLongOrNull()
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val rawAnimal = animalDao.getAnimal(animalId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val animal = LivestockGrowthEngine.evaluateAnimal(rawAnimal, safeNow).animal
+                if (!LivestockGrowthEngine.canFeed(animal, safeNow)) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val feedId = HomesteadCatalog.animalFor(animal.animalType).feedItemId
+                val feedRow = inventoryDao.getItem(feedId)
+                if (feedRow != null && feedRow.quantity > 0) {
+                    inventoryDao.upsert(feedRow.copy(quantity = feedRow.quantity - 1))
+                }
+                animalDao.upsert(
+                    animal.copy(
+                        healthCondition = 100,
+                        feedStatus = 100,
+                        lastFedGameMinute = safeNow,
+                        fedUntilGameMinute = safeNow + LivestockBalance.FEED_DURATION_MINUTES,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                )
+                grantXpInternal(5L)
+                LiveWorkerActionOutcome(true, taskKey, targetId, animalsChanged = true)
+            }
+            WorkerTasks.COLLECT_PRODUCTS -> {
+                val animalId = targetId.removePrefix("animal_").toLongOrNull()
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val rawAnimal = animalDao.getAnimal(animalId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val animal = LivestockGrowthEngine.evaluateAnimal(rawAnimal, safeNow).animal
+                if (!animal.productionReady) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val def = HomesteadCatalog.animalFor(animal.animalType)
+                val qty = (def.produceYield * animal.quantity.coerceAtLeast(1)).coerceAtLeast(1)
+                val (stored, earned) = depositToStorageOrSellLocked(def.produceItemId, qty, safeDay, festivalMult)
+                animalDao.upsert(
+                    animal.copy(
+                        productionReady = false,
+                        progressMinutes = 0.0,
+                        lastProducedGameMinute = safeNow,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                )
+                grantXpInternal(8L)
+                LiveWorkerActionOutcome(true, taskKey, targetId, itemsStored = stored, earnedTaka = earned, animalsChanged = true)
+            }
+            WorkerTasks.RUN_MILL -> {
+                val jobId = targetId.removePrefix("job_").toLongOrNull()
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                val job = factoryDao.getJob(jobId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                if (!FactoryCatalog.isJobReady(job.startedGameMinute, job.durationMinutes, safeNow)) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val (stored, earned) = depositToStorageOrSellLocked(job.outputItemId, job.outputQty, safeDay, festivalMult)
+                factoryDao.upsert(job.copy(status = FactoryJobEntity.STATUS_COLLECTED))
+                factoryDao.clearCollected()
+                grantXpInternal(XpRewards.FACTORY_BATCH)
+                LiveWorkerActionOutcome(true, taskKey, targetId, itemsStored = stored, earnedTaka = earned)
+            }
+            WorkerTasks.SELL_SURPLUS -> {
+                val itemId = targetId.removePrefix("storage_")
+                val stored = storageDao.getItem(itemId)
+                    ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                if (stored.quantity <= 0) {
+                    return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                }
+                val unitBase = estimateItemUnitSellPrice(itemId)
+                val unitPrice = MarketPriceBoardEngine.quotedPriceTaka(unitBase, itemId, safeDay, festivalMult)
+                val earned = InfiniteProgressionEngine.saturatingMultiply(unitPrice, stored.quantity.toDouble())
+                val player = playerDao.getPlayer() ?: return@withTransaction LiveWorkerActionOutcome(false, taskKey, targetId)
+                playerDao.updateMoney(InfiniteProgressionEngine.saturatingAdd(player.moneyTaka, earned))
+                storageDao.upsert(stored.copy(quantity = 0))
+                grantXpInternal(XpRewards.SELL_ORDER)
+                LiveWorkerActionOutcome(true, taskKey, targetId, earnedTaka = earned)
+            }
+            else -> LiveWorkerActionOutcome(false, taskKey, targetId)
+        }
+    }
+
+    /**
+     * Idempotent once-per-day morning settlement for permanent hired workers:
+     * - Runs strictly once per `worker.lastReportDay < newDay`.
+     * - Paused workers incur zero wage and stay resting.
+     * - Active workers perform real overnight actions (water, harvest, feed, collect, mill, sell).
+     * - Wages NEVER push balance below 0; unpaid workers enter `PAUSED_UNPAID` while staying hired.
+     */
+    suspend fun settleWorkersForNewDay(
+        newDay: Int,
+        nowGameMinute: Double,
+        isRaining: Boolean = false,
+        festivalMult: Float = 1f,
+    ): MorningWorkerReport = database.withTransaction {
+        val world = worldDao.getWorld() ?: return@withTransaction MorningWorkerReport(newDay = newDay)
+        val player = playerDao.getPlayer() ?: return@withTransaction MorningWorkerReport(newDay = newDay)
+        val safeDay = maxOf(newDay, world.currentDay).coerceAtLeast(1)
+        val safeNow = maxOf(nowGameMinute, world.totalElapsedGameMinutes)
+
+        val workers = workerDao.getWorkers()
+        val eligible = workers.filter { it.isHired && it.lastReportDay < safeDay }
+        if (eligible.isEmpty()) {
+            return@withTransaction MorningWorkerReport(newDay = safeDay, alreadySettled = true)
+        }
+
+        val initialPlan = WorkerSettlementPlanner.planWages(
+            workers = workers,
+            newDay = safeDay,
+            availableFundsAfterEarnings = player.moneyTaka,
+        )
+        var tasksCompleted = 0
+        var itemsStored = 0
+        var earningsTaka = 0L
+
+        // Perform real overnight work for workers that are neither PAUSED nor UNPAID.
+        val payableWorkerIds = initialPlan.decisions
+            .filter { !it.shouldSkipPaused && !it.shouldPauseUnpaid }
+            .map { it.workerId }
+            .toSet()
+
+        for (w in eligible) {
+            if (w.workerId !in payableWorkerIds) continue
+            val maxTasks = (2 + w.skillLevel.coerceAtLeast(1)).coerceAtMost(8)
+            var done = 0
+            while (done < maxTasks) {
+                val res = performOneOvernightTaskLocked(w.assignedTask, safeNow, safeDay, isRaining, festivalMult)
+                if (!res.executed) break
+                done += 1
+                tasksCompleted += 1
+                itemsStored += res.itemsStored
+                earningsTaka = InfiniteProgressionEngine.saturatingAdd(earningsTaka, res.earnedTaka)
+            }
+        }
+
+        // Re-evaluate final wage charging using post-earnings balance so nobody ever goes negative.
+        val freshPlayer = playerDao.getPlayer() ?: player
+        val finalPlan = WorkerSettlementPlanner.planWages(
+            workers = workers,
+            newDay = safeDay,
+            availableFundsAfterEarnings = freshPlayer.moneyTaka,
+        )
+        if (finalPlan.totalWagesChargedTaka > 0L) {
+            playerDao.updateMoney((freshPlayer.moneyTaka - finalPlan.totalWagesChargedTaka).coerceAtLeast(0L))
+        }
+        val decisionsById = finalPlan.decisions.associateBy { it.workerId }
+        for (w in eligible) {
+            val d = decisionsById[w.workerId]
+            workerDao.upsert(w.copy(lastReportDay = safeDay))
+            val unpaidFlag = if (d?.shouldPauseUnpaid == true) "1" else "0"
+            metaDao.upsert(ExpansionMetaEntity("$META_UNPAID_PREFIX${w.workerId}", unpaidFlag))
+        }
+        if (tasksCompleted > 0) {
+            grantXpInternal((tasksCompleted * 6L).coerceAtMost(240L))
+        }
+        metaDao.upsert(
+            ExpansionMetaEntity(
+                "last_worker_morning_summary",
+                "$safeDay:${finalPlan.activeCount}:$tasksCompleted:$itemsStored:${finalPlan.totalWagesChargedTaka}:$earningsTaka",
+            )
+        )
+        MorningWorkerReport(
+            newDay = safeDay,
+            activeWorkers = finalPlan.activeCount,
+            pausedWorkers = finalPlan.pausedCount,
+            unpaidPausedWorkers = finalPlan.unpaidPausedCount,
+            tasksCompleted = tasksCompleted,
+            itemsStored = itemsStored,
+            wagesPaidTaka = finalPlan.totalWagesChargedTaka,
+            earningsTaka = earningsTaka,
+            alreadySettled = false,
+        )
+    }
+
+    private suspend fun performOneOvernightTaskLocked(
+        taskKey: String,
+        safeNow: Double,
+        safeDay: Int,
+        isRaining: Boolean,
+        festivalMult: Float,
+    ): LiveWorkerActionOutcome {
+        return when (taskKey) {
+            WorkerTasks.WATER_CROPS -> {
+                val dry = cropPlotDao.getPlots().firstOrNull { (it.soilPrepared || it.cropType != null) && !it.isWatered }
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                cropPlotDao.upsert(
+                    dry.copy(
+                        isWatered = true,
+                        wateredUntilGameMinute = safeNow + FarmingBalance.WATER_DURATION_MINUTES,
+                        lastEvaluatedGameMinute = safeNow,
+                        wateredMask = SubCellFarmingEngine.FULL_MASK,
+                    )
+                )
+                LiveWorkerActionOutcome(true, taskKey, "plot_${dry.plotId}", plotsChanged = true)
+            }
+            WorkerTasks.HARVEST_CROPS -> {
+                val ready = cropPlotDao.getPlots().firstOrNull { it.cropType != null && it.isReadyToHarvest }
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val crop = ready.cropType ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val def = GameCatalog.cropFor(crop)
+                val qty = def.baseYield + if (ready.isFertilized) def.fertilizedBonusYield else 0
+                val (stored, earned) = depositToStorageOrSellLocked(def.cropItemId, qty, safeDay, festivalMult)
+                cropPlotDao.upsert(
+                    ready.copy(
+                        cropType = null,
+                        plantedAtGameMinute = 0.0,
+                        growthStage = 0,
+                        growthProgressMinutes = 0.0,
+                        isReadyToHarvest = false,
+                        isFertilized = false,
+                        isWatered = isRaining,
+                        wateredUntilGameMinute = if (isRaining) safeNow + FarmingBalance.WATER_DURATION_MINUTES else 0.0,
+                        lastEvaluatedGameMinute = safeNow,
+                        wateredMask = if (isRaining) SubCellFarmingEngine.FULL_MASK else 0,
+                        plantedMask = 0,
+                        fertilizedMask = 0,
+                        ridgedMask = 0,
+                    )
+                )
+                LiveWorkerActionOutcome(true, taskKey, "plot_${ready.plotId}", itemsStored = stored, earnedTaka = earned, plotsChanged = true)
+            }
+            WorkerTasks.HARVEST_ORCHARD -> {
+                val tree = orchardDao.getTrees().firstOrNull { t ->
+                    val spec = ExpansionCropCatalog.orchard(t.fruitType)
+                    spec != null && t.isPlanted && ExpansionCropCatalog.isOrchardReady(t.plantedDay, t.lastHarvestDay, safeDay, spec.regrowDays)
+                } ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val spec = ExpansionCropCatalog.orchard(tree.fruitType)
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val (stored, earned) = depositToStorageOrSellLocked(spec.fruitId, spec.yieldQty, safeDay, festivalMult, spec.harvestSellTaka)
+                orchardDao.upsert(tree.copy(lastHarvestDay = safeDay))
+                LiveWorkerActionOutcome(true, taskKey, "orchard_${tree.treeId}", itemsStored = stored, earnedTaka = earned)
+            }
+            WorkerTasks.FEED_ANIMALS -> {
+                val hungry = animalDao.getAnimals().firstOrNull { LivestockGrowthEngine.canFeed(it, safeNow) }
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val feedId = HomesteadCatalog.animalFor(hungry.animalType).feedItemId
+                val feedRow = inventoryDao.getItem(feedId)
+                if (feedRow != null && feedRow.quantity > 0) {
+                    inventoryDao.upsert(feedRow.copy(quantity = feedRow.quantity - 1))
+                }
+                animalDao.upsert(
+                    hungry.copy(
+                        healthCondition = 100,
+                        feedStatus = 100,
+                        lastFedGameMinute = safeNow,
+                        fedUntilGameMinute = safeNow + LivestockBalance.FEED_DURATION_MINUTES,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                )
+                LiveWorkerActionOutcome(true, taskKey, "animal_${hungry.animalId}", animalsChanged = true)
+            }
+            WorkerTasks.COLLECT_PRODUCTS -> {
+                val ready = animalDao.getAnimals().firstOrNull { it.productionReady }
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val def = HomesteadCatalog.animalFor(ready.animalType)
+                val qty = (def.produceYield * ready.quantity.coerceAtLeast(1)).coerceAtLeast(1)
+                val (stored, earned) = depositToStorageOrSellLocked(def.produceItemId, qty, safeDay, festivalMult)
+                animalDao.upsert(
+                    ready.copy(
+                        productionReady = false,
+                        progressMinutes = 0.0,
+                        lastProducedGameMinute = safeNow,
+                        lastEvaluatedGameMinute = safeNow,
+                    )
+                )
+                LiveWorkerActionOutcome(true, taskKey, "animal_${ready.animalId}", itemsStored = stored, earnedTaka = earned, animalsChanged = true)
+            }
+            WorkerTasks.RUN_MILL -> {
+                val job = factoryDao.getActiveJobs().firstOrNull {
+                    FactoryCatalog.isJobReady(it.startedGameMinute, it.durationMinutes, safeNow)
+                } ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val (stored, earned) = depositToStorageOrSellLocked(job.outputItemId, job.outputQty, safeDay, festivalMult)
+                factoryDao.upsert(job.copy(status = FactoryJobEntity.STATUS_COLLECTED))
+                factoryDao.clearCollected()
+                LiveWorkerActionOutcome(true, taskKey, "job_${job.jobId}", itemsStored = stored, earnedTaka = earned)
+            }
+            WorkerTasks.SELL_SURPLUS -> {
+                val item = storageDao.getAllItems().firstOrNull { it.quantity > 0 }
+                    ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                val unitPrice = MarketPriceBoardEngine.quotedPriceTaka(estimateItemUnitSellPrice(item.itemId), item.itemId, safeDay, festivalMult)
+                val earned = InfiniteProgressionEngine.saturatingMultiply(unitPrice, item.quantity.toDouble())
+                val player = playerDao.getPlayer() ?: return LiveWorkerActionOutcome(false, taskKey, "")
+                playerDao.updateMoney(InfiniteProgressionEngine.saturatingAdd(player.moneyTaka, earned))
+                storageDao.upsert(item.copy(quantity = 0))
+                LiveWorkerActionOutcome(true, taskKey, "storage_${item.itemId}", earnedTaka = earned)
+            }
+            else -> LiveWorkerActionOutcome(false, taskKey, "")
+        }
+    }
+
+    private suspend fun depositToStorageOrSellLocked(
+        itemId: String,
+        qty: Int,
+        currentDay: Int,
+        festivalMult: Float,
+        fallbackUnitBase: Long? = null,
+    ): Pair<Int, Long> {
+        val safeQty = qty.coerceAtLeast(1)
+        val totalStored = storageDao.getAllItems().sumOf { it.quantity }
+        return if (totalStored + safeQty <= FactoryCatalog.MAX_STORAGE_CAPACITY) {
+            val existing = storageDao.getItem(itemId)
+            storageDao.upsert(
+                StorageItemEntity(
+                    itemId = itemId,
+                    quantity = (existing?.quantity ?: 0) + safeQty,
+                    preserved = true,
+                )
+            )
+            safeQty to 0L
+        } else {
+            val unitBase = fallbackUnitBase ?: estimateItemUnitSellPrice(itemId)
+            val price = MarketPriceBoardEngine.quotedPriceTaka(unitBase, itemId, currentDay, festivalMult)
+            val earned = InfiniteProgressionEngine.saturatingMultiply(price, safeQty.toDouble())
+            val player = playerDao.getPlayer()
+            if (player != null) {
+                playerDao.updateMoney(InfiniteProgressionEngine.saturatingAdd(player.moneyTaka, earned))
+            }
+            0 to earned
+        }
+    }
+
+    private fun estimateItemUnitSellPrice(itemId: String): Long {
+        val catalogSell = GameCatalog.findItem(itemId)?.sellPrice
+        if (catalogSell != null && catalogSell > 0L) return catalogSell
+        val recipe = FactoryCatalog.recipes.firstOrNull { it.outputItemId == itemId }
+        if (recipe != null) {
+            return (recipe.processedValueTaka / recipe.outputQty.coerceAtLeast(1)).coerceAtLeast(1L)
+        }
+        val orchard = ExpansionCropCatalog.orchards.firstOrNull { it.fruitId == itemId }
+        if (orchard != null && orchard.harvestSellTaka > 0L) return orchard.harvestSellTaka
+        return 80L
     }
 
     suspend fun runWorkerAutomationShift(elapsedGameHours: Int): WorkerAutomationReport =
@@ -367,6 +875,11 @@ class ExpansionRepository(
             }
             report
         }
+
+    companion object {
+        private const val META_LAST_TASK_PREFIX = "worker_last_task_"
+        private const val META_UNPAID_PREFIX = "worker_unpaid_"
+    }
 
     suspend fun buyOrUpgradeFleetVehicle(vehicleId: String): ExpansionOpResult = database.withTransaction {
         val spec = FleetVehicleCatalog.find(vehicleId)

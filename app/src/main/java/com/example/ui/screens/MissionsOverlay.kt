@@ -292,6 +292,7 @@ private fun MissionCard(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, border),
     ) {
         Column(
@@ -316,6 +317,7 @@ private fun MissionCard(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
                     Text(
                         text = stringResource(

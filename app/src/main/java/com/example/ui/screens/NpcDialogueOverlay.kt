@@ -43,10 +43,21 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.filled.Sailing
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +70,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,6 +148,10 @@ fun NpcDialogueOverlay(
     currentDay: Int = 1,
     giftFeedback: GiftFeedbackState? = null,
     onGiveGift: (npcId: String, itemId: String) -> Unit = { _, _ -> },
+    npcVoiceEnabled: Boolean = true,
+    isNpcSpeaking: Boolean = false,
+    onSpeakLine: (String) -> Unit = {},
+    onToggleNpcVoice: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val npc: NpcDefinition = remember(npcId) { NpcCatalog.byId(npcId) ?: NpcCatalog.allNpcs.first() }
@@ -167,6 +183,12 @@ fun NpcDialogueOverlay(
             totalLines = 1
             displayIndex = 0
             bodyRes = NpcDialogueCatalog.resolveGreetingRes(npc.id, context.dayPeriod, context.weather)
+        }
+    }
+    val bodyText = stringResource(bodyRes)
+    LaunchedEffect(npc.id, bodyRes, npcVoiceEnabled) {
+        if (npcVoiceEnabled && bodyText.isNotBlank()) {
+            onSpeakLine(bodyText)
         }
     }
     val points = NpcFriendshipCatalog.clampPoints(relationship?.friendshipPoints ?: 0)
@@ -222,6 +244,7 @@ fun NpcDialogueOverlay(
                     .testTag("npc_dialogue_overlay"),
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.62f)),
             ) {
                 Column(
@@ -271,6 +294,7 @@ fun NpcDialogueOverlay(
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = avatarBg.copy(alpha = 0.72f),
+                                    contentColor = avatarFg,
                                 ) {
                                     Text(
                                         text = stringResource(NpcDialogueCatalog.roleRes(npc.role)),
@@ -307,6 +331,26 @@ fun NpcDialogueOverlay(
                                     maxLines = 1,
                                 )
                             }
+                        }
+                        IconButton(
+                            onClick = {
+                                if (npcVoiceEnabled && !isNpcSpeaking) onSpeakLine(bodyText) else onToggleNpcVoice()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("npc_voice_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (npcVoiceEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                                contentDescription = stringResource(
+                                    if (npcVoiceEnabled) R.string.cd_npc_voice_on else R.string.cd_npc_voice_off
+                                ),
+                                tint = when {
+                                    isNpcSpeaking -> MaterialTheme.colorScheme.tertiary
+                                    npcVoiceEnabled -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
                         }
                         IconButton(
                             onClick = onClose,
@@ -376,6 +420,7 @@ fun NpcDialogueOverlay(
                                 .heightIn(min = 66.dp),
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                         ) {
                             Row(
@@ -549,6 +594,7 @@ private fun NpcGiftPanel(
             .testTag("npc_gift_panel"),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(
@@ -625,6 +671,7 @@ private fun NpcGiftPanel(
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 },
+                                contentColor = if (isFav) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
                                 border = BorderStroke(
                                     1.dp,
                                     if (isFav) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
@@ -738,5 +785,51 @@ private fun roleBadgeStyle(role: NpcRole): Triple<Color, Color, ImageVector> = w
         MaterialTheme.colorScheme.primaryContainer,
         MaterialTheme.colorScheme.onPrimaryContainer,
         Icons.Default.Home,
+    )
+    NpcRole.FISHERMAN -> Triple(
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.onSecondaryContainer,
+        Icons.Default.Phishing,
+    )
+    NpcRole.WEAVER -> Triple(
+        MaterialTheme.colorScheme.tertiaryContainer,
+        MaterialTheme.colorScheme.onTertiaryContainer,
+        Icons.Default.Checkroom,
+    )
+    NpcRole.HAWKER -> Triple(
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        Icons.Default.LocalShipping,
+    )
+    NpcRole.STUDENT -> Triple(
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.onSecondaryContainer,
+        Icons.Default.School,
+    )
+    NpcRole.ARTISAN,
+    NpcRole.BLACKSMITH -> Triple(
+        MaterialTheme.colorScheme.tertiaryContainer,
+        MaterialTheme.colorScheme.onTertiaryContainer,
+        Icons.Default.Build,
+    )
+    NpcRole.BOATMAN -> Triple(
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.onSecondaryContainer,
+        Icons.Default.Sailing,
+    )
+    NpcRole.MILKMAN -> Triple(
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        Icons.Default.WaterDrop,
+    )
+    NpcRole.FLORIST -> Triple(
+        MaterialTheme.colorScheme.tertiaryContainer,
+        MaterialTheme.colorScheme.onTertiaryContainer,
+        Icons.Default.LocalFlorist,
+    )
+    NpcRole.HERDER -> Triple(
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        Icons.Default.Pets,
     )
 }

@@ -101,6 +101,7 @@ fun ToolbeltBar(
                 modifier = Modifier.testTag("toolbelt_active_label"),
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.70f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
             ) {
                 Text(
@@ -119,6 +120,7 @@ fun ToolbeltBar(
             modifier = Modifier.testTag("toolbelt_bar"),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.50f)),
         ) {
             Row(
@@ -264,6 +266,7 @@ private fun ToolbeltSlot(
             .testTag(testTag),
         shape = RoundedCornerShape(14.dp),
         color = containerColor,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
     ) {
         Box(contentAlignment = Alignment.Center) {

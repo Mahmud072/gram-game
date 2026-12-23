@@ -102,6 +102,7 @@ fun HudExpandableMenuTray(
                 .testTag("hud_menu_tray"),
             shape = RoundedCornerShape(20.dp),
             color = colors.surface.copy(alpha = 0.82f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 1.dp,
                 Brush.horizontalGradient(
@@ -132,6 +133,7 @@ fun HudExpandableMenuTray(
                         modifier = Modifier.testTag("hud_level_chip"),
                         shape = RoundedCornerShape(10.dp),
                         color = colors.tertiaryContainer.copy(alpha = 0.92f),
+                        contentColor = colors.onTertiaryContainer,
                         border = BorderStroke(0.75.dp, colors.tertiary.copy(alpha = 0.70f)),
                     ) {
                         Text(
@@ -172,6 +174,7 @@ fun HudExpandableMenuTray(
                         modifier = Modifier.testTag("hud_season_chip"),
                         shape = RoundedCornerShape(10.dp),
                         color = colors.primaryContainer.copy(alpha = 0.88f),
+                        contentColor = colors.onPrimaryContainer,
                         border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.50f)),
                     ) {
                         Text(
@@ -373,6 +376,7 @@ private fun MenuTrayActionItem(
                     .testTag(testTagName),
                 shape = CircleShape,
                 color = colors.surfaceVariant.copy(alpha = 0.65f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(
                     1.dp,
                     if (badgeCount > 0 || showDot) {
@@ -453,6 +457,7 @@ fun HudCriticalWarningPill(
         modifier = modifier.testTag("hud_critical_warning_pill"),
         shape = RoundedCornerShape(14.dp),
         color = colors.errorContainer.copy(alpha = 0.90f),
+        contentColor = colors.onErrorContainer,
         border = BorderStroke(1.dp, colors.error.copy(alpha = 0.72f)),
         shadowElevation = 4.dp,
     ) {

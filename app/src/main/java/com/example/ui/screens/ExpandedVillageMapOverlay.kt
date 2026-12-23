@@ -176,6 +176,7 @@ fun ExpandedVillageMapOverlay(
                 },
             shape = RoundedCornerShape(22.dp),
             color = colors.surface.copy(alpha = 0.92f),
+            contentColor = colors.onSurface,
             border = BorderStroke(1.2.dp, colors.outline.copy(alpha = 0.72f)),
             shadowElevation = 12.dp,
         ) {
@@ -453,6 +454,7 @@ private fun InteractiveExpandedMapPane(
                             .size(28.dp),
                         shape = CircleShape,
                         color = colors.surfaceContainerHighest.copy(alpha = 0.88f),
+                        contentColor = colors.onSurface,
                         border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.7f)),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -548,6 +550,7 @@ private fun ActiveDestinationBanner(
         } else {
             colors.surfaceVariant.copy(alpha = 0.45f)
         },
+        contentColor = if (activeWaypoint != null) colors.onTertiaryContainer else colors.onSurface,
         border = BorderStroke(
             1.dp,
             if (activeWaypoint != null) {
@@ -647,6 +650,7 @@ private fun WaypointListRow(
         } else {
             colors.surfaceContainerHigh.copy(alpha = 0.62f)
         },
+        contentColor = if (waypoint.isActive) colors.onPrimaryContainer else colors.onSurface,
         border = BorderStroke(
             1.dp,
             when {
@@ -666,6 +670,7 @@ private fun WaypointListRow(
             Surface(
                 shape = CircleShape,
                 color = if (waypoint.isActive) colors.tertiary else colors.surfaceVariant.copy(alpha = 0.82f),
+                contentColor = if (waypoint.isActive) colors.onTertiary else colors.onSurface,
                 modifier = Modifier.size(30.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -768,6 +773,7 @@ private fun ExpansionZoneCard(
             .testTag("zone_card_${zone.zoneId}"),
         shape = RoundedCornerShape(12.dp),
         color = colors.surfaceContainerLow.copy(alpha = 0.92f),
+        contentColor = colors.onSurface,
         border = BorderStroke(
             1.dp,
             if (unlocked) colors.primary.copy(alpha = 0.65f) else colors.outline.copy(alpha = 0.45f),

@@ -52,6 +52,10 @@ import com.example.domain.SimulationHudSnapshot
 import com.example.domain.SubCellFarmingEngine
 import com.example.domain.TargetedSubCell
 import com.example.domain.VillageConstants
+import com.example.domain.WorkerLiveStatus
+import com.example.domain.WorkerSyncEntry
+import com.example.domain.WorkerTaskTarget
+import com.example.domain.WorkerTasks
 import com.example.engine.atmosphere.AtmosphereController
 import com.example.engine.atmosphere.AtmosphereLighting
 import com.example.engine.atmosphere.NightLightingPlanner
@@ -68,6 +72,8 @@ import com.example.engine.character.CharacterController
 import com.example.engine.character.MotorbikeController
 import com.example.engine.character.NpcSimulationController
 import com.example.engine.character.RecallBikeResult
+import com.example.engine.character.WorkerSimulationController
+import com.example.engine.character.WorkerTaskCompletionEvent
 import com.example.engine.input.TouchInputState
 import com.example.engine.world.AabbCollider
 import com.example.engine.world.GroundSurface
@@ -131,6 +137,8 @@ class FilamentVillageEngine(
     private val onBikeDismountRejected: () -> Unit = {},
     private val onBikeRideStateChanged: (Boolean) -> Unit = {},
     private val onBikeRecallResult: (BikeRecallOutcome, Float, Float) -> Unit = { _, _, _ -> },
+    private val onWorkerTaskCompleted: (WorkerTaskCompletionEvent) -> Unit = {},
+    private val onWorkerStatusesUpdated: (List<WorkerLiveStatus>) -> Unit = {},
 ) : Choreographer.FrameCallback {
 
     private val appContext = context.applicationContext
@@ -174,6 +182,10 @@ class FilamentVillageEngine(
     private var pendingAnimals: List<AnimalEntity>? = null
     private var lodManager: SceneLodManager? = null
     private var npcRenderer: NpcRenderer? = null
+    private val workerController = WorkerSimulationController()
+    private var workerRenderer: WorkerRenderer? = null
+    private var pendingWorkerSync: Pair<List<WorkerSyncEntry>, List<WorkerTaskTarget>>? = null
+    private var lastWorkerStatusEmitMs: Long = 0L
     private var dressingRenderer: VillageDressingRenderer? = null
     private var celestialRenderer: CelestialAndSkyRenderer? = null
     private var particleRenderer: VillageParticleRenderer? = null
@@ -986,6 +998,36 @@ class FilamentVillageEngine(
         emitHudSnapshot()
     }
 
+    fun updateWorkers(entries: List<WorkerSyncEntry>, targets: List<WorkerTaskTarget>) {
+        workerController.syncRoster(entries)
+        workerController.updateAvailableTargets(targets)
+        pendingWorkerSync = entries to targets
+        val eng = engine
+        val scn = scene
+        if (eng != null && scn != null) {
+            workerRenderer?.syncFromController(
+                controller = workerController,
+                cameraX = lastCameraEyeX,
+                cameraZ = lastCameraEyeZ,
+                frameTick = frameTick,
+                lodProfile = VillageLodPolicy.profileFor(graphicsQuality),
+                forceAll = true,
+                dtSec = 0f,
+            )
+        }
+        onWorkerStatusesUpdated(workerController.snapshotStatuses())
+        emitHudSnapshot()
+    }
+
+    fun locateWorker(workerId: String) {
+        val pos = workerController.workerPosition(workerId) ?: return
+        val dx = pos.first - characterController.posX
+        val dz = pos.second - characterController.posZ
+        val yawDeg = ((kotlin.math.atan2(dx.toDouble(), dz.toDouble()) * 180.0 / kotlin.math.PI).toFloat() + 360f) % 360f
+        cameraController.yawDegrees = yawDeg
+        spawnFxBurst(FxBurstType.SPARKLE, pos.first, VillageTerrainMath.getWalkableHeight(pos.first, pos.second) + 1.1f, pos.second)
+    }
+
     fun setBoating(boating: Boolean, canal: Boolean = false) {
         if (boating && boatController.isBoating) return
         if (!boating && !boatController.isBoating) return
@@ -1388,16 +1430,25 @@ class FilamentVillageEngine(
             worldDirty = true
 
             input.consumeLookDelta(lookScratch)
+            val pinchDelta = input.consumePinchZoomDelta()
             if (lookScratch[0] != 0f || lookScratch[1] != 0f) {
-                cameraController.applyLookDelta(lookScratch[0], lookScratch[1])
+                cameraController.applyLookDelta(lookScratch[0], lookScratch[1], input.cameraSmoothing)
             }
-        } else if (isPhotoModeActive) {
+            if (pinchDelta != 0f) {
+                cameraController.applyPinchZoom(pinchDelta)
+            }
+        } else if (isPhotoModeActive || cameraController.isMenuOrbit) {
             input.consumeLookDelta(lookScratch)
+            val pinchDelta = input.consumePinchZoomDelta()
             if (lookScratch[0] != 0f || lookScratch[1] != 0f) {
-                cameraController.applyLookDelta(lookScratch[0], lookScratch[1])
+                cameraController.applyLookDelta(lookScratch[0], lookScratch[1], input.cameraSmoothing)
+            }
+            if (pinchDelta != 0f) {
+                cameraController.applyPinchZoom(pinchDelta)
             }
         } else {
             input.consumeLookDelta(lookScratch)
+            input.consumePinchZoomDelta()
         }
 
         val season = currentSeason()
@@ -1711,6 +1762,39 @@ class FilamentVillageEngine(
                 forceAll = activeTalkNpcId != null,
                 dtSec = animDt,
             )
+        }
+        val workerEvents = workerController.step(
+            dt = dt,
+            isPaused = frozen,
+            colliders = activeColliders,
+        )
+        if (!frozen) {
+            workerRenderer?.syncFromController(
+                controller = workerController,
+                cameraX = pose.eyeX,
+                cameraZ = pose.eyeZ,
+                frameTick = frameTick,
+                lodProfile = lodProfile,
+                forceAll = false,
+                dtSec = animDt,
+            )
+        }
+        if (workerEvents.isNotEmpty()) {
+            for (ev in workerEvents) {
+                val wy = VillageTerrainMath.getWalkableHeight(ev.x, ev.z) + 0.9f
+                val fx = when (ev.taskKey) {
+                    WorkerTasks.WATER_CROPS -> FxBurstType.SPLASH
+                    WorkerTasks.FEED_ANIMALS -> FxBurstType.HEART
+                    else -> FxBurstType.SPARKLE
+                }
+                spawnFxBurst(fx, ev.x, wy, ev.z)
+                onWorkerTaskCompleted(ev)
+            }
+        }
+        val nowMs = System.currentTimeMillis()
+        if (!frozen && nowMs - lastWorkerStatusEmitMs >= 500L) {
+            lastWorkerStatusEmitMs = nowMs
+            onWorkerStatusesUpdated(workerController.snapshotStatuses())
         }
         if (!frozen) {
             animalAndFishRenderer?.stepAnimation(dt, pose.eyeX, pose.eyeZ, frameTick, lodProfile, onFeedRipple)
@@ -2474,6 +2558,28 @@ class FilamentVillageEngine(
                         dtSec = 0f,
                     )
                 }
+                workerRenderer = runCatching {
+                    WorkerRenderer(
+                        engine = eng,
+                        scene = scn,
+                        loader = loader,
+                        workerIds = workerController.workerIds,
+                    ).also { wr ->
+                        pendingWorkerSync?.let { (entries, targets) ->
+                            workerController.syncRoster(entries)
+                            workerController.updateAvailableTargets(targets)
+                        }
+                        wr.syncFromController(
+                            controller = workerController,
+                            cameraX = characterController.posX,
+                            cameraZ = characterController.posZ,
+                            frameTick = frameTick,
+                            lodProfile = lodProfile,
+                            forceAll = true,
+                            dtSec = 0f,
+                        )
+                    }
+                }.onFailure { Log.e(TAG, "WorkerRenderer init skipped", it) }.getOrNull()
                 heldToolRenderer = runCatching { HeldToolRenderer(eng, scn, loader) }
                     .onFailure { Log.e(TAG, "HeldToolRenderer init skipped", it) }
                     .getOrNull()
@@ -2879,13 +2985,29 @@ class FilamentVillageEngine(
                 isBoatingCanal = boatController.isBoatingCanal,
                 isSittingOnBench = benchSeatController.isSitting,
                 nearbyLockedGateZoneId = currentNearbyLockedGateZoneId,
-                npcDots = buildList(npcController.count) {
+                npcDots = buildList(npcController.count + workerController.count) {
                     for (i in 0 until npcController.count) {
                         val nx = npcController.posX[i]
                         val nz = npcController.posZ[i]
                         if (nx.isFinite() && nz.isFinite()) {
                             val def = npcController.npcs[i]
                             add(MinimapNpcDot(id = def.id, x = nx, z = nz, isStationary = def.isStationary))
+                        }
+                    }
+                    for (i in 0 until workerController.count) {
+                        if (!workerController.isVisible[i]) continue
+                        val wx = workerController.posX[i]
+                        val wz = workerController.posZ[i]
+                        if (wx.isFinite() && wz.isFinite()) {
+                            add(
+                                MinimapNpcDot(
+                                    id = workerController.workerIds[i],
+                                    x = wx,
+                                    z = wz,
+                                    isStationary = false,
+                                    isWorker = true,
+                                )
+                            )
                         }
                     }
                 },
@@ -2946,6 +3068,7 @@ class FilamentVillageEngine(
         particleRenderer = null
         dressingRenderer = null
         npcRenderer = null
+        workerRenderer = null
         expansionWorldRenderer?.destroy()
         expansionWorldRenderer = null
         lodManager = null

@@ -151,6 +151,7 @@ fun CornerMinimapCard(
             .testTag("hud_minimap_card"),
         shape = shape,
         color = colors.surface.copy(alpha = 0.84f),
+        contentColor = colors.onSurface,
         border = BorderStroke(1.25.dp, borderColor),
         shadowElevation = 6.dp,
     ) {
@@ -634,19 +635,26 @@ fun VillageMinimapCanvas(
                 }
             }
 
-            // 5 villager NPC dots
+            // Villager NPC dots + distinct hired autonomous worker markers
             for (i in npcDots.indices) {
                 val npc = npcDots[i]
                 val np = MinimapProjection.projectNorthUp(npc.x, npc.z, safeCenterX, safeCenterZ, safeSpan)
                 if (!np.isInside) continue
                 val center = Offset(np.u * w, np.v * h)
-                val r = (if (npc.isStationary) 1.7f else 2.1f).dp.toPx() * scale
-                drawCircle(color = surfaceColor.copy(alpha = 0.85f), radius = r + 0.9f.dp.toPx(), center = center)
-                drawCircle(
-                    color = if (npc.isStationary) npcStationaryColor else npcWalkColor,
-                    radius = r,
-                    center = center,
-                )
+                if (npc.isWorker) {
+                    val wr = 2.8f.dp.toPx() * scale
+                    drawCircle(color = surfaceColor.copy(alpha = 0.92f), radius = wr + 1.4f.dp.toPx(), center = center)
+                    drawCircle(color = WaterAqua, radius = wr + 0.6f.dp.toPx(), center = center)
+                    drawCircle(color = waypointColor, radius = wr * 0.72f, center = center)
+                } else {
+                    val r = (if (npc.isStationary) 1.7f else 2.1f).dp.toPx() * scale
+                    drawCircle(color = surfaceColor.copy(alpha = 0.85f), radius = r + 0.9f.dp.toPx(), center = center)
+                    drawCircle(
+                        color = if (npc.isStationary) npcStationaryColor else npcWalkColor,
+                        radius = r,
+                        center = center,
+                    )
+                }
             }
 
             // Parked motorbike pin in WaterAqua (omitted on expanded map if badge overlay draws it)
@@ -716,6 +724,7 @@ fun VillageMinimapCanvas(
                 .padding(top = if (isExpanded) 6.dp else 3.dp),
             shape = RoundedCornerShape(6.dp),
             color = colors.surface.copy(alpha = 0.80f),
+            contentColor = colors.onSurface,
             border = BorderStroke(0.75.dp, colors.tertiary.copy(alpha = 0.60f)),
         ) {
             Text(

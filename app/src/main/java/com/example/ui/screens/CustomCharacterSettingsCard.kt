@@ -157,6 +157,7 @@ private fun CharacterSlotRow(
             .testTag("custom_char_row_${spec.slotId}"),
         shape = RoundedCornerShape(14.dp),
         color = colors.surfaceContainer.copy(alpha = 0.9f),
+        contentColor = colors.onSurface,
         border = BorderStroke(
             width = 1.dp,
             color = if (isCustom) colors.tertiary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.35f),

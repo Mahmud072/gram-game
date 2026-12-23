@@ -70,6 +70,7 @@ fun AboutOverlay(
                 .verticalScroll(rememberScrollState()),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
             Column(
@@ -94,6 +95,7 @@ fun AboutOverlay(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
                 ) {
                     Row(
@@ -182,6 +184,7 @@ fun InteractSheetOverlay(
     onExpandBikeShed: (() -> Unit)? = null,
     onAscendBikeShed: (() -> Unit)? = null,
     onVisitClinic: () -> Unit = {},
+    onEnterHomeDoor: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     val isBengali = language == AppLanguage.BENGALI
@@ -216,6 +219,7 @@ fun InteractSheetOverlay(
                 .fillMaxWidth(if (isHomeDoor || isTeaStall) 0.86f else 0.78f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
         ) {
             Column(
@@ -266,6 +270,7 @@ fun InteractSheetOverlay(
                             .testTag("home_pet_companion_card"),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(
@@ -398,6 +403,7 @@ fun InteractSheetOverlay(
                             .testTag("mela_status_card"),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)),
                     ) {
                         Column(
@@ -443,6 +449,7 @@ fun InteractSheetOverlay(
                             .testTag("school_notice_board_card"),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(
@@ -485,6 +492,20 @@ fun InteractSheetOverlay(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (zone.type == InteractableType.HOME_DOOR) {
+                        OutlinedButton(
+                            onClick = onEnterHomeDoor,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("interact_enter_house_button"),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.room_action_enter_house),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Button(
                             onClick = onRestUntilMorning,
                             modifier = Modifier

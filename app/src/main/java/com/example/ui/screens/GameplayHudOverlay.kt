@@ -80,6 +80,7 @@ import com.example.domain.LiveFishingHudState
 import com.example.domain.LiveFishingPhase
 import com.example.domain.NpcDialogueCatalog
 import com.example.domain.PlotQuickAction
+import com.example.domain.RoomId
 import com.example.domain.SimulationHudSnapshot
 import com.example.domain.SubCellAction
 import com.example.domain.SubCellFarmingEngine
@@ -158,6 +159,7 @@ fun GameplayHudOverlay(
     playerLevel: Int = 1,
     xpProgressFraction: Float = 0f,
     onOpenExpansionHub: () -> Unit = {},
+    onEnterRoom: (RoomId) -> Unit = {},
 ) {
     val isBengali = language == AppLanguage.BENGALI
     var isMenuExpanded by remember(smartCleanHud) { mutableStateOf(false) }
@@ -238,15 +240,38 @@ fun GameplayHudOverlay(
         }
     }
 
+    var pinchIndicatorVisible by remember { mutableStateOf(false) }
+    var lastPinchDelta by remember { mutableStateOf(0f) }
+    var pinchEventSeq by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(pinchEventSeq) {
+        if (pinchEventSeq > 0) {
+            pinchIndicatorVisible = true
+            kotlinx.coroutines.delay(950L)
+            pinchIndicatorVisible = false
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        // Full right-side camera drag pad beneath buttons (allows sweeping view without conflicts)
+        // 100% full-screen multi-touch camera drag & pinch-zoom layer beneath all HUD controls.
+        // Controls above always win consumption first; any empty spot anywhere (left, center, right)
+        // seamlessly rotates the camera, dismisses an open top menu, and wakes idle Smart HUD.
         CameraLookPad(
             inputState = inputState,
             contentDescriptionText = stringResource(R.string.cd_camera_pad),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxWidth(0.62f)
-                .fillMaxHeight(),
+            onInteractionStart = { smartHud.wakeControls() },
+            onDragStart = {
+                smartHud.wakeControls()
+                if (isMenuExpanded) isMenuExpanded = false
+            },
+            onTapEmpty = {
+                smartHud.wakeControls()
+                if (isMenuExpanded) isMenuExpanded = false
+            },
+            onPinchZoomMeters = { delta ->
+                lastPinchDelta = delta
+                pinchEventSeq += 1
+            },
+            modifier = Modifier.fillMaxSize(),
         )
 
         // Subtle center reticle dot in First Person mode
@@ -260,17 +285,32 @@ fun GameplayHudOverlay(
             )
         }
 
-        // Non-consuming outside-tap catcher to auto-collapse the expandable HUD menu tray
-        if (isMenuExpanded && liveFishing == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { isMenuExpanded = false },
+        // Transient translucent zoom direction pill when pinching in Third Person
+        AnimatedVisibility(
+            visible = pinchIndicatorVisible && hud.activeCameraMode == CameraMode.THIRD_PERSON && liveFishing == null,
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(240)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = 72.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+                modifier = Modifier.testTag("camera_pinch_zoom_pill"),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (lastPinchDelta < 0f) R.string.camera_zoom_in else R.string.camera_zoom_out
                     ),
-            )
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
         }
 
         // Safe-area anchored HUD chrome
@@ -436,6 +476,7 @@ fun GameplayHudOverlay(
                                 .testTag("toolbelt_peek_button"),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
                             shadowElevation = 3.dp,
                         ) {
@@ -689,6 +730,16 @@ fun GameplayHudOverlay(
                     secondaryInteractAction = onBoardCanalBoat
                     secondaryTestTag = "board_canal_boat_button"
                 }
+                nearby?.type == InteractableType.HOME_DOOR && !hud.isBoating && !hud.isRidingBike -> {
+                    secondaryInteractLabel = stringResource(R.string.room_action_enter_house)
+                    secondaryInteractAction = { onEnterRoom(RoomId.MAIN_HOUSE) }
+                    secondaryTestTag = "hud_enter_house_chip"
+                }
+                nearby?.type == InteractableType.KITCHEN && !hud.isBoating && !hud.isRidingBike -> {
+                    secondaryInteractLabel = stringResource(R.string.room_action_enter_kitchen)
+                    secondaryInteractAction = { onEnterRoom(RoomId.KITCHEN) }
+                    secondaryTestTag = "hud_enter_kitchen_chip"
+                }
                 hud.nearbyNpcId != null && nearby?.type != InteractableType.VILLAGER_NPC -> {
                     val talkId = hud.nearbyNpcId
                     secondaryInteractLabel = stringResource(R.string.interact_talk_chip)
@@ -751,6 +802,7 @@ fun GameplayHudOverlay(
                     .testTag("gate_unlock_prompt_card"),
                 shape = RoundedCornerShape(18.dp),
                 color = colors.surface.copy(alpha = 0.80f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(1.2.dp, colors.tertiary.copy(alpha = 0.78f)),
                 shadowElevation = 8.dp,
             ) {

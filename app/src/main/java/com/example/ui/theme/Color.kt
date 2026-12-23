@@ -24,8 +24,10 @@ val BarkSlate = Color(0xFF2B342C)
 val WarmParchment = Color(0xFFEFECE2)
 val MutedReed = Color(0xFFB8C0B2)
 val WeatheredBamboo = Color(0xFF5A6353)
-val LateriteCrimson = Color(0xFFCF4A3E)
+val LateriteCrimson = Color(0xFFB5352B)
 val CrimsonInk = Color(0xFFFFF2F0)
+val LateriteCrimsonContainer = Color(0xFF4D1814)
+val CrimsonContainerInk = Color(0xFFFFDAD6)
 
 // Milestone 5 polish & village-life tokens
 val HeartRose = Color(0xFFE0526D)

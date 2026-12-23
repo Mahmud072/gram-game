@@ -163,6 +163,7 @@ private fun RecipeCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             1.dp,
             if (canCook) {
@@ -186,6 +187,7 @@ private fun RecipeCard(
                     modifier = Modifier.size(42.dp),
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -262,6 +264,7 @@ private fun RecipeCard(
                         } else {
                             MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
                         },
+                        contentColor = if (enough) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(
                             1.dp,
                             if (enough) {

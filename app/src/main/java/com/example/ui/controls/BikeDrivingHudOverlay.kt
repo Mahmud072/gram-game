@@ -341,6 +341,7 @@ private fun BikeFuelGaugeBar(
             .semantics(mergeDescendants = true) { contentDescription = desc },
         shape = RoundedCornerShape(12.dp),
         color = colors.surface.copy(alpha = 0.78f),
+        contentColor = colors.onSurface,
         border = BorderStroke(
             1.dp,
             if (safeFuel <= MotorbikeController.CRITICAL_FUEL_PERCENT) {
@@ -420,6 +421,7 @@ private fun BikeSpeedometerGauge(
             .semantics(mergeDescendants = true) { contentDescription = gaugeDesc },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.74f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.58f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -475,6 +477,7 @@ private fun BikeSpeedometerGauge(
                     modifier = Modifier.padding(top = 2.dp),
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Text(
                         text = gearText,

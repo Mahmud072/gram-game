@@ -1223,4 +1223,81 @@
     <string name="toast_bulk_partial_seed">Completed %1$s/6 sections — out of seeds.</string>
     <string name="toast_bulk_partial_fert">Completed %1$s/6 sections — out of compost.</string>
     <string name="toast_bulk_harvest_partial_energy">Harvested %1$s %2$s (%3$s/6) — low energy for the rest.</string>
+
+    <!-- v1.3.2 Enterable Rooms, Offline Bengali Voice & 12 Random Roaming Villagers -->
+    <string name="room_main_house_title">Zomidar Bari Bedroom</string>
+    <string name="room_kitchen_title">Village Kitchen</string>
+    <string name="room_door_state_open">Door Open</string>
+    <string name="room_door_state_closed">Door Closed</string>
+    <string name="room_action_enter_house">Enter House</string>
+    <string name="room_action_enter_kitchen">Enter Kitchen</string>
+    <string name="room_action_open_door">Open Door</string>
+    <string name="room_action_close_door">Close Door</string>
+    <string name="room_action_sleep_bed">Sleep on Bed</string>
+    <string name="room_action_wake_up">Wake Up</string>
+    <string name="room_action_cook_stove">Cook</string>
+    <string name="room_action_decorate">Decorate</string>
+    <string name="room_action_exit">Step Outside</string>
+    <string name="cd_npc_voice_on">Npc voice on — tap to replay or mute</string>
+    <string name="cd_npc_voice_off">Npc voice muted — tap to enable</string>
+    <string name="settings_npc_voice">Villager Voice (Offline)</string>
+    <string name="settings_npc_voice_desc">Play each villager\'s dialogue aloud using your phone\'s offline Bengali voice with unique pitch.</string>
+
+    <string name="npc_jashim_name">Jashim</string>
+    <string name="npc_fatema_name">Fatema</string>
+    <string name="npc_kader_name">Kader</string>
+    <string name="npc_rabeya_name">Rabeya</string>
+    <string name="npc_salma_name">Salma</string>
+    <string name="npc_rafi_name">Rafi</string>
+    <string name="npc_harun_name">Harun</string>
+    <string name="npc_noor_name">Noor</string>
+    <string name="npc_boshir_name">Boshir</string>
+    <string name="npc_tania_name">Tania</string>
+    <string name="npc_kalu_name">Kalu</string>
+    <string name="npc_monir_name">Monir</string>
+
+    <string name="npc_role_fisherman">Fisherman</string>
+    <string name="npc_role_weaver">Weaver</string>
+    <string name="npc_role_hawker">Hawker</string>
+    <string name="npc_role_student">Student</string>
+    <string name="npc_role_artisan">Artisan</string>
+    <string name="npc_role_boatman">Boatman</string>
+    <string name="npc_role_milkman">Milkman</string>
+    <string name="npc_role_florist">Florist</string>
+    <string name="npc_role_blacksmith">Blacksmith</string>
+    <string name="npc_role_herder">Herder</string>
+
+    <!-- v1.3.3 Unified Full-Screen Camera Gestures -->
+    <string name="camera_zoom_in">Zooming In</string>
+    <string name="camera_zoom_out">Zooming Out</string>
+    <string name="settings_camera_smoothing">Camera Smoothing (%1$s%%)</string>
+    <string name="settings_invert_camera_y">Invert Vertical Look (Y)</string>
+    <string name="settings_invert_camera_y_desc">Reverse up/down camera drag direction across the entire app.</string>
+
+    <!-- v1.3.4 Live 3D Autonomous Hired Workers & Permanent Daily Contracts -->
+    <string name="exp_toast_worker_task_updated">Worker task updated.</string>
+    <string name="exp_toast_worker_paused">Worker paused at courtyard.</string>
+    <string name="exp_toast_worker_resumed">Worker resumed work.</string>
+    <string name="morning_workers_title">Hired Workers (%1$s Active)</string>
+    <string name="morning_workers_stats">Tasks: %1$s • Stored: %2$s • Wages: ৳%3$s</string>
+    <string name="morning_workers_unpaid_notice">%1$s worker(s) paused due to low balance (contract kept safe).</string>
+    <string name="exp_worker_permanent_badge">Permanent Contract</string>
+    <string name="exp_worker_unpaid_badge">Unpaid — Paused</string>
+    <string name="exp_worker_action_pause">Pause</string>
+    <string name="exp_worker_action_resume">Resume</string>
+    <string name="exp_worker_action_locate">Locate</string>
+    <string name="worker_task_water_crops">Water Crops</string>
+    <string name="worker_task_harvest_crops">Harvest Crops</string>
+    <string name="worker_task_harvest_orchard">Orchard</string>
+    <string name="worker_task_feed_animals">Feed Animals</string>
+    <string name="worker_task_collect_products">Collect Goods</string>
+    <string name="worker_task_run_mill">Run Mill</string>
+    <string name="worker_task_sell_surplus">Sell Surplus</string>
+    <string name="worker_status_hidden">Not Hired</string>
+    <string name="worker_status_paused">Paused (Resting)</string>
+    <string name="worker_status_unpaid">Paused (Low Balance)</string>
+    <string name="worker_status_idle">Waiting for tasks</string>
+    <string name="worker_status_walking">Walking to task</string>
+    <string name="worker_status_working">Working now</string>
+    <string name="worker_status_delivering">Delivering to storage</string>
 </resources>

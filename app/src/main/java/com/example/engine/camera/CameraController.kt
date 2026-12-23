@@ -71,6 +71,13 @@ class CameraController {
     private var dialogueNpcZ: Float = 0f
 
     private var menuOrbitAngleRad: Float = 0.52f
+    private var menuOrbitManualOffsetRad: Float = 0f
+    private var menuOrbitPitchOffsetDeg: Float = 0f
+    private var menuOrbitZoomOffset: Float = 0f
+    private var menuManualIdleSec: Float = 10f
+    private var yawVelDegPerSec: Float = 0f
+    private var pitchVelDegPerSec: Float = 0f
+    private var lastAppliedSmoothing: Float = 0.65f
     private var smoothedFocusX: Float = VillageConstants.SPAWN_X
     private var smoothedFocusY: Float = VillageConstants.SPAWN_Y + 1.48f
     private var smoothedFocusZ: Float = VillageConstants.SPAWN_Z
@@ -214,20 +221,96 @@ class CameraController {
         blendDuration = 0.32f
     }
 
-    fun applyLookDelta(dx: Float, dy: Float) {
-        if (isMenuOrbit) return
-        if (dx != 0f || dy != 0f) {
-            timeSinceManualLookSec = 0f
-        }
-        val degPerPixel = 0.20f
-        yawDegrees = normalizeYaw(yawDegrees - dx * degPerPixel)
-        pitchDegrees = if (mode == CameraMode.FIRST_PERSON && !isPhotoMode) {
-            (pitchDegrees - dy * degPerPixel).coerceIn(-68f, 68f)
-        } else if (isPhotoMode) {
-            (pitchDegrees + dy * degPerPixel).coerceIn(-6f, 68f)
+    fun applyLookDelta(dx: Float, dy: Float, smoothing: Float = lastAppliedSmoothing) {
+        if (!dx.isFinite() || !dy.isFinite()) return
+        val clampedSmooth = if (smoothing.isFinite()) smoothing.coerceIn(0f, 1f) else 0.65f
+        lastAppliedSmoothing = clampedSmooth
+        if (dx == 0f && dy == 0f) return
+        val degPerDp = 0.22f
+        val dYaw = -dx * degPerDp
+        val dPitch = if (mode == CameraMode.FIRST_PERSON && !isPhotoMode && !isMenuOrbit) {
+            -dy * degPerDp
         } else {
-            (pitchDegrees + dy * degPerPixel).coerceIn(-10f, 58f)
+            dy * degPerDp
         }
+
+        if (isMenuOrbit) {
+            menuManualIdleSec = 0f
+            menuOrbitManualOffsetRad = (menuOrbitManualOffsetRad + dYaw * DEG_TO_RAD * 0.72f).coerceIn(-PI.toFloat(), PI.toFloat())
+            menuOrbitPitchOffsetDeg = (menuOrbitPitchOffsetDeg + dPitch * 0.38f).coerceIn(-10f, 14f)
+            if (clampedSmooth > 0.04f) {
+                yawVelDegPerSec = (yawVelDegPerSec * 0.45f + dYaw * 16f).coerceIn(-220f, 220f)
+                pitchVelDegPerSec = (pitchVelDegPerSec * 0.45f + dPitch * 12f).coerceIn(-120f, 120f)
+            } else {
+                yawVelDegPerSec = 0f
+                pitchVelDegPerSec = 0f
+            }
+            return
+        }
+
+        timeSinceManualLookSec = 0f
+        yawDegrees = normalizeYaw(yawDegrees + dYaw)
+        pitchDegrees = clampPitch(pitchDegrees + dPitch)
+        if (clampedSmooth > 0.04f) {
+            // Seed velocity for silky exponential coast after finger lift
+            yawVelDegPerSec = (yawVelDegPerSec * 0.42f + dYaw * 18f).coerceIn(-260f, 260f)
+            pitchVelDegPerSec = (pitchVelDegPerSec * 0.42f + dPitch * 14f).coerceIn(-140f, 140f)
+        } else {
+            yawVelDegPerSec = 0f
+            pitchVelDegPerSec = 0f
+        }
+    }
+
+    /**
+     * Advances smooth exponential inertia coast after touch release. Safe to call once per frame.
+     */
+    fun stepInertia(dt: Float, smoothing: Float = lastAppliedSmoothing) {
+        val clampedDt = if (dt.isFinite()) dt.coerceIn(0f, 0.05f) else return
+        val clampedSmooth = if (smoothing.isFinite()) smoothing.coerceIn(0f, 1f) else 0.65f
+        lastAppliedSmoothing = clampedSmooth
+        if (yawVelDegPerSec == 0f && pitchVelDegPerSec == 0f) return
+        if (clampedSmooth <= 0.04f) {
+            yawVelDegPerSec = 0f
+            pitchVelDegPerSec = 0f
+            return
+        }
+        val decayRate = lerp(22f, 4.2f, clampedSmooth)
+        val damping = kotlin.math.exp(-decayRate * clampedDt)
+        val stepYaw = yawVelDegPerSec * clampedDt
+        val stepPitch = pitchVelDegPerSec * clampedDt
+        if (isMenuOrbit) {
+            menuOrbitManualOffsetRad = (menuOrbitManualOffsetRad + stepYaw * DEG_TO_RAD * 0.55f).coerceIn(-PI.toFloat(), PI.toFloat())
+            menuOrbitPitchOffsetDeg = (menuOrbitPitchOffsetDeg + stepPitch * 0.30f).coerceIn(-10f, 14f)
+        } else {
+            yawDegrees = normalizeYaw(yawDegrees + stepYaw)
+            pitchDegrees = clampPitch(pitchDegrees + stepPitch)
+        }
+        yawVelDegPerSec *= damping
+        pitchVelDegPerSec *= damping
+        if (kotlin.math.abs(yawVelDegPerSec) < 0.8f) yawVelDegPerSec = 0f
+        if (kotlin.math.abs(pitchVelDegPerSec) < 0.8f) pitchVelDegPerSec = 0f
+    }
+
+    /**
+     * Unified pinch-to-zoom handler across Main Menu, Photo Mode, and Gameplay/Bike/Boat cameras.
+     * Positive delta moves farther back (zoom out); negative zooms closer.
+     */
+    fun applyPinchZoom(deltaMeters: Float) {
+        if (!deltaMeters.isFinite() || deltaMeters == 0f) return
+        when {
+            isPhotoMode -> adjustPhotoZoom(deltaMeters)
+            isMenuOrbit -> {
+                menuManualIdleSec = 0f
+                menuOrbitZoomOffset = (menuOrbitZoomOffset + deltaMeters).coerceIn(-5.5f, 8.5f)
+            }
+            else -> setDistance(thirdPersonDistance + deltaMeters)
+        }
+    }
+
+    private fun clampPitch(value: Float): Float = when {
+        mode == CameraMode.FIRST_PERSON && !isPhotoMode -> value.coerceIn(-68f, 68f)
+        isPhotoMode -> value.coerceIn(-6f, 68f)
+        else -> value.coerceIn(-10f, 58f)
     }
 
     fun update(
@@ -238,6 +321,7 @@ class CameraController {
         colliders: List<AabbCollider> = VillageLayout.staticColliders,
     ): CameraPose {
         val clampedDt = if (dt.isFinite()) dt.coerceIn(0f, 0.05f) else 0f
+        stepInertia(clampedDt, lastAppliedSmoothing)
         val targetFov = if (isRidingBike && !isMenuOrbit && !isPhotoMode) {
             BASE_FOV_DEGREES + bikeSpeedRatio * MAX_BIKE_FOV_BOOST
         } else {
@@ -283,16 +367,28 @@ class CameraController {
     }
 
     private fun computeMenuOrbit(dt: Float): CameraPose {
-        menuOrbitAngleRad += dt * 0.085f
+        val clampedDt = if (dt.isFinite()) dt.coerceIn(0f, 0.05f) else 0f
+        menuManualIdleSec += clampedDt
+        if (menuManualIdleSec > 3.5f) {
+            menuOrbitAngleRad += clampedDt * 0.085f
+            val easeBack = 1f - kotlin.math.exp(-0.9f * clampedDt)
+            menuOrbitManualOffsetRad = lerp(menuOrbitManualOffsetRad, 0f, easeBack)
+            menuOrbitPitchOffsetDeg = lerp(menuOrbitPitchOffsetDeg, 0f, easeBack)
+            menuOrbitZoomOffset = lerp(menuOrbitZoomOffset, 0f, easeBack)
+        }
         // Frame the hero tin house, courtyard, coconut trees, and pond glinting on the right
         val targetX = -1.5f
         val targetY = 2.0f
         val targetZ = 21.5f
-        val radius = 16.5f
-        val angle = PI.toFloat() + sin(menuOrbitAngleRad) * 0.78f // Gentle scenic sweep in front of the house
+        val radius = (16.5f + menuOrbitZoomOffset).coerceIn(11f, 25f)
+        val angle = PI.toFloat() + sin(menuOrbitAngleRad) * 0.78f + menuOrbitManualOffsetRad
         val eyeX = targetX + sin(angle) * radius
         val eyeZ = targetZ + cos(angle) * radius
-        val eyeY = max(VillageTerrainMath.terrainHeight(eyeX, eyeZ) + 3.2f, 5.8f + sin(menuOrbitAngleRad * 0.6f) * 0.7f)
+        val pitchLift = sin(menuOrbitPitchOffsetDeg * DEG_TO_RAD) * radius * 0.48f
+        val eyeY = max(
+            VillageTerrainMath.terrainHeight(eyeX, eyeZ) + 2.4f,
+            5.8f + sin(menuOrbitAngleRad * 0.6f) * 0.7f + pitchLift,
+        )
         return CameraPose(
             eyeX = eyeX,
             eyeY = eyeY,

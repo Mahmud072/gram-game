@@ -3,6 +3,9 @@ package com.example.engine.input
 /**
  * Lock-free mutable input snapshot written from Compose pointer handlers and consumed once per
  * rendered frame on the UI/Choreographer thread without triggering Compose recomposition.
+ *
+ * Look deltas are normalized to canonical dp units so swipe sensitivity feels identical across
+ * low-DPI and flagship high-DPI displays.
  */
 class TouchInputState {
     @Volatile
@@ -18,6 +21,13 @@ class TouchInputState {
     var sensitivity: Float = 1.0f
 
     @Volatile
+    var invertCameraY: Boolean = false
+
+    /** 0f = crisp direct response, 1f = silky high-inertia camera damping. */
+    @Volatile
+    var cameraSmoothing: Float = DEFAULT_CAMERA_SMOOTHING
+
+    @Volatile
     var bikeThrottle: Float = 0f
         private set
 
@@ -31,6 +41,7 @@ class TouchInputState {
 
     private var pendingLookDx: Float = 0f
     private var pendingLookDy: Float = 0f
+    private var pendingPinchZoomDelta: Float = 0f
     private var jumpRequested: Boolean = false
     private var interactRequested: Boolean = false
     private val lock = Any()
@@ -63,20 +74,55 @@ class TouchInputState {
         bikeSteerButtons = 0f
     }
 
+    /**
+     * Adds a legacy look drag delta without DPI scaling.
+     */
     fun addLookDelta(dxPixels: Float, dyPixels: Float) {
+        if (!dxPixels.isFinite() || !dyPixels.isFinite()) return
         synchronized(lock) {
             pendingLookDx += dxPixels
             pendingLookDy += dyPixels
         }
     }
 
+    /**
+     * Adds a camera look drag delta normalized against [REFERENCE_DENSITY] so physical swipe
+     * distance turns the camera by the exact same angle on mdpi, xhdpi, and xxxhdpi displays.
+     */
+    fun addLookDelta(dxPixels: Float, dyPixels: Float, density: Float) {
+        if (!dxPixels.isFinite() || !dyPixels.isFinite()) return
+        val safeDensity = if (density.isFinite() && density > 0.25f) density else 1f
+        val scale = REFERENCE_DENSITY / safeDensity
+        synchronized(lock) {
+            pendingLookDx += dxPixels * scale
+            pendingLookDy += dyPixels * scale
+        }
+    }
+
     fun consumeLookDelta(out: FloatArray) {
+        val ySign = if (invertCameraY) -1f else 1f
         synchronized(lock) {
             out[0] = pendingLookDx * sensitivity
-            out[1] = pendingLookDy * sensitivity
+            out[1] = pendingLookDy * sensitivity * ySign
             pendingLookDx = 0f
             pendingLookDy = 0f
         }
+    }
+
+    /**
+     * Positive delta moves the camera farther back (zoom out); negative delta zooms closer.
+     */
+    fun addPinchZoomDelta(deltaMeters: Float) {
+        if (!deltaMeters.isFinite()) return
+        synchronized(lock) {
+            pendingPinchZoomDelta = (pendingPinchZoomDelta + deltaMeters).coerceIn(-12f, 12f)
+        }
+    }
+
+    fun consumePinchZoomDelta(): Float = synchronized(lock) {
+        val v = pendingPinchZoomDelta
+        pendingPinchZoomDelta = 0f
+        v
     }
 
     fun requestJump() {
@@ -111,8 +157,15 @@ class TouchInputState {
         synchronized(lock) {
             pendingLookDx = 0f
             pendingLookDy = 0f
+            pendingPinchZoomDelta = 0f
             jumpRequested = false
             interactRequested = false
         }
+    }
+
+    companion object {
+        const val DEFAULT_CAMERA_SMOOTHING = 0.65f
+        /** Reference Android density (~xhdpi) so legacy pixel-based callers keep balanced feel. */
+        const val REFERENCE_DENSITY = 2.0f
     }
 }

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,6 +47,9 @@ import com.example.domain.FleetVehicleCatalog
 import com.example.domain.FurnitureCatalog
 import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.RuralBankEngine
+import com.example.domain.WorkerLiveStatus
+import com.example.domain.WorkerSimPhase
+import com.example.domain.WorkerTasks
 import com.example.domain.formatNumberLocalized
 
 @Composable
@@ -49,6 +62,7 @@ internal fun ExpGlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colors.surface.copy(alpha = 0.80f),
+        contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(
@@ -176,7 +190,11 @@ internal fun WorkersAndFleetTabContent(
     snapshot: ExpansionUiSnapshot,
     moneyTaka: Long,
     isBengali: Boolean,
+    workerLiveStatuses: Map<String, WorkerLiveStatus>,
     onToggleWorker: (String) -> Unit,
+    onSetWorkerTask: (String, String) -> Unit,
+    onToggleWorkerPaused: (String) -> Unit,
+    onLocateWorker: (String) -> Unit,
     onRunWorkerShift: () -> Unit,
     onVehicleBuyUpgrade: (String) -> Unit,
     onVehicleRecall: (String) -> Unit,
@@ -201,6 +219,7 @@ internal fun WorkersAndFleetTabContent(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
             )
             Button(
                 onClick = onRunWorkerShift,
@@ -212,35 +231,181 @@ internal fun WorkersAndFleetTabContent(
         }
     }
     snapshot.workers.forEach { w ->
+        val isPaused = WorkerTasks.isPaused(w.assignedTask)
+        val isUnpaid = w.workerId in snapshot.unpaidWorkerIds
+        val liveStatus = workerLiveStatuses[w.workerId]
+        val effectivePhase = when {
+            !w.isHired -> WorkerSimPhase.HIDDEN
+            isPaused -> WorkerSimPhase.PAUSED_REST
+            isUnpaid -> WorkerSimPhase.PAUSED_UNPAID
+            else -> liveStatus?.phase ?: WorkerSimPhase.IDLE
+        }
+        val statusDotColor = when (effectivePhase) {
+            WorkerSimPhase.WORKING, WorkerSimPhase.DELIVERING -> colors.primary
+            WorkerSimPhase.WALKING -> colors.tertiary
+            WorkerSimPhase.PAUSED_UNPAID -> colors.error
+            WorkerSimPhase.PAUSED_REST -> colors.outline
+            else -> colors.secondary
+        }
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
                         text = stringResource(workerTitleRes(w.workerId)),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
                     )
                     Text(
-                        text = "৳${formatNumberLocalized(w.dailyWageTaka, isBengali)}/day · ${w.role}",
+                        text = "৳${formatNumberLocalized(w.dailyWageTaka, isBengali)}/day · ${stringResource(workerTaskLabelRes(w.assignedTask))}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (w.isHired) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.primaryContainer.copy(alpha = 0.85f),
+                                contentColor = colors.onPrimaryContainer,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.exp_worker_permanent_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                            if (isUnpaid) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.errorContainer.copy(alpha = 0.90f),
+                                    contentColor = colors.onErrorContainer,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.exp_worker_unpaid_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 Button(
                     onClick = { onToggleWorker(w.workerId) },
                     modifier = Modifier.height(48.dp).testTag("exp_worker_${w.workerId}"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (w.isHired) colors.secondary else colors.primary,
+                        contentColor = if (w.isHired) colors.onSecondary else colors.onPrimary,
                     ),
                 ) {
                     Text(
                         stringResource(if (w.isHired) R.string.exp_action_release else R.string.exp_action_hire),
                         maxLines = 1,
                     )
+                }
+            }
+            if (w.isHired) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(statusDotColor, CircleShape),
+                    )
+                    Text(
+                        text = stringResource(workerStatusLabelRes(effectivePhase)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { onLocateWorker(w.workerId) },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("exp_locate_${w.workerId}"),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+                        border = BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp).padding(end = 2.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.exp_worker_action_locate),
+                            maxLines = 1,
+                        )
+                    }
+                    Button(
+                        onClick = { onToggleWorkerPaused(w.workerId) },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("exp_pause_${w.workerId}"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isPaused) colors.primary else colors.surfaceVariant,
+                            contentColor = if (isPaused) colors.onPrimary else colors.onSurface,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp).padding(end = 2.dp),
+                        )
+                        Text(
+                            text = stringResource(
+                                if (isPaused) R.string.exp_worker_action_resume else R.string.exp_worker_action_pause
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WorkerTasks.assignableTasks.forEach { taskKey ->
+                        val selected = w.assignedTask == taskKey
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSetWorkerTask(w.workerId, taskKey) },
+                            label = {
+                                Text(
+                                    text = stringResource(workerTaskLabelRes(taskKey)),
+                                    maxLines = 1,
+                                )
+                            },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("exp_task_${w.workerId}_$taskKey"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = colors.surfaceVariant.copy(alpha = 0.72f),
+                                labelColor = colors.onSurface,
+                                selectedContainerColor = colors.tertiary,
+                                selectedLabelColor = colors.onTertiary,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -495,6 +660,28 @@ private fun workerTitleRes(id: String): Int = when (id) {
     "w_miller_karim" -> R.string.worker_karim
     "w_livestock_salam" -> R.string.worker_salam
     else -> R.string.worker_babul
+}
+
+private fun workerTaskLabelRes(taskKey: String): Int = when (taskKey) {
+    WorkerTasks.WATER_CROPS -> R.string.worker_task_water_crops
+    WorkerTasks.HARVEST_CROPS -> R.string.worker_task_harvest_crops
+    WorkerTasks.HARVEST_ORCHARD -> R.string.worker_task_harvest_orchard
+    WorkerTasks.FEED_ANIMALS -> R.string.worker_task_feed_animals
+    WorkerTasks.COLLECT_PRODUCTS -> R.string.worker_task_collect_products
+    WorkerTasks.RUN_MILL -> R.string.worker_task_run_mill
+    WorkerTasks.SELL_SURPLUS -> R.string.worker_task_sell_surplus
+    WorkerTasks.PAUSED -> R.string.worker_status_paused
+    else -> R.string.worker_status_idle
+}
+
+private fun workerStatusLabelRes(phase: WorkerSimPhase): Int = when (phase) {
+    WorkerSimPhase.HIDDEN -> R.string.worker_status_hidden
+    WorkerSimPhase.PAUSED_REST -> R.string.worker_status_paused
+    WorkerSimPhase.PAUSED_UNPAID -> R.string.worker_status_unpaid
+    WorkerSimPhase.IDLE -> R.string.worker_status_idle
+    WorkerSimPhase.WALKING -> R.string.worker_status_walking
+    WorkerSimPhase.WORKING -> R.string.worker_status_working
+    WorkerSimPhase.DELIVERING -> R.string.worker_status_delivering
 }
 
 private fun vehicleTitleRes(id: String): Int = when (id) {

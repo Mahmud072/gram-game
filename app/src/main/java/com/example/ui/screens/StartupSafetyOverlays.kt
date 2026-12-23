@@ -345,6 +345,7 @@ fun MenuCrashReportBanner(
                 .testTag("menu_crash_report_card"),
             shape = RoundedCornerShape(22.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.97f),
+            contentColor = colors.onSurface,
             border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.65f)),
         ) {
             Column(
@@ -500,6 +501,7 @@ fun StartupSafetySettingsCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = colors.surfaceContainer.copy(alpha = 0.9f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 width = 1.dp,
                 color = if (isSafeMode) colors.tertiary.copy(alpha = 0.65f) else colors.outline.copy(alpha = 0.35f),
@@ -664,6 +666,7 @@ private fun DiagnosticReportBox(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = colors.background.copy(alpha = 0.85f),
+        contentColor = colors.onBackground,
         border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.4f)),
     ) {
         Text(

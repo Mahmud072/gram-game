@@ -106,6 +106,7 @@ internal fun PhoneMarketApp(
                 } else {
                     colors.surfaceContainerHigh.copy(alpha = 0.72f)
                 },
+                contentColor = if (haatInfo.isHaatDay) colors.onTertiaryContainer else colors.onSurface,
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (haatInfo.isHaatDay) colors.tertiary else colors.outlineVariant.copy(alpha = 0.5f),
@@ -247,6 +248,7 @@ private fun MarketTabChip(
             .testTag(testTagName),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh.copy(alpha = 0.6f),
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
         border = BorderStroke(
             width = if (selected) 1.dp else 0.75.dp,
             color = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.45f),
@@ -277,6 +279,7 @@ private fun MarketRateRow(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = colors.surfaceContainerHigh.copy(alpha = 0.62f),
+        contentColor = colors.onSurface,
         border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
@@ -385,6 +388,7 @@ internal fun PhoneMissionsApp(
                 } else {
                     colors.surfaceContainerHigh.copy(alpha = 0.62f)
                 },
+                contentColor = if (readyWaypointIds.isNotEmpty()) colors.onTertiaryContainer else colors.onSurface,
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (readyWaypointIds.isNotEmpty()) colors.tertiary.copy(alpha = 0.75f) else colors.outlineVariant.copy(alpha = 0.45f),
@@ -429,6 +433,7 @@ internal fun PhoneMissionsApp(
                                     .testTag("phone_ready_alert_$wpId"),
                                 shape = RoundedCornerShape(10.dp),
                                 color = colors.surface.copy(alpha = 0.78f),
+                                contentColor = colors.onSurface,
                                 border = BorderStroke(0.75.dp, colors.tertiary.copy(alpha = 0.6f)),
                             ) {
                                 Row(
@@ -500,6 +505,7 @@ private fun PhoneMissionCard(
             isClaimed -> colors.surfaceContainerHigh.copy(alpha = 0.40f)
             else -> colors.surfaceContainerHigh.copy(alpha = 0.68f)
         },
+        contentColor = when { isCompleted -> colors.onPrimaryContainer; isClaimed -> colors.onSurfaceVariant; else -> colors.onSurface },
         border = BorderStroke(
             width = if (isCompleted) 1.dp else 0.75.dp,
             color = if (isCompleted) colors.tertiary else colors.outlineVariant.copy(alpha = 0.42f),
@@ -650,6 +656,7 @@ internal fun PhoneGarageApp(
                         } else {
                             colors.surfaceContainerHigh.copy(alpha = 0.68f)
                         },
+                        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
                         border = BorderStroke(
                             width = if (selected) 1.5.dp else 0.75.dp,
                             color = if (selected) colors.tertiary else colors.outlineVariant.copy(alpha = 0.5f),
@@ -695,6 +702,7 @@ internal fun PhoneGarageApp(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+            contentColor = colors.onSurface,
             border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.45f)),
         ) {
             Column(

@@ -71,11 +71,13 @@ import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.data.db.WeatherType
 import com.example.domain.BuildingIds
+import com.example.domain.DayPeriod
 import com.example.domain.FishingMiniGameEngine
 import com.example.domain.HapticKind
 import com.example.domain.ItemIds
 import com.example.domain.NpcIds
 import com.example.domain.OverlayScreen
+import com.example.domain.RoomId
 import com.example.domain.SceneLoadStage
 import com.example.domain.formatNumberLocalized
 import com.example.engine.render.VillageSurfaceView
@@ -192,6 +194,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 !state.isExpandedMapOpen &&
                                 !state.isSmartphoneOpen &&
                                 !state.isExpansionHubOpen &&
+                                state.interiorRoom.currentRoom == RoomId.OUTSIDE &&
                                 state.liveFishing == null &&
                                 !state.hud.isRidingBike
                             ) {
@@ -202,16 +205,15 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     CameraLookPad(
                         inputState = viewModel.inputState,
                         contentDescriptionText = stringResource(R.string.cd_camera_pad),
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .fillMaxWidth(0.52f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
                 when (state.overlay) {
                     OverlayScreen.MAIN_MENU -> MainMenuOverlay(
                         hasActiveSave = state.hasActiveSave,
+                        hasEverPlayed = state.hasEverPlayed,
+                        isInitialSaveCheckComplete = state.isInitialSaveCheckComplete,
                         language = state.language,
                         isSafeMode = state.isSafeMode,
                         unlockedZoneCount = (1 + state.zoneUnlocks.values.count { it.isUnlocked }).coerceIn(1, 4),
@@ -222,6 +224,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onSettings = viewModel::openSettings,
                         onToggleLanguage = viewModel::toggleLanguage,
                         onAbout = viewModel::openAbout,
+                        inputState = viewModel.inputState,
                     )
                     OverlayScreen.PLAYING -> GameplayHudOverlay(
                         hud = state.hud,
@@ -281,6 +284,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         playerLevel = state.expansion.xpSnapshot.level,
                         xpProgressFraction = state.expansion.xpSnapshot.progressFraction,
                         onOpenExpansionHub = viewModel::openExpansionHub,
+                        onEnterRoom = viewModel::enterInteriorRoom,
                     )
                     OverlayScreen.PAUSED -> PauseOverlay(
                         currentWeather = state.hud.weather,
@@ -306,6 +310,12 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onToggleShowMinimap = viewModel::setShowMinimap,
                         smartCleanHud = state.smartCleanHud,
                         onToggleSmartCleanHud = viewModel::setSmartCleanHud,
+                        npcVoiceEnabled = state.npcVoiceEnabled,
+                        onToggleNpcVoice = viewModel::setNpcVoiceEnabled,
+                        invertCameraY = state.invertCameraY,
+                        onToggleInvertCameraY = viewModel::setInvertCameraY,
+                        cameraSmoothing = state.cameraSmoothing,
+                        onCameraSmoothingChange = viewModel::setCameraSmoothing,
                         customCharacters = state.customCharacters,
                         importingCharacterSlotId = state.importingCharacterSlotId,
                         onImportCustomCharacter = viewModel::importCustomCharacter,
@@ -355,6 +365,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 onExpandBikeShed = { viewModel.expandBuilding(BuildingIds.BIKE_SHED) },
                                 onAscendBikeShed = { viewModel.ascendPrestige(BuildingIds.BIKE_SHED) },
                                 onVisitClinic = viewModel::visitHealthClinic,
+                                onEnterHomeDoor = { viewModel.enterInteriorRoom(RoomId.MAIN_HOUSE) },
                                 onClose = viewModel::resumeGame,
                             )
                         }
@@ -474,6 +485,10 @@ fun AmarGramApp(viewModel: GameViewModel) {
                                 currentDay = state.hud.currentDay,
                                 giftFeedback = state.lastGiftFeedback,
                                 onGiveGift = viewModel::giveNpcGift,
+                                npcVoiceEnabled = state.npcVoiceEnabled,
+                                isNpcSpeaking = state.isNpcSpeaking,
+                                onSpeakLine = { text -> viewModel.speakNpcDialogueLine(activeNpcId, text) },
+                                onToggleNpcVoice = { viewModel.setNpcVoiceEnabled(!state.npcVoiceEnabled) },
                                 onClose = viewModel::resumeGame,
                             )
                         }
@@ -503,6 +518,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onCapture = viewModel::capturePhoto,
                         onSaveToSafUri = viewModel::savePhotoToSafUri,
                         onClose = viewModel::closePhotoMode,
+                        inputState = viewModel.inputState,
                     )
                 }
 
@@ -592,6 +608,9 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onCollectFactory = viewModel::collectFactory,
                         onSellStorage = viewModel::sellStorageItem,
                         onToggleWorker = viewModel::toggleWorker,
+                        onSetWorkerTask = viewModel::setWorkerTask,
+                        onToggleWorkerPaused = viewModel::toggleWorkerPaused,
+                        onLocateWorker = viewModel::locateWorker,
                         onRunWorkerShift = viewModel::runWorkerShift,
                         onVehicleBuyUpgrade = viewModel::buyOrUpgradeFleetVehicle,
                         onVehicleRecall = viewModel::recallFleetVehicle,
@@ -602,6 +621,35 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onBankBorrow = viewModel::bankBorrow,
                         onBankRepay = viewModel::bankRepay,
                         onClose = viewModel::closeExpansionHub,
+                        workerLiveStatuses = state.workerLiveStatuses,
+                    )
+                }
+
+                val showInteriorRoom = state.overlay == OverlayScreen.PLAYING &&
+                    state.interiorRoom.currentRoom != RoomId.OUTSIDE &&
+                    !state.isExpandedMapOpen &&
+                    !state.isSmartphoneOpen &&
+                    !state.isExpansionHubOpen &&
+                    state.liveFishing == null
+                AnimatedVisibility(
+                    visible = showInteriorRoom,
+                    enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(180)),
+                ) {
+                    val period = state.hud.dayPeriod
+                    InteriorRoomOverlay(
+                        roomState = state.interiorRoom,
+                        isNight = period == DayPeriod.NIGHT || period == DayPeriod.EVENING,
+                        isRaining = state.hud.weather == WeatherType.RAINY,
+                        placedFurnitureCount = state.expansion.placedFurniture.count { it.isPlaced },
+                        onToggleDoor = viewModel::toggleInteriorDoor,
+                        onExitRoom = viewModel::exitInteriorRoom,
+                        onSleepOnBed = viewModel::sleepOnBedInRoom,
+                        onWakeUpFromBed = viewModel::wakeUpFromBedInRoom,
+                        onOpenCooking = viewModel::openCookingFromKitchenRoom,
+                        onOpenHomeDecor = viewModel::openDecorFromBedroom,
+                        inputState = viewModel.inputState,
+                        onPanZoomRoom = viewModel::panZoomInteriorRoom,
                     )
                 }
 
@@ -628,7 +676,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     )
                 }
 
-                if (state.showNewGameConfirm) {
+                if (state.showNewGameConfirm && !state.hasActiveSave && !state.hasEverPlayed) {
                     ConfirmNewGameDialog(
                         onConfirm = viewModel::confirmStartNewGame,
                         onDismiss = viewModel::dismissNewGameConfirm,
@@ -674,6 +722,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)),
                             ) {
                                 Text(
@@ -734,6 +783,7 @@ private fun VillageLoadingOverlay(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = colors.primaryContainer.copy(alpha = 0.85f),
+                contentColor = colors.onPrimaryContainer,
                 border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.45f)),
             ) {
                 Text(
@@ -870,6 +920,7 @@ private fun FullScreenStartupErrorOverlay(
                 Surface(
                     shape = CircleShape,
                     color = colors.error.copy(alpha = 0.16f),
+                    contentColor = colors.onSurface,
                     border = BorderStroke(1.dp, colors.error.copy(alpha = 0.45f)),
                     modifier = Modifier.size(56.dp),
                 ) {

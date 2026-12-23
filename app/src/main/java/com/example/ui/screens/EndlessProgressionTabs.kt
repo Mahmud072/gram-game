@@ -88,6 +88,7 @@ fun EndlessQuestListSection(
                     .testTag("endless_quest_${quest.questId}"),
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, border),
             ) {
                 Column(
@@ -127,6 +128,7 @@ fun EndlessQuestListSection(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         ) {
                             Text(
                                 text = stringResource(
@@ -236,6 +238,7 @@ fun BadgesAndStreakSection(
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
+            contentColor = if (canClaimStreak) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(
                 1.dp,
                 if (canClaimStreak) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.75f)
@@ -339,6 +342,7 @@ fun BadgesAndStreakSection(
                     .testTag("achievement_card_${def.achievementId}"),
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(
                     1.dp,
                     if (canClaim) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)

@@ -10,6 +10,18 @@ object NpcIds {
     const val MALEK_FARMER = "npc_malek_farmer"
     const val SHAMSUL_ELDER = "npc_shamsul_elder"
     const val AMINA_NEIGHBOR = "npc_amina_neighbor"
+    const val JASHIM_FISHERMAN = "npc_jashim_fisherman"
+    const val FATEMA_WEAVER = "npc_fatema_weaver"
+    const val KADER_HAWKER = "npc_kader_hawker"
+    const val RABEYA_GRANDMA = "npc_rabeya_grandma"
+    const val SALMA_HOMEMAKER = "npc_salma_homemaker"
+    const val RAFI_STUDENT = "npc_rafi_student"
+    const val HARUN_BAMBOO = "npc_harun_bamboo"
+    const val NOOR_BOATMAN = "npc_noor_boatman"
+    const val BOSHIR_MILKMAN = "npc_boshir_milkman"
+    const val TANIA_FLORIST = "npc_tania_florist"
+    const val KALU_BLACKSMITH = "npc_kalu_blacksmith"
+    const val MONIR_HERDER = "npc_monir_herder"
 }
 
 enum class NpcRole {
@@ -18,6 +30,16 @@ enum class NpcRole {
     FARMER,
     ELDER,
     NEIGHBOR,
+    FISHERMAN,
+    WEAVER,
+    HAWKER,
+    STUDENT,
+    ARTISAN,
+    BOATMAN,
+    MILKMAN,
+    FLORIST,
+    BLACKSMITH,
+    HERDER,
 }
 
 enum class DialogueTopic {
@@ -47,6 +69,7 @@ data class NpcDefinition(
     val linkedInteractableId: String? = null,
     val waypoints: List<NpcWaypoint> = emptyList(),
     val talkRadius: Float = 2.9f,
+    val isRandomRoamer: Boolean = false,
 )
 
 data class NpcDialogueContext(
@@ -72,6 +95,31 @@ data class NpcDialogueContext(
  * 2 stationary shopkeepers behind their stalls and 3 strolling neighbors along verified safe paths.
  */
 object NpcCatalog {
+    /**
+     * Verified safe open walkable village road & courtyard anchors shared by the 12
+     * random-roaming villagers so they wander organically across the entire village map.
+     */
+    val VILLAGE_ROAM_WAYPOINTS: List<NpcWaypoint> = listOf(
+        NpcWaypoint(-11.5f, -24.6f),
+        NpcWaypoint(-5.2f, -24.6f),
+        NpcWaypoint(0.4f, -24.6f),
+        NpcWaypoint(5.8f, -24.6f),
+        NpcWaypoint(12.2f, -24.6f),
+        NpcWaypoint(17.8f, -24.6f),
+        NpcWaypoint(0.4f, -18.0f),
+        NpcWaypoint(0.4f, -11.5f),
+        NpcWaypoint(0.4f, -5.8f),
+        NpcWaypoint(5.2f, -8.2f),
+        NpcWaypoint(-2.0f, -4.8f),
+        NpcWaypoint(-6.6f, -4.2f),
+        NpcWaypoint(-6.6f, 2.5f),
+        NpcWaypoint(-2.0f, 3.2f),
+        NpcWaypoint(0.8f, 3.8f),
+        NpcWaypoint(4.2f, 8.6f),
+        NpcWaypoint(0.0f, 9.8f),
+        NpcWaypoint(-3.5f, 10.8f),
+    )
+
     val allNpcs: List<NpcDefinition> = listOf(
         NpcDefinition(
             id = NpcIds.KARIM_TEA,
@@ -151,6 +199,145 @@ object NpcCatalog {
                 NpcWaypoint(0.4f, -6.5f, lookYawDegrees = 0f),
             ),
         ),
+        // --- 12 new autonomous random-roaming villagers across verified safe village lanes ---
+        NpcDefinition(
+            id = NpcIds.JASHIM_FISHERMAN,
+            role = NpcRole.FISHERMAN,
+            modelPath = "models/characters/npc_farmer.glb",
+            isStationary = false,
+            homeX = 6.2f,
+            homeZ = -10.5f,
+            walkSpeedMps = 1.12f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.FATEMA_WEAVER,
+            role = NpcRole.WEAVER,
+            modelPath = "models/characters/npc_villager_woman.glb",
+            isStationary = false,
+            homeX = -4.2f,
+            homeZ = -16.0f,
+            walkSpeedMps = 0.98f,
+            strideSwingScale = 0.42f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.KADER_HAWKER,
+            role = NpcRole.HAWKER,
+            modelPath = "models/characters/npc_shopkeeper.glb",
+            isStationary = false,
+            homeX = 11.4f,
+            homeZ = -24.6f,
+            walkSpeedMps = 1.24f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.RABEYA_GRANDMA,
+            role = NpcRole.ELDER,
+            modelPath = "models/characters/npc_villager_woman.glb",
+            isStationary = false,
+            homeX = 2.4f,
+            homeZ = 10.6f,
+            walkSpeedMps = 0.80f,
+            strideSwingScale = 0.36f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.SALMA_HOMEMAKER,
+            role = NpcRole.NEIGHBOR,
+            modelPath = "models/characters/npc_villager_woman.glb",
+            isStationary = false,
+            homeX = -3.4f,
+            homeZ = 12.2f,
+            walkSpeedMps = 0.96f,
+            strideSwingScale = 0.42f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.RAFI_STUDENT,
+            role = NpcRole.STUDENT,
+            modelPath = "models/characters/npc_tea_keeper.glb",
+            isStationary = false,
+            homeX = 0.6f,
+            homeZ = -12.0f,
+            walkSpeedMps = 1.38f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.HARUN_BAMBOO,
+            role = NpcRole.ARTISAN,
+            modelPath = "models/characters/npc_villager_elder.glb",
+            isStationary = false,
+            homeX = -9.4f,
+            homeZ = -24.6f,
+            walkSpeedMps = 0.94f,
+            strideSwingScale = 0.84f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.NOOR_BOATMAN,
+            role = NpcRole.BOATMAN,
+            modelPath = "models/characters/npc_farmer.glb",
+            isStationary = false,
+            homeX = 1.8f,
+            homeZ = -20.5f,
+            walkSpeedMps = 1.14f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.BOSHIR_MILKMAN,
+            role = NpcRole.MILKMAN,
+            modelPath = "models/characters/npc_shopkeeper.glb",
+            isStationary = false,
+            homeX = -5.6f,
+            homeZ = 4.0f,
+            walkSpeedMps = 1.18f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.TANIA_FLORIST,
+            role = NpcRole.FLORIST,
+            modelPath = "models/characters/npc_villager_woman.glb",
+            isStationary = false,
+            homeX = 4.2f,
+            homeZ = -24.6f,
+            walkSpeedMps = 1.04f,
+            strideSwingScale = 0.42f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.KALU_BLACKSMITH,
+            role = NpcRole.BLACKSMITH,
+            modelPath = "models/characters/npc_villager_elder.glb",
+            isStationary = false,
+            homeX = 15.6f,
+            homeZ = -24.6f,
+            walkSpeedMps = 0.92f,
+            strideSwingScale = 0.86f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
+        NpcDefinition(
+            id = NpcIds.MONIR_HERDER,
+            role = NpcRole.HERDER,
+            modelPath = "models/characters/npc_tea_keeper.glb",
+            isStationary = false,
+            homeX = -1.6f,
+            homeZ = 6.2f,
+            walkSpeedMps = 1.22f,
+            waypoints = VILLAGE_ROAM_WAYPOINTS,
+            isRandomRoamer = true,
+        ),
     )
 
     private val byIdMap: Map<String, NpcDefinition> = allNpcs.associateBy { it.id }
@@ -177,6 +364,18 @@ object NpcDialogueCatalog {
         NpcIds.MALEK_FARMER -> R.string.npc_malek_name
         NpcIds.SHAMSUL_ELDER -> R.string.npc_shamsul_name
         NpcIds.AMINA_NEIGHBOR -> R.string.npc_amina_name
+        NpcIds.JASHIM_FISHERMAN -> R.string.npc_jashim_name
+        NpcIds.FATEMA_WEAVER -> R.string.npc_fatema_name
+        NpcIds.KADER_HAWKER -> R.string.npc_kader_name
+        NpcIds.RABEYA_GRANDMA -> R.string.npc_rabeya_name
+        NpcIds.SALMA_HOMEMAKER -> R.string.npc_salma_name
+        NpcIds.RAFI_STUDENT -> R.string.npc_rafi_name
+        NpcIds.HARUN_BAMBOO -> R.string.npc_harun_name
+        NpcIds.NOOR_BOATMAN -> R.string.npc_noor_name
+        NpcIds.BOSHIR_MILKMAN -> R.string.npc_boshir_name
+        NpcIds.TANIA_FLORIST -> R.string.npc_tania_name
+        NpcIds.KALU_BLACKSMITH -> R.string.npc_kalu_name
+        NpcIds.MONIR_HERDER -> R.string.npc_monir_name
         else -> R.string.npc_malek_name
     }
 
@@ -187,6 +386,16 @@ object NpcDialogueCatalog {
         NpcRole.FARMER -> R.string.npc_role_farmer
         NpcRole.ELDER -> R.string.npc_role_elder
         NpcRole.NEIGHBOR -> R.string.npc_role_neighbor
+        NpcRole.FISHERMAN -> R.string.npc_role_fisherman
+        NpcRole.WEAVER -> R.string.npc_role_weaver
+        NpcRole.HAWKER -> R.string.npc_role_hawker
+        NpcRole.STUDENT -> R.string.npc_role_student
+        NpcRole.ARTISAN -> R.string.npc_role_artisan
+        NpcRole.BOATMAN -> R.string.npc_role_boatman
+        NpcRole.MILKMAN -> R.string.npc_role_milkman
+        NpcRole.FLORIST -> R.string.npc_role_florist
+        NpcRole.BLACKSMITH -> R.string.npc_role_blacksmith
+        NpcRole.HERDER -> R.string.npc_role_herder
     }
 
     @StringRes

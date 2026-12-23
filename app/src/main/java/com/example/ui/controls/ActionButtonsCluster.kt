@@ -125,6 +125,7 @@ fun ActionButtonsCluster(
                                 .testTag(secondaryTestTag),
                             shape = RoundedCornerShape(25.dp),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         ) {
                             Row(
@@ -398,6 +399,7 @@ fun ActionButtonsCluster(
                             .testTag("step_ashore_button"),
                         shape = RoundedCornerShape(25.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     ) {
                         Row(

@@ -168,6 +168,7 @@ fun FarmPlotOverlay(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -199,6 +200,7 @@ fun FarmPlotOverlay(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(
@@ -367,6 +369,7 @@ fun FarmPlotOverlay(
                                     } else {
                                         MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
                                     },
+                                    contentColor = if (canPlant) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                     border = BorderStroke(
                                         1.dp,
                                         if (canPlant) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -653,6 +656,7 @@ private fun SoilBadge(
         } else {
             MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
         },
+        contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             1.dp,
             if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)

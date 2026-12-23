@@ -72,6 +72,7 @@ fun MorningSummaryOverlay(
                 .testTag("morning_summary_overlay"),
             shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+            contentColor = colors.onSurface,
             border = BorderStroke(1.5.dp, colors.tertiary.copy(alpha = 0.72f)),
         ) {
             Column(
@@ -207,6 +208,57 @@ fun MorningSummaryOverlay(
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                }
+
+                summary.workerReport?.let { wr ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.primaryContainer.copy(alpha = 0.72f),
+                        contentColor = colors.onPrimaryContainer,
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("morning_worker_report_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.morning_workers_title,
+                                    formatNumberLocalized(wr.activeWorkers, isBengali),
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onPrimaryContainer,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.morning_workers_stats,
+                                    formatNumberLocalized(wr.tasksCompleted, isBengali),
+                                    formatNumberLocalized(wr.itemsStored, isBengali),
+                                    formatNumberLocalized(wr.wagesPaidTaka, isBengali),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onPrimaryContainer,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (wr.unpaidPausedWorkers > 0) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.morning_workers_unpaid_notice,
+                                        formatNumberLocalized(wr.unpaidPausedWorkers, isBengali),
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.tertiary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(4.dp))

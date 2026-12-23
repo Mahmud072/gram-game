@@ -614,6 +614,9 @@ private fun expansionFeedbackRes(key: String): Int = when (key) {
     "exp_toast_storage_sold" -> R.string.exp_toast_storage_sold
     "exp_toast_worker_hired" -> R.string.exp_toast_worker_hired
     "exp_toast_worker_released" -> R.string.exp_toast_worker_released
+    "exp_toast_worker_task_updated" -> R.string.exp_toast_worker_task_updated
+    "exp_toast_worker_paused" -> R.string.exp_toast_worker_paused
+    "exp_toast_worker_resumed" -> R.string.exp_toast_worker_resumed
     "exp_toast_vehicle_bought" -> R.string.exp_toast_vehicle_bought
     "exp_toast_vehicle_upgraded" -> R.string.exp_toast_vehicle_upgraded
     "exp_toast_vehicle_recalled" -> R.string.exp_toast_vehicle_recalled

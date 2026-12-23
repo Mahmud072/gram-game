@@ -338,6 +338,7 @@ fun HudStatusPill(
         modifier = modifier.testTag("hud_status_bar"),
         shape = RoundedCornerShape(24.dp),
         color = colors.surface.copy(alpha = 0.56f),
+        contentColor = colors.onSurface,
         border = BorderStroke(
             1.dp,
             Brush.horizontalGradient(
@@ -453,6 +454,7 @@ fun HudStatusPill(
                     modifier = Modifier.testTag("hud_season_chip"),
                     shape = RoundedCornerShape(10.dp),
                     color = colors.primaryContainer.copy(alpha = 0.85f),
+                    contentColor = colors.onPrimaryContainer,
                     border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.50f)),
                 ) {
                     Text(
@@ -604,6 +606,7 @@ fun HudActiveWaypointChip(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = colors.tertiaryContainer.copy(alpha = 0.86f),
+                contentColor = colors.onTertiaryContainer,
                 border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.78f)),
                 shadowElevation = 3.dp,
             ) {
@@ -637,6 +640,7 @@ fun HudActiveWaypointChip(
             Surface(
                 shape = CircleShape,
                 color = colors.surface.copy(alpha = 0.80f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.60f)),
                 modifier = Modifier.size(28.dp),
             ) {
@@ -697,6 +701,7 @@ fun HudTopActionButtons(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = colors.surface.copy(alpha = 0.56f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.55f)),
             ) {
                 Text(
@@ -788,6 +793,7 @@ fun HudTopActionButtons(
                     .testTag("camera_switch_button"),
                 shape = CircleShape,
                 color = colors.surface.copy(alpha = 0.64f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(1.dp, defaultBorder),
                 shadowElevation = 4.dp,
             ) {
@@ -848,6 +854,7 @@ private fun HudGlassCircleButton(
             .testTag(testTagName),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, borderColor),
         shadowElevation = 4.dp,
     ) {

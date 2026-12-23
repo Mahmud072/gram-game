@@ -80,6 +80,7 @@ fun PauseOverlay(
                 .verticalScroll(rememberScrollState()),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
             Column(
@@ -202,6 +203,12 @@ fun SettingsOverlay(
     onToggleShowMinimap: (Boolean) -> Unit = {},
     smartCleanHud: Boolean = true,
     onToggleSmartCleanHud: (Boolean) -> Unit = {},
+    npcVoiceEnabled: Boolean = true,
+    onToggleNpcVoice: (Boolean) -> Unit = {},
+    invertCameraY: Boolean = false,
+    onToggleInvertCameraY: (Boolean) -> Unit = {},
+    cameraSmoothing: Float = 0.65f,
+    onCameraSmoothingChange: (Float) -> Unit = {},
     customCharacters: Map<String, CustomCharacterOverride> = emptyMap(),
     importingCharacterSlotId: String? = null,
     onImportCustomCharacter: (slotId: String, uri: Uri) -> Unit = { _, _ -> },
@@ -228,6 +235,7 @@ fun SettingsOverlay(
                 .verticalScroll(rememberScrollState()),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
             Column(
@@ -364,6 +372,43 @@ fun SettingsOverlay(
                     ),
                 )
 
+                val smoothPct = (cameraSmoothing * 100f).roundToInt()
+                SettingSectionLabel(
+                    stringResource(R.string.settings_camera_smoothing, formatNumberLocalized(smoothPct, isBengali))
+                )
+                Slider(
+                    value = cameraSmoothing,
+                    onValueChange = onCameraSmoothingChange,
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("settings_camera_smoothing_slider"),
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.tertiary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SettingSectionLabel(stringResource(R.string.settings_invert_camera_y))
+                        Text(
+                            text = stringResource(R.string.settings_invert_camera_y_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = invertCameraY,
+                        onCheckedChange = onToggleInvertCameraY,
+                        modifier = Modifier.testTag("settings_invert_camera_y_switch"),
+                    )
+                }
+
                 val musicPct = (settings.musicVolume * 100f).roundToInt()
                 SettingSectionLabel(
                     stringResource(R.string.settings_music_volume, formatNumberLocalized(musicPct, isBengali))
@@ -461,6 +506,28 @@ fun SettingsOverlay(
                         checked = smartCleanHud,
                         onCheckedChange = onToggleSmartCleanHud,
                         modifier = Modifier.testTag("settings_smart_clean_hud_switch"),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SettingSectionLabel(stringResource(R.string.settings_npc_voice))
+                        Text(
+                            text = stringResource(R.string.settings_npc_voice_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = npcVoiceEnabled,
+                        onCheckedChange = onToggleNpcVoice,
+                        modifier = Modifier.testTag("settings_npc_voice_switch"),
                     )
                 }
 

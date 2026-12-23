@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.AppLanguage
 import com.example.domain.formatNumberLocalized
+import com.example.engine.input.TouchInputState
+import com.example.ui.controls.CameraLookPad
 
 /**
  * Transparent left-anchored Main Menu overlaid directly on top of the live 3D village.
@@ -69,6 +70,9 @@ fun MainMenuOverlay(
     unlockedZoneCount: Int = 1,
     totalZoneCount: Int = 4,
     streakDays: Int = 0,
+    inputState: TouchInputState? = null,
+    hasEverPlayed: Boolean = false,
+    isInitialSaveCheckComplete: Boolean = true,
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val colors = MaterialTheme.colorScheme
@@ -89,6 +93,13 @@ fun MainMenuOverlay(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp, vertical = 14.dp),
     ) {
+        if (inputState != null) {
+            CameraLookPad(
+                inputState = inputState,
+                contentDescriptionText = stringResource(R.string.cd_camera_pad),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         // Left frosted-glass Golden Bengal editorial menu panel
         Surface(
             modifier = Modifier
@@ -97,6 +108,7 @@ fun MainMenuOverlay(
                 .testTag("menu_glass_panel"),
             shape = RoundedCornerShape(22.dp),
             color = colors.surface.copy(alpha = 0.66f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 1.dp,
                 Brush.verticalGradient(
@@ -125,6 +137,7 @@ fun MainMenuOverlay(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = colors.tertiaryContainer.copy(alpha = 0.88f),
+                    contentColor = colors.onTertiaryContainer,
                     border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.68f)),
                     modifier = Modifier.testTag("menu_version_badge"),
                 ) {
@@ -159,6 +172,7 @@ fun MainMenuOverlay(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = colors.primaryContainer.copy(alpha = 0.78f),
+                        contentColor = colors.onPrimaryContainer,
                         border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
                         modifier = Modifier.testTag("menu_zones_chip"),
                     ) {
@@ -184,6 +198,7 @@ fun MainMenuOverlay(
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = colors.tertiaryContainer.copy(alpha = 0.80f),
+                            contentColor = colors.onTertiaryContainer,
                             border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.50f)),
                             modifier = Modifier.testTag("menu_streak_chip"),
                         ) {
@@ -208,9 +223,12 @@ fun MainMenuOverlay(
                 }
                 Spacer(Modifier.height(16.dp))
 
-            if (hasActiveSave) {
+            val showContinue = hasActiveSave || hasEverPlayed
+            val showNewGame = isInitialSaveCheckComplete && !hasActiveSave && !hasEverPlayed
+            if (showContinue) {
                 Button(
                     onClick = onContinue,
+                    enabled = hasActiveSave,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -230,10 +248,7 @@ fun MainMenuOverlay(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-            }
-
-            if (!hasActiveSave) {
+            } else if (showNewGame) {
                 Button(
                     onClick = onNewGame,
                     modifier = Modifier
@@ -255,13 +270,6 @@ fun MainMenuOverlay(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-            } else {
-                MenuSecondaryButton(
-                    text = stringResource(R.string.menu_new_game),
-                    icon = Icons.Default.AddCircleOutline,
-                    testTag = "menu_new_game_button",
-                    onClick = onNewGame,
-                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -309,6 +317,7 @@ fun MainMenuOverlay(
                         .testTag("menu_safe_mode_pill"),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)),
                 ) {
                     Row(
@@ -337,6 +346,7 @@ fun MainMenuOverlay(
                     .testTag("menu_top_language_pill"),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
             ) {
                 Row(
@@ -363,6 +373,7 @@ fun MainMenuOverlay(
             modifier = Modifier.align(Alignment.BottomEnd),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Text(
                 text = stringResource(R.string.menu_controls_hint),

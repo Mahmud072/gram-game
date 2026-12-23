@@ -1,10 +1,12 @@
 package com.example.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
-private val AmarGramHudColorScheme = darkColorScheme(
+internal val AmarGramHudColorScheme = darkColorScheme(
     primary = PaddyGreen,
     onPrimary = RiceCream,
     primaryContainer = MossCanopy,
@@ -23,12 +25,17 @@ private val AmarGramHudColorScheme = darkColorScheme(
     onSurface = WarmParchment,
     surfaceVariant = BarkSlate,
     onSurfaceVariant = MutedReed,
+    surfaceContainerLowest = CharcoalBamboo,
+    surfaceContainerLow = DuskEarth,
+    surfaceContainer = DuskEarth,
     surfaceContainerHigh = DuskEarth,
     surfaceContainerHighest = BarkSlate,
     outline = WeatheredBamboo,
     outlineVariant = WeatheredBamboo.copy(alpha = 0.45f),
     error = LateriteCrimson,
     onError = CrimsonInk,
+    errorContainer = LateriteCrimsonContainer,
+    onErrorContainer = CrimsonContainerInk,
 )
 
 @Composable
@@ -36,6 +43,10 @@ fun AmarGramTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = AmarGramHudColorScheme,
         typography = AmarGramTypography,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides AmarGramHudColorScheme.onSurface,
+            content = content,
+        )
+    }
 }

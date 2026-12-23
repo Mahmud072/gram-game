@@ -55,6 +55,8 @@ fun VillageSurfaceView(
             onBikeDismountRejected = viewModel::onBikeDismountRejected,
             onBikeRideStateChanged = viewModel::onBikeRideStateChanged,
             onBikeRecallResult = viewModel::onBikeRecallResult,
+            onWorkerTaskCompleted = viewModel::onWorkerTaskCompleted,
+            onWorkerStatusesUpdated = viewModel::onWorkerStatusesUpdated,
         )
     }
 
@@ -120,6 +122,8 @@ fun VillageSurfaceView(
                     is EngineCommand.ShowHeldProp -> villageEngine.showHeldProp(cmd.propKey, cmd.durationSec)
                     is EngineCommand.SyncPetType -> villageEngine.syncPetType(cmd.petType)
                     EngineCommand.TriggerPetExcited -> villageEngine.triggerPetExcited()
+                    is EngineCommand.SyncWorkers -> villageEngine.updateWorkers(cmd.entries, cmd.targets)
+                    is EngineCommand.LocateWorker -> villageEngine.locateWorker(cmd.workerId)
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

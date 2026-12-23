@@ -171,6 +171,7 @@ fun SmartphoneOverlay(
                 .testTag("smartphone_overlay"),
             shape = RoundedCornerShape(26.dp),
             color = colors.background.copy(alpha = 0.90f),
+            contentColor = colors.onBackground,
             border = BorderStroke(2.dp, colors.outline.copy(alpha = 0.86f)),
             shadowElevation = 14.dp,
         ) {
@@ -534,6 +535,7 @@ private fun PhoneAppTile(
             .testTag("phone_app_${app.name.lowercase()}"),
         shape = RoundedCornerShape(16.dp),
         color = colors.surfaceContainerHigh.copy(alpha = 0.84f),
+        contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.48f)),
         shadowElevation = 2.dp,
     ) {
@@ -557,6 +559,7 @@ private fun PhoneAppTile(
                 Surface(
                     shape = CircleShape,
                     color = accent.copy(alpha = 0.18f),
+                    contentColor = colors.onSurface,
                     modifier = Modifier.size(28.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {

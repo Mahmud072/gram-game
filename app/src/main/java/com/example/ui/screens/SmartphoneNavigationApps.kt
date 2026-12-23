@@ -151,6 +151,7 @@ internal fun PhoneMapApp(
                     Surface(
                         shape = CircleShape,
                         color = colors.surface.copy(alpha = 0.88f),
+                        contentColor = colors.onSurface,
                         border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.7f)),
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -172,6 +173,7 @@ internal fun PhoneMapApp(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colors.tertiaryContainer.copy(alpha = 0.80f),
+                    contentColor = colors.onTertiaryContainer,
                     border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.72f)),
                 ) {
                     Row(
@@ -246,6 +248,7 @@ private fun PhoneWaypointRow(
         } else {
             colors.surfaceContainerHigh.copy(alpha = 0.68f)
         },
+        contentColor = if (waypoint.isActive) colors.onPrimaryContainer else colors.onSurface,
         border = BorderStroke(
             width = if (waypoint.isActive) 1.dp else 0.75.dp,
             color = if (waypoint.isActive) colors.tertiary else colors.outlineVariant.copy(alpha = 0.45f),
@@ -333,6 +336,7 @@ internal fun PhoneCallBikeApp(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.85f),
+            contentColor = colors.onSurface,
             border = BorderStroke(1.dp, WaterAqua.copy(alpha = 0.55f)),
         ) {
             Column(
@@ -348,6 +352,7 @@ internal fun PhoneCallBikeApp(
                     Surface(
                         shape = CircleShape,
                         color = bikePaintColorFor(bike.colorId).copy(alpha = 0.22f),
+                        contentColor = colors.onSurface,
                         border = BorderStroke(1.5.dp, bikePaintColorFor(bike.colorId)),
                         modifier = Modifier.size(40.dp),
                     ) {
@@ -537,6 +542,7 @@ internal fun PhoneWeatherApp(
                         } else {
                             colors.surfaceContainerHigh.copy(alpha = 0.58f)
                         },
+                        contentColor = if (isCurrent) colors.onPrimaryContainer else colors.onSurface,
                         border = BorderStroke(
                             width = if (isCurrent) 1.dp else 0.75.dp,
                             color = if (isCurrent) colors.tertiary else colors.outlineVariant.copy(alpha = 0.4f),
@@ -613,6 +619,7 @@ private fun WeatherForecastCard(
         } else {
             colors.surfaceContainerHigh.copy(alpha = 0.62f)
         },
+        contentColor = colors.onSurface,
         border = BorderStroke(
             width = if (item.isLiveToday) 1.dp else 0.75.dp,
             color = if (item.isLiveToday) colors.tertiary.copy(alpha = 0.72f) else colors.outlineVariant.copy(alpha = 0.45f),

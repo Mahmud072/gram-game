@@ -181,20 +181,47 @@ class NpcSimulationController(
             val dx = wp.x - posX[i]
             val dz = wp.z - posZ[i]
             val dist = hypot(dx, dz)
-            val rainScale = if (isRaining) 0.92f else 1.0f
+            val rainScale = if (isRaining && def.isRandomRoamer) 1.18f else if (isRaining) 0.92f else 1.0f
             val moveSpeed = def.walkSpeedMps * rainScale
             val stepDist = moveSpeed * clampedDt
 
             if (dist <= WAYPOINT_ARRIVE_RADIUS) {
-                waypointIndex[i] = (waypointIndex[i] + 1) % waypoints.size
-                waitTimer[i] = MIN_WAIT_SEC + nextFloat01() * (MAX_WAIT_SEC - MIN_WAIT_SEC)
+                waypointIndex[i] = pickNextWaypointIndex(def, waypointIndex[i])
+                waitTimer[i] = if (def.isRandomRoamer) {
+                    1.6f + nextFloat01() * 3.8f
+                } else {
+                    MIN_WAIT_SEC + nextFloat01() * (MAX_WAIT_SEC - MIN_WAIT_SEC)
+                }
                 stuckTimer[i] = 0f
                 speedRatio[i] *= (1f - stopBlend)
                 continue
             }
 
-            val nx = dx / dist
-            val nz = dz / dist
+            var nx = dx / dist
+            var nz = dz / dist
+            // Soft inter-NPC separation prevents 17 villagers from bunching/overlapping
+            var sepX = 0f
+            var sepZ = 0f
+            for (j in 0 until count) {
+                if (i == j) continue
+                val odx = posX[i] - posX[j]
+                val odz = posZ[i] - posZ[j]
+                val oDistSq = odx * odx + odz * odz
+                if (oDistSq in 0.0001f..NPC_SEPARATION_DIST_SQ) {
+                    val oDist = kotlin.math.sqrt(oDistSq)
+                    val push = (NPC_SEPARATION_DIST - oDist) / NPC_SEPARATION_DIST
+                    sepX += (odx / oDist) * push * 0.65f
+                    sepZ += (odz / oDist) * push * 0.65f
+                }
+            }
+            val combX = nx + sepX
+            val combZ = nz + sepZ
+            val combLen = hypot(combX, combZ)
+            if (combLen > 0.01f) {
+                nx = combX / combLen
+                nz = combZ / combLen
+            }
+
             val prevX = posX[i]
             val prevZ = posZ[i]
             val resolved = VillageCollision.resolvePlayerPosition(
@@ -217,8 +244,8 @@ class NpcSimulationController(
                 stuckTimer[i] += clampedDt
                 speedRatio[i] *= (1f - stopBlend)
                 if (stuckTimer[i] >= STUCK_SKIP_SEC) {
-                    waypointIndex[i] = (waypointIndex[i] + 1) % waypoints.size
-                    waitTimer[i] = 1.4f
+                    waypointIndex[i] = pickNextWaypointIndex(def, waypointIndex[i])
+                    waitTimer[i] = 1.2f
                     stuckTimer[i] = 0f
                 }
             } else {
@@ -228,6 +255,14 @@ class NpcSimulationController(
                 speedRatio[i] += (targetRatio - speedRatio[i]) * turnBlend
             }
         }
+    }
+
+    private fun pickNextWaypointIndex(def: NpcDefinition, currentIdx: Int): Int {
+        val size = def.waypoints.size
+        if (size <= 1) return 0
+        if (!def.isRandomRoamer) return (currentIdx + 1) % size
+        val offset = 1 + (nextFloat01() * (size - 1)).toInt().coerceIn(0, size - 2)
+        return (currentIdx + offset) % size
     }
 
     /**
@@ -285,6 +320,8 @@ class NpcSimulationController(
         private const val DEG_TO_RAD = (PI / 180.0).toFloat()
         private const val RAD_TO_DEG = (180.0 / PI).toFloat()
         private const val NPC_COLLISION_RADIUS = 0.34f
+        private const val NPC_SEPARATION_DIST = 1.05f
+        private const val NPC_SEPARATION_DIST_SQ = NPC_SEPARATION_DIST * NPC_SEPARATION_DIST
         private const val SHOPKEEPER_LOOK_DIST_SQ = 4.6f * 4.6f
         private const val YIELD_TO_PLAYER_DIST_SQ = 1.25f * 1.25f
         private const val WAYPOINT_ARRIVE_RADIUS = 0.28f

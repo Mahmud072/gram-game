@@ -76,6 +76,7 @@ import com.example.domain.HapticKind
 import com.example.domain.HapticSignal
 import com.example.domain.InteractableType
 import com.example.domain.InteractableZone
+import com.example.domain.InteriorRoomEngine
 import com.example.domain.ItemIds
 import com.example.domain.LiveFishingEvent
 import com.example.domain.LiveFishingHudState
@@ -90,6 +91,7 @@ import com.example.domain.PhotoModeState
 import com.example.domain.PlotQuickAction
 import com.example.domain.RefuelResult
 import com.example.domain.ReticleStatus
+import com.example.domain.RoomId
 import com.example.domain.SaveStatePayload
 import com.example.domain.SceneLoadStage
 import com.example.domain.SeasonCalendar
@@ -103,9 +105,18 @@ import com.example.domain.VillageConstants
 import com.example.domain.FestivalWeatherCalendarEngine
 import com.example.domain.WaypointCatalog
 import com.example.domain.WaypointIds
+import com.example.domain.WorkerLiveStatus
+import com.example.domain.WorkerSyncEntry
+import com.example.domain.WorkerTaskTarget
+import com.example.domain.WorkerTasks
+import com.example.domain.ExpansionCropCatalog
+import com.example.domain.FactoryCatalog
 import com.example.domain.XpRewards
 import com.example.domain.formatNumberLocalized
+import com.example.engine.audio.OfflineVoiceManager
+import com.example.engine.audio.SnoreAudioPlayer
 import com.example.engine.character.MotorbikeController
+import com.example.engine.character.WorkerTaskCompletionEvent
 import com.example.engine.input.TouchInputState
 import com.example.engine.render.AnimalAndFishRenderer
 import com.example.engine.render.HeldToolRenderer
@@ -187,6 +198,11 @@ sealed interface EngineCommand {
     data class ShowHeldProp(val propKey: String, val durationSec: Float = 1.6f) : EngineCommand
     data class SyncPetType(val petType: String) : EngineCommand
     data object TriggerPetExcited : EngineCommand
+    data class SyncWorkers(
+        val entries: List<WorkerSyncEntry>,
+        val targets: List<WorkerTaskTarget>,
+    ) : EngineCommand
+    data class LocateWorker(val workerId: String) : EngineCommand
 }
 
 class GameViewModel(
@@ -199,6 +215,16 @@ class GameViewModel(
     val audioManager = VillageAudioManager(application.applicationContext)
     private val customCharacterRepo = CustomCharacterRepository(application.applicationContext)
     private val hudPreferenceStore = HudPreferenceStore(application.applicationContext)
+    private val snoreAudioPlayer = SnoreAudioPlayer()
+    private val voiceManager = OfflineVoiceManager(
+        context = application.applicationContext,
+        onSpeakingChanged = { speaking ->
+            _uiState.update { it.copy(isNpcSpeaking = speaking) }
+        },
+        onFallbackChime = {
+            audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.08f)
+        },
+    )
     private val expansionBackupHelper = PreMigrationBackupHelper(application.applicationContext.filesDir)
     private val expansionRepository = ExpansionRepository(
         database = AmarGramDatabase.getInstance(application),
@@ -206,6 +232,9 @@ class GameViewModel(
     )
 
     private val initialSafety = startupGuard.evaluateOnLaunch()
+    private val initialInvertCameraY = hudPreferenceStore.readInvertCameraY(defaultValue = false)
+    private val initialCameraSmoothing = hudPreferenceStore.readCameraSmoothing()
+    private val initialHasEverPlayed = hudPreferenceStore.readHasEverPlayed()
     private val _uiState = MutableStateFlow(
         GameUiState(
             isSafeMode = initialSafety.isSafeMode,
@@ -213,7 +242,11 @@ class GameViewModel(
             consecutiveStartupFailures = initialSafety.consecutiveFailures,
             lastCrashReport = initialSafety.lastCrashReport,
             showCrashBannerOnMenu = initialSafety.showCrashBannerOnMenu,
+            hasEverPlayed = initialHasEverPlayed,
             smartCleanHud = hudPreferenceStore.readSmartCleanHud(defaultValue = true),
+            npcVoiceEnabled = hudPreferenceStore.readNpcVoiceEnabled(defaultValue = true),
+            invertCameraY = initialInvertCameraY,
+            cameraSmoothing = initialCameraSmoothing,
         )
     )
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -245,6 +278,8 @@ class GameViewModel(
     private var lastReticleStatus: ReticleStatus = ReticleStatus.HIDDEN
 
     init {
+        inputState.invertCameraY = initialInvertCameraY
+        inputState.cameraSmoothing = initialCameraSmoothing
         loadInitialState()
         startDatabaseObservers()
 
@@ -326,12 +361,19 @@ class GameViewModel(
                     ?.coerceIn(0f, MotorbikeController.MAX_FUEL_PERCENT)
                     ?: MotorbikeController.MAX_FUEL_PERCENT
                 lastBikeInEcoReserve = initialFuel <= 0f
+                val stickyHasEverPlayed = hudPreferenceStore.readHasEverPlayed()
+                val effectiveHasEverPlayed = stickyHasEverPlayed || existingSave != null
+                if (existingSave != null && !stickyHasEverPlayed) {
+                    withContext(Dispatchers.IO) { hudPreferenceStore.writeHasEverPlayedTrue() }
+                }
                 _uiState.update {
                     it.copy(
                         isInitialized = true,
                         startupError = null,
                         settings = initialSettings,
                         hasActiveSave = existingSave != null,
+                        hasEverPlayed = it.hasEverPlayed || effectiveHasEverPlayed,
+                        isInitialSaveCheckComplete = true,
                         moneyTaka = existingSave?.player?.moneyTaka ?: VillageConstants.STARTING_MONEY_TAKA,
                         energyCondition = existingSave?.player?.energyCondition ?: FarmingBalance.ENERGY_MAX,
                         selectedToolId = initialToolId,
@@ -407,7 +449,15 @@ class GameViewModel(
                 repository.hasActiveSaveFlow
                     .catch { reportDatabaseStartupError("hasActiveSaveFlow", it) }
                     .collectLatest { hasSave ->
-                        _uiState.update { it.copy(hasActiveSave = hasSave) }
+                        if (hasSave) {
+                            withContext(Dispatchers.IO) { hudPreferenceStore.writeHasEverPlayedTrue() }
+                        }
+                        _uiState.update {
+                            it.copy(
+                                hasActiveSave = hasSave,
+                                hasEverPlayed = it.hasEverPlayed || hasSave,
+                            )
+                        }
                     }
             }
             launch {
@@ -468,6 +518,7 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("cropPlotsFlow", it) }
                     .collectLatest { plots ->
                         _uiState.update { it.copy(cropPlots = plots) }
+                        pushWorkersToEngine()
                         dispatchEngine(EngineCommand.SyncCropPlots(plots))
                         refreshSubCellReticle(_uiState.value)
                     }
@@ -485,6 +536,7 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("animalsFlow", it) }
                     .collectLatest { animals ->
                         _uiState.update { it.copy(animals = animals) }
+                        pushWorkersToEngine()
                         dispatchEngine(EngineCommand.SyncAnimals(animals))
                     }
             }
@@ -554,6 +606,7 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("expansionSnapshotFlow", it) }
                     .collectLatest { exp ->
                         _uiState.update { it.copy(expansion = exp) }
+                        pushWorkersToEngine()
                     }
             }
         }
@@ -2564,7 +2617,198 @@ class GameViewModel(
     }
 
     fun toggleWorker(workerId: String) {
-        viewModelScope.launch { emitExpansionResult(expansionRepository.toggleHireWorker(workerId)) }
+        viewModelScope.launch {
+            emitExpansionResult(expansionRepository.toggleHireWorker(workerId, currentSimDay()))
+            pushWorkersToEngine()
+        }
+    }
+
+    fun setWorkerTask(workerId: String, taskKey: String) {
+        viewModelScope.launch {
+            emitExpansionResult(expansionRepository.setWorkerTask(workerId, taskKey))
+            pushWorkersToEngine()
+        }
+    }
+
+    fun toggleWorkerPaused(workerId: String) {
+        viewModelScope.launch {
+            val worker = _uiState.value.expansion.workers.firstOrNull { it.workerId == workerId } ?: return@launch
+            val pauseNow = !WorkerTasks.isPaused(worker.assignedTask)
+            emitExpansionResult(expansionRepository.setWorkerPaused(workerId, pauseNow))
+            pushWorkersToEngine()
+        }
+    }
+
+    fun locateWorker(workerId: String) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        _uiState.update { it.copy(isExpansionHubOpen = false) }
+        dispatchEngine(EngineCommand.SetPaused(false))
+        dispatchEngine(EngineCommand.LocateWorker(workerId))
+    }
+
+    fun onWorkerStatusesUpdated(statuses: List<WorkerLiveStatus>) {
+        if (statuses.isEmpty()) return
+        val map = statuses.associateBy { it.workerId }
+        _uiState.update { it.copy(workerLiveStatuses = map) }
+    }
+
+    fun onWorkerTaskCompleted(event: WorkerTaskCompletionEvent) {
+        val state = _uiState.value
+        val nowMin = state.hud.totalElapsedGameMinutes
+        val day = currentSimDay()
+        val isRaining = state.hud.weather == WeatherType.RAINY
+        val festMult = currentFestivalPriceMult()
+        viewModelScope.launch {
+            val outcome = expansionRepository.executeLiveWorkerTask(
+                workerId = event.workerId,
+                taskKey = event.taskKey,
+                targetId = event.targetId,
+                nowGameMinute = nowMin,
+                currentDay = day,
+                isRaining = isRaining,
+                festivalMult = festMult,
+            )
+            if (outcome.executed) {
+                if (outcome.plotsChanged) {
+                    val freshPlots = repository.cropPlotsFlow.first()
+                    dispatchEngine(EngineCommand.SyncCropPlots(freshPlots))
+                }
+                if (outcome.animalsChanged) {
+                    val freshAnimals = repository.animalsFlow.first()
+                    dispatchEngine(EngineCommand.SyncAnimals(freshAnimals))
+                }
+                pushWorkersToEngine()
+            }
+        }
+    }
+
+    private fun pushWorkersToEngine() {
+        val state = _uiState.value
+        val exp = state.expansion
+        val unpaid = exp.unpaidWorkerIds
+        val entries = exp.workers.map { w ->
+            WorkerSyncEntry(
+                workerId = w.workerId,
+                role = w.role,
+                isHired = w.isHired,
+                assignedTask = w.assignedTask,
+                isUnpaidPaused = w.workerId in unpaid,
+                skillLevel = w.skillLevel,
+            )
+        }
+        val targets = buildWorkerWorldTargets(state)
+        dispatchEngine(EngineCommand.SyncWorkers(entries, targets))
+    }
+
+    private fun buildWorkerWorldTargets(state: GameUiState): List<WorkerTaskTarget> {
+        val targets = mutableListOf<WorkerTaskTarget>()
+        val nowMin = state.hud.totalElapsedGameMinutes
+        val day = currentSimDay()
+        // Real crop plots (water & harvest)
+        val plotPositions = com.example.engine.world.VillageLayout.cropPlotPositions
+        state.cropPlots.forEach { plot ->
+            val pos = plotPositions.getOrNull(plot.plotId - 1) ?: return@forEach
+            if ((plot.soilPrepared || plot.cropType != null) && !plot.isWatered) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.WATER_CROPS,
+                        targetId = "plot_${plot.plotId}",
+                        x = pos.first,
+                        z = pos.second,
+                        labelArg = plot.plotId.toString(),
+                    )
+                )
+            }
+            if (plot.cropType != null && plot.isReadyToHarvest) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.HARVEST_CROPS,
+                        targetId = "plot_${plot.plotId}",
+                        x = pos.first,
+                        z = pos.second,
+                        labelArg = plot.plotId.toString(),
+                        requiresStorageDelivery = true,
+                    )
+                )
+            }
+        }
+        // Real orchard trees
+        state.expansion.orchards.forEachIndexed { idx, tree ->
+            val spec = ExpansionCropCatalog.orchard(tree.fruitType) ?: return@forEachIndexed
+            if (tree.isPlanted && ExpansionCropCatalog.isOrchardReady(tree.plantedDay, tree.lastHarvestDay, day, spec.regrowDays)) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.HARVEST_ORCHARD,
+                        targetId = "orchard_${tree.treeId}",
+                        x = -21.5f + idx * 2.2f,
+                        z = 12.2f,
+                        labelArg = tree.treeId,
+                        requiresStorageDelivery = true,
+                    )
+                )
+            }
+        }
+        // Real animals (feed & collect)
+        state.animals.forEach { a ->
+            val (ax, az) = when (a.zoneId) {
+                com.example.domain.BuildingIds.CHICKEN_SHELTER ->
+                    com.example.engine.world.VillageLayout.CHICKEN_SITE_X to (com.example.engine.world.VillageLayout.CHICKEN_SITE_Z - 1.6f)
+                com.example.domain.BuildingIds.COW_SHED ->
+                    com.example.engine.world.VillageLayout.COW_SITE_X to (com.example.engine.world.VillageLayout.COW_SITE_Z - 2.0f)
+                else -> -2.8f to -14.8f // pond duck/fish bank
+            }
+            if (com.example.domain.LivestockGrowthEngine.canFeed(a, nowMin)) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.FEED_ANIMALS,
+                        targetId = "animal_${a.animalId}",
+                        x = ax,
+                        z = az,
+                        labelArg = a.zoneId,
+                    )
+                )
+            }
+            if (a.productionReady) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.COLLECT_PRODUCTS,
+                        targetId = "animal_${a.animalId}",
+                        x = ax,
+                        z = az,
+                        labelArg = a.zoneId,
+                        requiresStorageDelivery = true,
+                    )
+                )
+            }
+        }
+        // Real ready factory batches (mill area near market road)
+        state.expansion.factoryJobs.forEach { job ->
+            if (FactoryCatalog.isJobReady(job.startedGameMinute, job.durationMinutes, nowMin)) {
+                targets.add(
+                    WorkerTaskTarget(
+                        taskKey = WorkerTasks.RUN_MILL,
+                        targetId = "job_${job.jobId}",
+                        x = 12.8f,
+                        z = -18.5f,
+                        labelArg = job.recipeId,
+                        requiresStorageDelivery = true,
+                    )
+                )
+            }
+        }
+        // Real cold storage surplus -> market stall
+        state.expansion.storageItems.firstOrNull { it.quantity > 0 }?.let { item ->
+            targets.add(
+                WorkerTaskTarget(
+                    taskKey = WorkerTasks.SELL_SURPLUS,
+                    targetId = "storage_${item.itemId}",
+                    x = 15.2f,
+                    z = -25.4f,
+                    labelArg = item.itemId,
+                )
+            )
+        }
+        return targets
     }
 
     fun runWorkerShift() {
@@ -3075,6 +3319,7 @@ class GameViewModel(
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         viewModelScope.launch {
             val snapshot = repository.loadActiveSave() ?: return@launch
+            withContext(Dispatchers.IO) { hudPreferenceStore.writeHasEverPlayedTrue() }
             lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
             val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
@@ -3090,6 +3335,7 @@ class GameViewModel(
             _uiState.update {
                 it.copy(
                     overlay = OverlayScreen.PLAYING,
+                    hasEverPlayed = true,
                     moneyTaka = snapshot.player.moneyTaka,
                     energyCondition = snapshot.player.energyCondition.coerceIn(0, FarmingBalance.ENERGY_MAX),
                     selectedToolId = loadedTool,
@@ -3129,11 +3375,16 @@ class GameViewModel(
 
     fun onNewGameClicked() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
-        if (_uiState.value.hasActiveSave) {
-            _uiState.update { it.copy(showNewGameConfirm = true) }
-        } else {
-            confirmStartNewGame()
+        val state = _uiState.value
+        // Triple-lock interlock: once a save exists or the player has ever started, never allow reset.
+        if (!state.isInitialSaveCheckComplete || state.hasActiveSave || state.hasEverPlayed) {
+            _uiState.update { it.copy(showNewGameConfirm = false) }
+            if (state.hasActiveSave) {
+                onContinueClicked()
+            }
+            return
         }
+        confirmStartNewGame()
     }
 
     fun dismissNewGameConfirm() {
@@ -3142,8 +3393,37 @@ class GameViewModel(
 
     fun confirmStartNewGame() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        val state = _uiState.value
+        // Synchronous lock check before launching coroutine.
+        if (!state.isInitialSaveCheckComplete || state.hasActiveSave || state.hasEverPlayed) {
+            _uiState.update { it.copy(showNewGameConfirm = false) }
+            if (state.hasActiveSave) {
+                onContinueClicked()
+            }
+            return
+        }
         viewModelScope.launch {
+            // Re-verify persistent disk locks right before creating a brand-new village.
+            val existingSave = repository.loadActiveSave()
+            val stickyPlayed = hudPreferenceStore.readHasEverPlayed()
+            if (existingSave != null || stickyPlayed) {
+                if (existingSave != null && !stickyPlayed) {
+                    withContext(Dispatchers.IO) { hudPreferenceStore.writeHasEverPlayedTrue() }
+                }
+                _uiState.update {
+                    it.copy(
+                        hasActiveSave = existingSave != null,
+                        hasEverPlayed = true,
+                        showNewGameConfirm = false,
+                    )
+                }
+                if (existingSave != null) {
+                    onContinueClicked()
+                }
+                return@launch
+            }
             val snapshot = repository.startNewGame()
+            withContext(Dispatchers.IO) { hudPreferenceStore.writeHasEverPlayedTrue() }
             lastLoadedSnapshot = snapshot
             lastObservedWeather = snapshot.world.weather
             val loadedTool = snapshot.player.selectedToolId.takeIf { it.isNotBlank() } ?: ItemIds.TOOL_HAND
@@ -3160,6 +3440,7 @@ class GameViewModel(
                 it.copy(
                     overlay = OverlayScreen.PLAYING,
                     hasActiveSave = true,
+                    hasEverPlayed = true,
                     moneyTaka = snapshot.player.moneyTaka,
                     energyCondition = snapshot.player.energyCondition,
                     selectedToolId = loadedTool,
@@ -3202,6 +3483,8 @@ class GameViewModel(
     fun openPause() {
         if (_uiState.value.overlay != OverlayScreen.PLAYING) return
         cancelLiveFishingIfActive()
+        voiceManager.stop()
+        snoreAudioPlayer.stop()
         inputState.clearBikeInputs()
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
         dispatchEngine(EngineCommand.SetPaused(true))
@@ -3211,12 +3494,15 @@ class GameViewModel(
                 isExpandedMapOpen = false,
                 isSmartphoneOpen = false,
                 smartphoneApp = SmartphoneApp.HOME,
+                interiorRoom = InteriorRoomEngine.finishBedSleep(it.interiorRoom),
             )
         }
     }
 
     fun resumeGame() {
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        voiceManager.stop()
+        snoreAudioPlayer.stop()
         fishingResolved.set(true)
         dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
         dispatchEngine(EngineCommand.SetPhotoMode(active = false, frozen = false))
@@ -3235,6 +3521,7 @@ class GameViewModel(
                 morningSummary = null,
                 fishingState = null,
                 photoMode = PhotoModeState(),
+                interiorRoom = InteriorRoomEngine.finishBedSleep(it.interiorRoom),
             )
         }
     }
@@ -3292,6 +3579,8 @@ class GameViewModel(
             syncGrowthFromEngine(notifyRain = false, notifyReady = false)
             fishingResolved.set(true)
             cancelLiveFishingIfActive()
+            voiceManager.stop()
+            snoreAudioPlayer.stop()
             inputState.clearBikeInputs()
             dispatchEngine(EngineCommand.SetActiveTalkNpc(null))
             dispatchEngine(EngineCommand.EnterMenuOrbit)
@@ -3308,6 +3597,7 @@ class GameViewModel(
                     activeNpcId = null,
                     lastGiftFeedback = null,
                     morningSummary = null,
+                    interiorRoom = InteriorRoomEngine.exitToOutside(it.interiorRoom),
                     fishingState = null,
                     liveFishing = null,
                     photoMode = PhotoModeState(),
@@ -3383,6 +3673,37 @@ class GameViewModel(
         }
     }
 
+    fun setInvertCameraY(enabled: Boolean) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        inputState.invertCameraY = enabled
+        _uiState.update { it.copy(invertCameraY = enabled) }
+        viewModelScope.launch(Dispatchers.IO) {
+            hudPreferenceStore.writeInvertCameraY(enabled)
+        }
+    }
+
+    fun setCameraSmoothing(value: Float) {
+        val clamped = if (value.isFinite()) value.coerceIn(0f, 1f) else HudPreferenceStore.DEFAULT_CAMERA_SMOOTHING
+        inputState.cameraSmoothing = clamped
+        _uiState.update { it.copy(cameraSmoothing = clamped) }
+        viewModelScope.launch(Dispatchers.IO) {
+            hudPreferenceStore.writeCameraSmoothing(clamped)
+        }
+    }
+
+    fun panZoomInteriorRoom(dxNormalized: Float, dyNormalized: Float, zoomFactor: Float = 1f) {
+        _uiState.update { state ->
+            state.copy(
+                interiorRoom = InteriorRoomEngine.applyPanZoom(
+                    state = state.interiorRoom,
+                    dxNormalized = dxNormalized,
+                    dyNormalized = dyNormalized,
+                    zoomFactor = zoomFactor,
+                )
+            )
+        }
+    }
+
     fun setMusicVolume(value: Float) {
         val clamped = value.coerceIn(0f, 1f)
         audioManager.updateVolumes(clamped, audioManager.sfxVolume)
@@ -3426,6 +3747,144 @@ class GameViewModel(
         _uiState.update { it.copy(smartCleanHud = enabled) }
         viewModelScope.launch(Dispatchers.IO) {
             hudPreferenceStore.writeSmartCleanHud(enabled)
+        }
+    }
+
+    fun setNpcVoiceEnabled(enabled: Boolean) {
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK)
+        if (!enabled) voiceManager.stop()
+        _uiState.update { it.copy(npcVoiceEnabled = enabled) }
+        viewModelScope.launch(Dispatchers.IO) {
+            hudPreferenceStore.writeNpcVoiceEnabled(enabled)
+        }
+    }
+
+    fun speakNpcDialogueLine(npcId: String, text: String) {
+        val state = _uiState.value
+        voiceManager.speakNpcLine(
+            npcId = npcId,
+            text = text,
+            preferBengali = state.language == AppLanguage.BENGALI,
+            voiceEnabled = state.npcVoiceEnabled,
+        )
+    }
+
+    fun stopNpcVoice() {
+        voiceManager.stop()
+    }
+
+    fun enterInteriorRoom(target: RoomId) {
+        if (target == RoomId.OUTSIDE) {
+            exitInteriorRoom()
+            return
+        }
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING && state.overlay != OverlayScreen.INTERACT) return
+        if (state.hud.isRidingBike || state.hud.isBoating) return
+        cancelLiveFishingIfActive()
+        voiceManager.stop()
+        snoreAudioPlayer.stop()
+        inputState.clearTransient()
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.92f)
+        emitHaptic(HapticKind.LIGHT)
+        dispatchEngine(EngineCommand.SetPaused(true))
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.PLAYING,
+                activeInteractable = null,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+                isExpansionHubOpen = false,
+                smartphoneApp = SmartphoneApp.HOME,
+                interiorRoom = InteriorRoomEngine.enterRoom(
+                    state = it.interiorRoom,
+                    target = target,
+                    outdoorX = it.hud.posX,
+                    outdoorZ = it.hud.posZ,
+                    outdoorYawDeg = it.hud.yawDegrees,
+                ),
+            )
+        }
+    }
+
+    fun toggleInteriorDoor() {
+        val state = _uiState.value
+        val room = state.interiorRoom.currentRoom
+        if (room == RoomId.OUTSIDE) return
+        val next = InteriorRoomEngine.toggleDoor(state.interiorRoom, room)
+        val pitch = if (next.doorStateFor(room) == com.example.domain.DoorState.OPEN) 1.06f else 0.86f
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = pitch)
+        emitHaptic(HapticKind.LIGHT)
+        _uiState.update { it.copy(interiorRoom = next) }
+    }
+
+    fun exitInteriorRoom() {
+        val state = _uiState.value
+        if (state.interiorRoom.currentRoom == RoomId.OUTSIDE) return
+        snoreAudioPlayer.stop()
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.96f)
+        emitHaptic(HapticKind.LIGHT)
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update {
+            it.copy(
+                interiorRoom = InteriorRoomEngine.exitToOutside(it.interiorRoom),
+                overlay = OverlayScreen.PLAYING,
+            )
+        }
+    }
+
+    fun sleepOnBedInRoom() {
+        val state = _uiState.value
+        if (state.interiorRoom.currentRoom != RoomId.MAIN_HOUSE) return
+        if (state.interiorRoom.isSleepingOnBed) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.80f)
+        emitHaptic(HapticKind.LIGHT)
+        snoreAudioPlayer.start(enabled = state.settings.sfxVolume > 0.02f)
+        _uiState.update {
+            it.copy(interiorRoom = InteriorRoomEngine.startBedSleep(it.interiorRoom))
+        }
+    }
+
+    fun wakeUpFromBedInRoom() {
+        snoreAudioPlayer.stop()
+        val state = _uiState.value
+        if (!state.interiorRoom.isSleepingOnBed) return
+        _uiState.update {
+            it.copy(interiorRoom = InteriorRoomEngine.finishBedSleep(it.interiorRoom))
+        }
+        restAtHomeUntilMorning()
+    }
+
+    fun openCookingFromKitchenRoom() {
+        val state = _uiState.value
+        if (state.interiorRoom.currentRoom != RoomId.KITCHEN) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.05f)
+        inputState.clearTransient()
+        _uiState.update {
+            it.copy(
+                overlay = OverlayScreen.KITCHEN,
+                activeInteractable = null,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+            )
+        }
+    }
+
+    fun openDecorFromBedroom() {
+        snoreAudioPlayer.stop()
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.06f)
+        dispatchEngine(EngineCommand.SetPaused(false))
+        _uiState.update {
+            it.copy(
+                interiorRoom = InteriorRoomEngine.exitToOutside(it.interiorRoom),
+                overlay = OverlayScreen.PLAYING,
+                isExpansionHubOpen = true,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+            )
+        }
+        viewModelScope.launch {
+            runCatching { expansionRepository.ensureSeededAndBackedUp(currentSimDay()) }
         }
     }
 
@@ -3545,8 +4004,16 @@ class GameViewModel(
                 currentDay = newDay,
                 progressionStage = _uiState.value.buildings.maxOfOrNull { it.upgradeLevel } ?: 1,
             )
+            val workerMorningReport = expansionRepository.settleWorkersForNewDay(
+                newDay = newDay,
+                nowGameMinute = payload?.totalElapsedGameMinutes ?: _uiState.value.hud.totalElapsedGameMinutes,
+                isRaining = (payload?.weather ?: _uiState.value.hud.weather) == WeatherType.RAINY,
+                festivalMult = currentFestivalPriceMult(),
+            )
             val plots = repository.cropPlotsFlow.first()
             val animals = repository.animalsFlow.first()
+            dispatchEngine(EngineCommand.SyncCropPlots(plots))
+            dispatchEngine(EngineCommand.SyncAnimals(animals))
             val readyCrops = plots.count { it.isReadyToHarvest }
             val readyEggs = animals.count {
                 (it.animalType == AnimalType.CHICKEN || it.animalType == AnimalType.DUCK) && it.productionReady
@@ -3555,6 +4022,7 @@ class GameViewModel(
             val readyFish = animals
                 .filter { it.animalType == AnimalType.POND_FISH_BATCH && it.productionReady }
                 .sumOf { it.quantity.coerceAtLeast(1) }
+            pushWorkersToEngine()
             resumeGame()
             _uiState.update {
                 it.copy(
@@ -3566,6 +4034,9 @@ class GameViewModel(
                         readyEggs = readyEggs,
                         readyMilk = readyMilk,
                         readyFish = readyFish,
+                        workerReport = workerMorningReport.takeIf { r ->
+                            r.activeWorkers > 0 || r.pausedWorkers > 0 || r.unpaidPausedWorkers > 0
+                        },
                     )
                 )
             }
@@ -3590,8 +4061,13 @@ class GameViewModel(
 
     fun onAppBackgrounded() {
         audioManager.pauseAll()
+        voiceManager.stop()
+        snoreAudioPlayer.stop()
         cancelLiveFishingIfActive()
         inputState.clearBikeInputs()
+        _uiState.update {
+            it.copy(interiorRoom = InteriorRoomEngine.finishBedSleep(it.interiorRoom))
+        }
         val state = _uiState.value
         val inWorld = state.overlay in setOf(
             OverlayScreen.PLAYING,
@@ -3839,6 +4315,8 @@ class GameViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        voiceManager.shutdown()
+        snoreAudioPlayer.stop()
         audioManager.release()
     }
 

@@ -243,3 +243,183 @@ object WorkerAutomationEngine {
         )
     }
 }
+
+/**
+ * Canonical task IDs assigned directly onto `WorkerEntity.assignedTask` (zero Room schema bump).
+ */
+object WorkerTasks {
+    const val WATER_CROPS = "WATER_CROPS"
+    const val HARVEST_CROPS = "HARVEST_CROPS"
+    const val HARVEST_ORCHARD = "HARVEST_ORCHARD"
+    const val FEED_ANIMALS = "FEED_ANIMALS"
+    const val COLLECT_PRODUCTS = "COLLECT_PRODUCTS"
+    const val RUN_MILL = "RUN_MILL"
+    const val SELL_SURPLUS = "SELL_SURPLUS"
+    const val PAUSED = "PAUSED"
+
+    val assignableTasks: List<String> = listOf(
+        WATER_CROPS,
+        HARVEST_CROPS,
+        HARVEST_ORCHARD,
+        FEED_ANIMALS,
+        COLLECT_PRODUCTS,
+        RUN_MILL,
+        SELL_SURPLUS,
+    )
+
+    fun isValidAssignable(task: String): Boolean = task in assignableTasks
+
+    fun defaultTaskForRole(role: String): String = when (role) {
+        "FARMER" -> WATER_CROPS
+        "GARDENER" -> HARVEST_ORCHARD
+        "MILL_OPERATOR" -> RUN_MILL
+        "LIVESTOCK_HELPER" -> FEED_ANIMALS
+        "DELIVERY_HELPER" -> SELL_SURPLUS
+        else -> WATER_CROPS
+    }
+
+    fun isPaused(assignedTask: String): Boolean = assignedTask == PAUSED
+
+    fun modelPathForWorker(workerId: String): String = when (workerId) {
+        "w_farmer_rahim" -> "models/characters/npc_farmer.glb"
+        "w_gardener_amina" -> "models/characters/npc_villager_woman.glb"
+        "w_miller_karim" -> "models/characters/npc_villager_elder.glb"
+        "w_livestock_salam" -> "models/characters/npc_shopkeeper.glb"
+        else -> "models/characters/npc_tea_keeper.glb"
+    }
+}
+
+enum class WorkerSimPhase {
+    HIDDEN,
+    PAUSED_REST,
+    PAUSED_UNPAID,
+    IDLE,
+    WALKING,
+    WORKING,
+    DELIVERING,
+}
+
+data class WorkerTaskTarget(
+    val taskKey: String,
+    val targetId: String,
+    val x: Float,
+    val z: Float,
+    val labelArg: String = "",
+    val requiresStorageDelivery: Boolean = false,
+)
+
+data class WorkerSyncEntry(
+    val workerId: String,
+    val role: String,
+    val isHired: Boolean,
+    val assignedTask: String,
+    val isUnpaidPaused: Boolean = false,
+    val skillLevel: Int = 1,
+)
+
+data class WorkerLiveStatus(
+    val workerId: String,
+    val phase: WorkerSimPhase,
+    val taskKey: String,
+    val targetId: String = "",
+    val targetLabelArg: String = "",
+    val posX: Float = 0f,
+    val posZ: Float = 0f,
+)
+
+data class MorningWorkerReport(
+    val newDay: Int = 0,
+    val activeWorkers: Int = 0,
+    val pausedWorkers: Int = 0,
+    val unpaidPausedWorkers: Int = 0,
+    val tasksCompleted: Int = 0,
+    val itemsStored: Int = 0,
+    val wagesPaidTaka: Long = 0L,
+    val earningsTaka: Long = 0L,
+    val alreadySettled: Boolean = false,
+)
+
+data class PlannedWageDecision(
+    val workerId: String,
+    val wageChargedTaka: Long,
+    val shouldPauseUnpaid: Boolean,
+    val shouldSkipPaused: Boolean,
+)
+
+data class MorningWagePlan(
+    val decisions: List<PlannedWageDecision>,
+    val totalWagesChargedTaka: Long,
+    val activeCount: Int,
+    val pausedCount: Int,
+    val unpaidPausedCount: Int,
+)
+
+/**
+ * Pure idempotent settlement planner for permanent hired workers across rest/day transitions:
+ * - Only processes workers where `isHired && lastReportDay < newDay` (never double-charges).
+ * - Skips `PAUSED` workers with zero wage.
+ * - Never allows player balance to drop below 0; unpaid workers enter safe `PAUSED_UNPAID`
+ *   state while retaining their permanent contract (`isHired == true`).
+ */
+object WorkerSettlementPlanner {
+    fun planWages(
+        workers: List<WorkerEntity>,
+        newDay: Int,
+        availableFundsAfterEarnings: Long,
+    ): MorningWagePlan {
+        var remaining = availableFundsAfterEarnings.coerceAtLeast(0L)
+        var totalCharged = 0L
+        var activeCount = 0
+        var pausedCount = 0
+        var unpaidCount = 0
+        val decisions = mutableListOf<PlannedWageDecision>()
+
+        for (w in workers) {
+            if (!w.isHired || w.lastReportDay >= newDay) continue
+            if (WorkerTasks.isPaused(w.assignedTask)) {
+                pausedCount += 1
+                decisions.add(
+                    PlannedWageDecision(
+                        workerId = w.workerId,
+                        wageChargedTaka = 0L,
+                        shouldPauseUnpaid = false,
+                        shouldSkipPaused = true,
+                    )
+                )
+                continue
+            }
+            val due = w.dailyWageTaka.coerceAtLeast(0L)
+            if (remaining >= due) {
+                remaining -= due
+                totalCharged = InfiniteProgressionEngine.saturatingAdd(totalCharged, due)
+                activeCount += 1
+                decisions.add(
+                    PlannedWageDecision(
+                        workerId = w.workerId,
+                        wageChargedTaka = due,
+                        shouldPauseUnpaid = false,
+                        shouldSkipPaused = false,
+                    )
+                )
+            } else {
+                unpaidCount += 1
+                decisions.add(
+                    PlannedWageDecision(
+                        workerId = w.workerId,
+                        wageChargedTaka = 0L,
+                        shouldPauseUnpaid = true,
+                        shouldSkipPaused = false,
+                    )
+                )
+            }
+        }
+        return MorningWagePlan(
+            decisions = decisions,
+            totalWagesChargedTaka = totalCharged,
+            activeCount = activeCount,
+            pausedCount = pausedCount,
+            unpaidPausedCount = unpaidCount,
+        )
+    }
+}
+

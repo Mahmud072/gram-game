@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.PhotoFilter
 import com.example.domain.PhotoModeState
+import com.example.engine.input.TouchInputState
+import com.example.ui.controls.CameraLookPad
 import com.example.ui.theme.PhotoGoldenTint
 import com.example.ui.theme.PhotoMonsoonTint
 
@@ -74,6 +76,7 @@ fun PhotoModeOverlay(
     onSaveToSafUri: (Uri?, ByteArray) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    inputState: TouchInputState? = null,
 ) {
     BackHandler(onBack = onClose)
     var pendingSafBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -124,20 +127,29 @@ fun PhotoModeOverlay(
         }
 
         // Full-screen drag-to-orbit and pinch-to-zoom layer beneath HUD pills
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        if (pan.x != 0f || pan.y != 0f) {
-                            onLookDelta(pan.x, pan.y)
+        if (inputState != null) {
+            CameraLookPad(
+                inputState = inputState,
+                contentDescriptionText = stringResource(R.string.cd_camera_pad),
+                onPinchZoomMeters = onZoomDelta,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            if (pan.x != 0f || pan.y != 0f) {
+                                onLookDelta(pan.x, pan.y)
+                            }
+                            if (zoom != 1f && zoom.isFinite() && zoom > 0.05f) {
+                                onZoomDelta((1f - zoom) * 5.5f)
+                            }
                         }
-                        if (zoom != 1f && zoom.isFinite() && zoom > 0.05f) {
-                            onZoomDelta((1f - zoom) * 5.5f)
-                        }
-                    }
-                },
-        )
+                    },
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -156,6 +168,7 @@ fun PhotoModeOverlay(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = colors.surface.copy(alpha = 0.62f),
+                    contentColor = colors.onSurface,
                     border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.45f)),
                 ) {
                     Text(
@@ -176,6 +189,7 @@ fun PhotoModeOverlay(
                         .testTag("photo_close_button"),
                     shape = CircleShape,
                     color = colors.surface.copy(alpha = 0.72f),
+                    contentColor = colors.onSurface,
                     border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -197,6 +211,7 @@ fun PhotoModeOverlay(
                         .padding(bottom = 84.dp, end = 4.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = colors.background.copy(alpha = 0.54f),
+                    contentColor = colors.onBackground,
                     border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.40f)),
                 ) {
                     Text(
@@ -216,6 +231,7 @@ fun PhotoModeOverlay(
                     .padding(bottom = 2.dp),
                 shape = RoundedCornerShape(32.dp),
                 color = colors.surface.copy(alpha = 0.78f),
+                contentColor = colors.onSurface,
                 border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
             ) {
                 Row(

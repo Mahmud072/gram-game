@@ -58,6 +58,7 @@ fun RightSideGameplayDrawer(
                 .testTag(testTag),
             shape = RoundedCornerShape(22.dp),
             color = colors.surfaceContainerHigh.copy(alpha = 0.82f),
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 1.dp,
                 if (accentBorder) colors.tertiary.copy(alpha = 0.58f) else colors.outline.copy(alpha = 0.65f),
