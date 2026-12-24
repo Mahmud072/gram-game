@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -21,10 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Agriculture
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Chair
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Factory
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material3.Button
@@ -60,13 +68,18 @@ import com.example.domain.FestivalWeatherCalendarEngine
 import com.example.domain.HatcheryCatalog
 import com.example.domain.InfiniteProgressionEngine
 import com.example.domain.MarketPriceBoardEngine
+import com.example.domain.MelaMiniGameId
 import com.example.domain.PlayerRankTier
 import com.example.domain.PlayerXpEngine
+import com.example.domain.ProgressionGraph
 import com.example.domain.SeasonCalendar
 import com.example.domain.SectorStreamingManager
 import com.example.domain.VillageFestivalType
+import com.example.domain.WaypointIds
 import com.example.domain.WorkerLiveStatus
 import com.example.domain.formatNumberLocalized
+import kotlin.math.ceil
+import kotlin.math.max
 
 enum class ExpansionHubTab(val testTag: String) {
     ROADMAP("exp_tab_roadmap"),
@@ -75,6 +88,7 @@ enum class ExpansionHubTab(val testTag: String) {
     FACTORY("exp_tab_factory"),
     WORKERS_FLEET("exp_tab_workers"),
     HOME_BANK("exp_tab_home_bank"),
+    V2_EMPIRE("exp_tab_v2_empire"),
 }
 
 @Composable
@@ -108,6 +122,16 @@ fun ExpansionHubOverlay(
     onBankRepay: (Long) -> Unit,
     onClose: () -> Unit,
     workerLiveStatuses: Map<String, WorkerLiveStatus> = emptyMap(),
+    onLocatePlace: (String) -> Unit = {},
+    onBuyFactorySupply: (String) -> Unit = {},
+    isMonsoonOrRain: Boolean = false,
+    inventoryByItemId: Map<String, Int> = emptyMap(),
+    onFulfillOrder: (String) -> Unit = {},
+    onUpgradeSprinkler: () -> Unit = {},
+    onUpgradeSolar: () -> Unit = {},
+    onPlayMelaMiniGame: (MelaMiniGameId, Int) -> Unit = { _, _ -> },
+    onRunBoatFishingTrip: () -> Unit = {},
+    onOpenBonusHub: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onClose)
@@ -173,15 +197,27 @@ fun ExpansionHubOverlay(
                             color = colors.tertiary,
                         )
                     }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier.testTag("expansion_hub_close_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.action_close),
-                            tint = colors.onSurface,
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onOpenBonusHub,
+                            modifier = Modifier.testTag("exp_open_bonus_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CardGiftcard,
+                                contentDescription = stringResource(R.string.v21_open_bonus_cd),
+                                tint = colors.tertiary,
+                            )
+                        }
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.testTag("expansion_hub_close_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.action_close),
+                                tint = colors.onSurface,
+                            )
+                        }
                     }
                 }
 
@@ -198,6 +234,7 @@ fun ExpansionHubOverlay(
                     HubTabChip(ExpansionHubTab.FACTORY, Icons.Default.Factory, R.string.exp_tab_factory, activeTab == ExpansionHubTab.FACTORY) { activeTab = ExpansionHubTab.FACTORY }
                     HubTabChip(ExpansionHubTab.WORKERS_FLEET, Icons.Default.Groups, R.string.exp_tab_workers, activeTab == ExpansionHubTab.WORKERS_FLEET) { activeTab = ExpansionHubTab.WORKERS_FLEET }
                     HubTabChip(ExpansionHubTab.HOME_BANK, Icons.Default.Chair, R.string.exp_tab_home_bank, activeTab == ExpansionHubTab.HOME_BANK) { activeTab = ExpansionHubTab.HOME_BANK }
+                    HubTabChip(ExpansionHubTab.V2_EMPIRE, Icons.Default.LocalShipping, R.string.exp_tab_v2_empire, activeTab == ExpansionHubTab.V2_EMPIRE) { activeTab = ExpansionHubTab.V2_EMPIRE }
                 }
 
                 // Scrollable body
@@ -224,22 +261,30 @@ fun ExpansionHubOverlay(
                             daysUntilFestival = festivalSnap.daysUntilNextFestival,
                             isBengali = isBengali,
                             onUnlockSector = onUnlockSector,
+                            onLocatePlace = onLocatePlace,
                         )
                         ExpansionHubTab.CROPS_MARKET -> CropsMarketHatcheryTabContent(
                             snapshot = snapshot,
+                            moneyTaka = moneyTaka,
                             currentDay = currentDay,
+                            currentGameMinute = currentGameMinute,
+                            isMonsoonOrRain = isMonsoonOrRain,
                             festivalMult = festivalSnap.festival.priceBonusMult,
                             isBengali = isBengali,
                             onOrchardAction = onOrchardAction,
                             onHatcheryAction = onHatcheryAction,
+                            onLocatePlace = onLocatePlace,
                         )
                         ExpansionHubTab.FACTORY -> FactoryAndStorageTabContent(
                             snapshot = snapshot,
+                            moneyTaka = moneyTaka,
                             currentGameMinute = currentGameMinute,
                             isBengali = isBengali,
                             onStartFactory = onStartFactory,
+                            onBuyFactorySupply = onBuyFactorySupply,
                             onCollectFactory = onCollectFactory,
                             onSellStorage = onSellStorage,
+                            onLocatePlace = onLocatePlace,
                         )
                         ExpansionHubTab.WORKERS_FLEET -> WorkersAndFleetTabContent(
                             snapshot = snapshot,
@@ -253,6 +298,7 @@ fun ExpansionHubOverlay(
                             onRunWorkerShift = onRunWorkerShift,
                             onVehicleBuyUpgrade = onVehicleBuyUpgrade,
                             onVehicleRecall = onVehicleRecall,
+                            onLocatePlace = onLocatePlace,
                         )
                         ExpansionHubTab.HOME_BANK -> HomeDecorAndBankTabContent(
                             snapshot = snapshot,
@@ -264,6 +310,20 @@ fun ExpansionHubOverlay(
                             onBankWithdraw = onBankWithdraw,
                             onBankBorrow = onBankBorrow,
                             onBankRepay = onBankRepay,
+                        )
+                        ExpansionHubTab.V2_EMPIRE -> ExpansionV2TabContent(
+                            snapshot = snapshot,
+                            moneyTaka = moneyTaka,
+                            currentDay = currentDay,
+                            inventoryByItemId = inventoryByItemId,
+                            isMonsoonOrRain = isMonsoonOrRain,
+                            isBengali = isBengali,
+                            onFulfillOrder = onFulfillOrder,
+                            onUpgradeSprinkler = onUpgradeSprinkler,
+                            onUpgradeSolar = onUpgradeSolar,
+                            onPlayMelaMiniGame = onPlayMelaMiniGame,
+                            onRunBoatFishingTrip = onRunBoatFishingTrip,
+                            onLocatePlace = onLocatePlace,
                         )
                     }
                 }
@@ -340,6 +400,45 @@ private fun RoadmapTabContent(
         )
     }
 
+    if (xp.level >= PlayerXpEngine.MAX_ROADMAP_LEVEL || xp.prestigeStars > 0) {
+        ExpGlassCard(modifier = Modifier.testTag("exp_prestige_star_card")) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.exp_prestige_stars_title,
+                        formatNumberLocalized(xp.prestigeStars, isBengali),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.tertiary,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.exp_prestige_bonus_badge,
+                        formatNumberLocalized(xp.prestigeBonusPercent, isBengali),
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { xp.prestigeProgressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .testTag("exp_prestige_progress_bar"),
+                color = colors.primary,
+                trackColor = colors.surfaceVariant,
+            )
+        }
+    }
+
     PlayerXpEngine.milestones.forEach { milestone ->
         val unlocked = xp.level >= milestone.level
         val isClaimed = milestone.level in claimed
@@ -405,6 +504,7 @@ private fun SectorsAndFestivalTabContent(
     daysUntilFestival: Int,
     isBengali: Boolean,
     onUnlockSector: (String) -> Unit,
+    onLocatePlace: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val xp = snapshot.xpSnapshot
@@ -434,22 +534,49 @@ private fun SectorsAndFestivalTabContent(
     DistrictSectorCatalog.specs.filter { it.sectorId != "core_village" }.forEach { spec ->
         val row = snapshot.districtSectors.firstOrNull { it.sectorId == spec.sectorId }
         val isUnlocked = row?.isUnlocked == true
-        val meetsLevel = xp.level >= spec.requiredPlayerLevel
-        val canAfford = moneyTaka >= spec.costTaka
+        val check = ProgressionGraph.checkSectorUnlock(
+            spec = spec,
+            playerLevel = xp.level,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            moneyTaka = moneyTaka,
+        )
         val lod = lodMap[spec.sectorId]
+        val badgeLabel = stringResource(
+            when {
+                isUnlocked -> R.string.exp_badge_active
+                check.allowed -> R.string.exp_badge_ready
+                else -> R.string.exp_badge_locked
+            }
+        )
+        val badgeBg = when {
+            isUnlocked -> colors.primaryContainer
+            check.allowed -> colors.tertiaryContainer
+            else -> colors.surfaceVariant
+        }
+        val badgeFg = when {
+            isUnlocked -> colors.onPrimaryContainer
+            check.allowed -> colors.onTertiaryContainer
+            else -> colors.onSurfaceVariant
+        }
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(sectorTitleRes(spec.sectorId)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
-                    )
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(sectorTitleRes(spec.sectorId)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        ExpStatusBadge(label = badgeLabel, containerColor = badgeBg, contentColor = badgeFg)
+                    }
                     Text(
                         text = stringResource(
                             R.string.exp_sector_req_line,
@@ -460,24 +587,40 @@ private fun SectorsAndFestivalTabContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (!isUnlocked) {
+                        ExpPrereqChecklistRow(check = check, isBengali = isBengali)
+                    }
                 }
-                Button(
-                    onClick = { onUnlockSector(spec.sectorId) },
-                    enabled = !isUnlocked && meetsLevel && canAfford,
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("exp_unlock_${spec.sectorId}"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isUnlocked) R.string.zone_status_unlocked else R.string.exp_action_unlock
-                        ),
-                        maxLines = 1,
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (isUnlocked) {
+                    ExpLocateButton(
+                        label = stringResource(R.string.exp_action_locate_place),
+                        testTag = "exp_locate_sector_${spec.sectorId}",
+                        onClick = { onLocatePlace(spec.waypointId) },
+                        modifier = Modifier.weight(1f),
                     )
+                } else {
+                    Button(
+                        onClick = { onUnlockSector(spec.sectorId) },
+                        enabled = check.allowed,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("exp_unlock_${spec.sectorId}"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.exp_action_unlock),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -487,13 +630,18 @@ private fun SectorsAndFestivalTabContent(
 @Composable
 private fun CropsMarketHatcheryTabContent(
     snapshot: ExpansionUiSnapshot,
+    moneyTaka: Long,
     currentDay: Int,
+    currentGameMinute: Double,
+    isMonsoonOrRain: Boolean,
     festivalMult: Float,
     isBengali: Boolean,
     onOrchardAction: (String) -> Unit,
     onHatcheryAction: (String) -> Unit,
+    onLocatePlace: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val playerLevel = snapshot.xpSnapshot.level
     Text(
         text = stringResource(R.string.exp_section_market_board),
         style = MaterialTheme.typography.titleMedium,
@@ -526,30 +674,74 @@ private fun CropsMarketHatcheryTabContent(
         }
     }
 
-    Text(
-        text = stringResource(R.string.exp_section_orchards),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = colors.onSurface,
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.exp_section_orchards),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+        )
+        ExpLocateButton(
+            label = stringResource(R.string.exp_action_locate_place),
+            testTag = "exp_locate_orchard_hub",
+            onClick = { onLocatePlace(WaypointIds.ORCHARD_STORE) },
+        )
+    }
     snapshot.orchards.forEach { tree ->
         val spec = ExpansionCropCatalog.orchard(tree.fruitType) ?: return@forEach
         val ready = tree.isPlanted && ExpansionCropCatalog.isOrchardReady(tree.plantedDay, tree.lastHarvestDay, currentDay, spec.regrowDays)
+        val check = ProgressionGraph.checkOrchardPlant(
+            spec = spec,
+            playerLevel = playerLevel,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            moneyTaka = moneyTaka,
+        )
+        val statusLabel = stringResource(
+            when {
+                tree.isPlanted && ready -> R.string.exp_state_ready
+                tree.isPlanted -> R.string.exp_state_growing
+                check.allowed -> R.string.exp_badge_ready
+                else -> R.string.exp_badge_locked
+            }
+        )
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(orchardTitleRes(tree.fruitType)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(orchardTitleRes(tree.fruitType)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        ExpStatusBadge(
+                            label = statusLabel,
+                            containerColor = when {
+                                tree.isPlanted && ready -> colors.primaryContainer
+                                !tree.isPlanted && check.allowed -> colors.tertiaryContainer
+                                else -> colors.surfaceVariant
+                            },
+                            contentColor = when {
+                                tree.isPlanted && ready -> colors.onPrimaryContainer
+                                !tree.isPlanted && check.allowed -> colors.onTertiaryContainer
+                                else -> colors.onSurfaceVariant
+                            },
+                        )
+                    }
                     Text(
                         text = if (!tree.isPlanted) {
-                            "Lv ${formatNumberLocalized(spec.unlockLevel, isBengali)} · ৳${formatNumberLocalized(spec.plantCostTaka, isBengali)}"
+                            "৳${formatNumberLocalized(spec.plantCostTaka, isBengali)}"
                         } else if (ready) {
                             stringResource(R.string.exp_state_ready)
                         } else {
@@ -558,11 +750,18 @@ private fun CropsMarketHatcheryTabContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (!tree.isPlanted) {
+                        ExpPrereqChecklistRow(check = check, isBengali = isBengali)
+                    }
                 }
                 Button(
                     onClick = { onOrchardAction(tree.treeId) },
-                    enabled = !tree.isPlanted || ready,
+                    enabled = if (!tree.isPlanted) check.allowed else ready,
                     modifier = Modifier.height(48.dp).testTag("exp_orchard_${tree.treeId}"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                    ),
                 ) {
                     Text(
                         text = stringResource(if (!tree.isPlanted) R.string.exp_action_plant else R.string.exp_action_harvest),
@@ -573,41 +772,118 @@ private fun CropsMarketHatcheryTabContent(
         }
     }
 
-    Text(
-        text = stringResource(R.string.exp_section_hatchery),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = colors.onSurface,
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.exp_section_hatchery),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+        )
+        ExpLocateButton(
+            label = stringResource(R.string.exp_action_locate_place),
+            testTag = "exp_locate_fishery_hub",
+            onClick = { onLocatePlace(WaypointIds.FISHERY_OFFICE) },
+        )
+    }
     snapshot.hatcheryPonds.forEach { pond ->
         val spec = HatcheryCatalog.find(pond.species) ?: return@forEach
+        val check = ProgressionGraph.checkHatcheryStock(
+            spec = spec,
+            playerLevel = playerLevel,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            moneyTaka = moneyTaka,
+        )
+        val startedAt = snapshot.hatcheryStartedMinutes[pond.pondId]
+        val requiredMins = HatcheryCatalog.effectiveGrowMinutes(spec, isMonsoonOrRain).toDouble().coerceAtLeast(1.0)
+        val elapsedMins = if (startedAt != null) max(0.0, currentGameMinute - startedAt) else requiredMins
+        val isStocked = pond.stockCount > 0
+        val isHarvestReady = isStocked && (pond.isReady || startedAt == null || elapsedMins >= requiredMins)
+        val remainingMins = ceil(max(0.0, requiredMins - elapsedMins)).toInt()
+        val growthProgress = if (isStocked) (elapsedMins / requiredMins).toFloat().coerceIn(0f, 1f) else 0f
+
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(hatcheryTitleRes(pond.species)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        ExpStatusBadge(
+                            label = stringResource(
+                                when {
+                                    isHarvestReady -> R.string.exp_state_ready
+                                    isStocked -> R.string.exp_state_growing
+                                    check.allowed -> R.string.exp_badge_ready
+                                    else -> R.string.exp_badge_locked
+                                }
+                            ),
+                            containerColor = when {
+                                isHarvestReady -> colors.primaryContainer
+                                isStocked -> colors.tertiaryContainer
+                                check.allowed -> colors.tertiaryContainer
+                                else -> colors.surfaceVariant
+                            },
+                            contentColor = when {
+                                isHarvestReady -> colors.onPrimaryContainer
+                                isStocked -> colors.onTertiaryContainer
+                                check.allowed -> colors.onTertiaryContainer
+                                else -> colors.onSurfaceVariant
+                            },
+                        )
+                    }
                     Text(
-                        text = stringResource(hatcheryTitleRes(pond.species)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Lv ${formatNumberLocalized(spec.unlockLevel, isBengali)} · ${if (pond.stockCount > 0) stringResource(R.string.exp_state_ready) else "৳${formatNumberLocalized(spec.stockCostTaka, isBengali)}"}",
+                        text = when {
+                            isHarvestReady -> stringResource(R.string.exp_state_ready)
+                            isStocked -> stringResource(R.string.exp_hatchery_growing, formatNumberLocalized(remainingMins, isBengali))
+                            else -> "৳${formatNumberLocalized(spec.stockCostTaka, isBengali)}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (!isStocked) {
+                        ExpPrereqChecklistRow(check = check, isBengali = isBengali)
+                    }
                 }
                 Button(
                     onClick = { onHatcheryAction(pond.pondId) },
+                    enabled = if (!isStocked) check.allowed else isHarvestReady,
                     modifier = Modifier.height(48.dp).testTag("exp_hatchery_${pond.pondId}"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                    ),
                 ) {
                     Text(
-                        text = stringResource(if (pond.stockCount <= 0) R.string.exp_action_stock else R.string.exp_action_harvest),
+                        text = stringResource(if (!isStocked) R.string.exp_action_stock else R.string.exp_action_harvest),
                         maxLines = 1,
                     )
                 }
+            }
+            if (isStocked && !isHarvestReady) {
+                LinearProgressIndicator(
+                    progress = { growthProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .testTag("exp_hatchery_progress_${pond.pondId}"),
+                    color = colors.tertiary,
+                    trackColor = colors.surfaceVariant,
+                )
             }
         }
     }
@@ -619,6 +895,9 @@ internal fun rankTitleRes(rank: PlayerRankTier): Int = when (rank) {
     PlayerRankTier.AGRO_MAHAJAN -> R.string.rank_agro_mahajan
     PlayerRankTier.DISTRICT_LEADER -> R.string.rank_district_leader
     PlayerRankTier.MYTHIC_VISIONARY -> R.string.rank_mythic_visionary
+    PlayerRankTier.EXPORT_EMPEROR -> R.string.rank_export_emperor
+    PlayerRankTier.GOLDEN_VILLAGE_MASTER -> R.string.rank_golden_village_master
+    PlayerRankTier.LEGENDARY_VISIONARY -> R.string.rank_legendary_visionary
 }
 
 internal fun milestoneTitleRes(level: Int): Int = when (level) {
@@ -631,7 +910,17 @@ internal fun milestoneTitleRes(level: Int): Int = when (level) {
     28 -> R.string.roadmap_m_lv28
     35 -> R.string.roadmap_m_lv35
     42 -> R.string.roadmap_m_lv42
-    else -> R.string.roadmap_m_lv50
+    50 -> R.string.roadmap_m_lv50
+    55 -> R.string.roadmap_m_lv55
+    60 -> R.string.roadmap_m_lv60
+    65 -> R.string.roadmap_m_lv65
+    70 -> R.string.roadmap_m_lv70
+    75 -> R.string.roadmap_m_lv75
+    80 -> R.string.roadmap_m_lv80
+    85 -> R.string.roadmap_m_lv85
+    90 -> R.string.roadmap_m_lv90
+    95 -> R.string.roadmap_m_lv95
+    else -> R.string.roadmap_m_lv100
 }
 
 internal fun sectorTitleRes(id: String): Int = when (id) {

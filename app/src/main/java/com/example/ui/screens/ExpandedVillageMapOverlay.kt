@@ -127,7 +127,15 @@ fun ExpandedVillageMapOverlay(
     val cowBuilt = remember(buildings) {
         buildings.any { it.buildingId == BuildingIds.COW_SHED && it.constructionStatus == ConstructionStatus.BUILT }
     }
-    val waypoints = remember(hud.posX, hud.posZ, hud.bikeX, hud.bikeZ, hud.isRidingBike, activeWaypointId, readyIds) {
+    val hasExpansionZones = remember(zoneUnlocks) {
+        zoneUnlocks.values.any { it.zoneId != ZoneIds.CORE_VILLAGE && it.isUnlocked }
+    }
+    val showExpansionPins = showWorld4x || hasExpansionZones ||
+        WaypointCatalog.expansionLandmarks.any { it.id == activeWaypointId }
+    val waypoints = remember(
+        hud.posX, hud.posZ, hud.bikeX, hud.bikeZ, hud.isRidingBike,
+        activeWaypointId, readyIds, showExpansionPins,
+    ) {
         WaypointCatalog.resolveAllForList(
             playerX = hud.posX,
             playerZ = hud.posZ,
@@ -136,10 +144,22 @@ fun ExpandedVillageMapOverlay(
             isRidingBike = hud.isRidingBike,
             activeId = activeWaypointId,
             readyIds = readyIds,
+            includeExpansionLandmarks = showExpansionPins,
         )
     }
-    val activeWaypoint = remember(waypoints, activeWaypointId) {
-        if (activeWaypointId.isEmpty()) null else waypoints.firstOrNull { it.id == activeWaypointId }
+    val activeWaypoint = remember(waypoints, activeWaypointId, hud.posX, hud.posZ, hud.bikeX, hud.bikeZ, hud.isRidingBike) {
+        if (activeWaypointId.isEmpty()) null
+        else waypoints.firstOrNull { it.id == activeWaypointId }
+            ?: WaypointCatalog.resolve(
+                id = activeWaypointId,
+                playerX = hud.posX,
+                playerZ = hud.posZ,
+                bikeX = hud.bikeX,
+                bikeZ = hud.bikeZ,
+                isRidingBike = hud.isRidingBike,
+                activeId = activeWaypointId,
+                readyIds = readyIds,
+            )
     }
 
     val cardBrush = Brush.verticalGradient(

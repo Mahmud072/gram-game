@@ -630,7 +630,29 @@ private fun expansionFeedbackRes(key: String): Int = when (key) {
     "exp_toast_loan_taken" -> R.string.exp_toast_loan_taken
     "exp_toast_loan_repaid" -> R.string.exp_toast_loan_repaid
     "exp_toast_worker_shift_done" -> R.string.exp_toast_worker_shift_done
+    "exp_toast_supply_bought" -> R.string.exp_toast_supply_bought
+    "exp_toast_order_fulfilled" -> R.string.exp_toast_order_fulfilled
+    "exp_toast_sprinkler_upgraded" -> R.string.exp_toast_sprinkler_upgraded
+    "exp_toast_solar_upgraded" -> R.string.exp_toast_solar_upgraded
+    "exp_toast_mela_reward" -> R.string.exp_toast_mela_reward
+    "exp_toast_boat_catch" -> R.string.exp_toast_boat_catch
+    "exp_err_order_done" -> R.string.exp_err_order_done
+    "exp_err_already_max" -> R.string.exp_err_already_max
+    "exp_err_mela_limit" -> R.string.exp_err_mela_limit
+    "exp_err_boat_limit" -> R.string.exp_err_boat_limit
+    "exp_toast_daily_claimed" -> R.string.exp_toast_daily_claimed
+    "exp_toast_daily_milestone" -> R.string.exp_toast_daily_milestone
+    "exp_toast_daily_shield_saved" -> R.string.exp_toast_daily_shield_saved
+    "exp_err_daily_claimed" -> R.string.exp_err_daily_claimed
+    "exp_err_daily_clock" -> R.string.exp_err_daily_clock
+    "exp_toast_pass_claimed" -> R.string.exp_toast_pass_claimed
+    "exp_err_pass_claimed" -> R.string.exp_err_pass_claimed
+    "exp_err_pass_prev_locked" -> R.string.exp_err_pass_prev_locked
+    "exp_err_pass_points_low" -> R.string.exp_err_pass_points_low
+    "exp_err_prereq_worker_locked" -> R.string.exp_err_prereq_worker_locked
     "exp_err_level_locked" -> R.string.exp_err_level_locked
+    "exp_err_sector_locked" -> R.string.exp_err_sector_locked
+    "exp_err_missing_ingredients" -> R.string.exp_err_missing_ingredients
     "exp_err_already_claimed" -> R.string.exp_err_already_claimed
     "exp_err_already_unlocked" -> R.string.exp_err_already_unlocked
     "exp_err_insufficient_taka" -> R.string.exp_err_insufficient_taka
@@ -720,6 +742,12 @@ fun waypointNameRes(waypointId: String): Int = when (waypointId) {
     WaypointIds.FUEL_PUMP -> R.string.waypoint_fuel_pump
     WaypointIds.MELA_GROUND -> R.string.waypoint_mela_ground
     WaypointIds.RIVER_VIEWPOINT -> R.string.waypoint_river_viewpoint
+    WaypointIds.UNION_GANJ -> R.string.waypoint_union_ganj
+    WaypointIds.RIVER_PORT_CHAR -> R.string.waypoint_river_port_char
+    WaypointIds.DISTRICT_TOWN -> R.string.waypoint_district_town
+    WaypointIds.RICE_MILL -> R.string.waypoint_rice_mill
+    WaypointIds.ORCHARD_STORE -> R.string.waypoint_orchard_store
+    WaypointIds.FISHERY_OFFICE -> R.string.waypoint_fishery_office
     else -> R.string.waypoint_home
 }
 

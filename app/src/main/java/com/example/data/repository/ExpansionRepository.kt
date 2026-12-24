@@ -31,7 +31,9 @@ import com.example.domain.LivestockGrowthEngine
 import com.example.domain.MarketPriceBoardEngine
 import com.example.domain.MorningWorkerReport
 import com.example.domain.PlayerXpEngine
+import com.example.domain.ProgressionGraph
 import com.example.domain.RuralBankEngine
+import com.example.domain.UtilityEnergyEngine
 import com.example.domain.SubCellFarmingEngine
 import com.example.domain.WorkerAutomationEngine
 import com.example.domain.WorkerAutomationReport
@@ -58,6 +60,9 @@ data class ExpansionUiSnapshot(
     val districtSectors: List<DistrictSectorEntity> = emptyList(),
     val lastAutomationReport: WorkerAutomationReport? = null,
     val unpaidWorkerIds: Set<String> = emptySet(),
+    val hatcheryStartedMinutes: Map<String, Double> = emptyMap(),
+    val inventoryQuantities: Map<String, Int> = emptyMap(),
+    val metaMap: Map<String, String> = emptyMap(),
 ) {
     val xpSnapshot get() = PlayerXpEngine.evaluate(playerXp.totalXp)
     val claimedLevels get() = PlayerXpEngine.parseClaimedLevels(playerXp.claimedRoadmapLevelsCsv)
@@ -66,6 +71,12 @@ data class ExpansionUiSnapshot(
     val dailyXpBonusPct get() = FurnitureGridValidator.dailyXpBonusPercent(comfortScore)
     val unlockedSectorIds: Set<String>
         get() = districtSectors.filter { it.isUnlocked }.map { it.sectorId }.toSet()
+
+    fun availableFactoryInputQty(itemId: String): Int {
+        val inv = inventoryQuantities[itemId] ?: 0
+        val stored = storageItems.firstOrNull { it.itemId == itemId }?.quantity ?: 0
+        return inv + stored
+    }
 }
 
 sealed interface ExpansionOpResult {
@@ -126,12 +137,20 @@ class ExpansionRepository(
         ) { vehicles, ponds, furniture, bank, sectors ->
             Tuple5(vehicles, ponds, furniture, bank, sectors)
         }
-        val unpaidFlow = metaDao.observeAll().map { entries ->
-            entries.filter { it.metaKey.startsWith(META_UNPAID_PREFIX) && it.metaValue == "1" }
+        val metaDerivedFlow = metaDao.observeAll().map { entries ->
+            val unpaid = entries.filter { it.metaKey.startsWith(META_UNPAID_PREFIX) && it.metaValue == "1" }
                 .map { it.metaKey.removePrefix(META_UNPAID_PREFIX) }
                 .toSet()
+            val hatchStarts = entries.filter { it.metaKey.startsWith(META_HATCHERY_START_PREFIX) }
+                .mapNotNull { e -> e.metaValue.toDoubleOrNull()?.let { e.metaKey.removePrefix(META_HATCHERY_START_PREFIX) to it } }
+                .toMap()
+            val allMeta = entries.associate { it.metaKey to it.metaValue }
+            Triple(unpaid, hatchStarts, allMeta)
         }
-        return combine(partA, partB, unpaidFlow) { a, b, unpaidIds ->
+        val invQtyFlow = inventoryDao.observeInventory().map { rows ->
+            rows.associate { it.itemId to it.quantity }
+        }
+        return combine(partA, partB, metaDerivedFlow, invQtyFlow) { a, b, meta, invQty ->
             ExpansionUiSnapshot(
                 playerXp = a.first,
                 orchards = a.second,
@@ -143,7 +162,10 @@ class ExpansionRepository(
                 placedFurniture = b.third,
                 bankAccount = b.fourth,
                 districtSectors = b.fifth,
-                unpaidWorkerIds = unpaidIds,
+                unpaidWorkerIds = meta.first,
+                hatcheryStartedMinutes = meta.second,
+                inventoryQuantities = invQty,
+                metaMap = meta.third,
             )
         }
     }
@@ -257,11 +279,10 @@ class ExpansionRepository(
             val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
 
             if (!tree.isPlanted) {
-                if (xp.level < spec.unlockLevel) {
-                    return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
-                }
-                if (player.moneyTaka < spec.plantCostTaka) {
-                    return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
+                val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+                val check = ProgressionGraph.checkOrchardPlant(spec, xp.level, unlocked, player.moneyTaka)
+                if (!check.allowed) {
+                    return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
                 }
                 playerDao.updateMoney(player.moneyTaka - spec.plantCostTaka)
                 orchardDao.upsert(tree.copy(isPlanted = true, plantedDay = currentDay, lastHarvestDay = currentDay))
@@ -280,6 +301,32 @@ class ExpansionRepository(
             }
         }
 
+    suspend fun buyFactorySupply(recipeId: String): ExpansionOpResult = database.withTransaction {
+        val recipe = FactoryCatalog.find(recipeId)
+            ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
+        if (recipe.supplyBuyCostTaka <= 0L) {
+            return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
+        }
+        val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
+        val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
+        val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+        if (!ProgressionGraph.isSectorUnlocked(recipe.requiredSectorId, unlocked)) {
+            return@withTransaction ExpansionOpResult.Failure("exp_err_sector_locked")
+        }
+        if (xp.level < recipe.unlockLevel) {
+            return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
+        }
+        val totalCost = recipe.supplyBuyCostTaka * recipe.inputQty.coerceAtLeast(1)
+        if (player.moneyTaka < totalCost) {
+            return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
+        }
+        playerDao.updateMoney(player.moneyTaka - totalCost)
+        val existing = storageDao.getItem(recipe.inputItemId)
+        val newQty = (existing?.quantity ?: 0) + recipe.inputQty
+        storageDao.upsert(StorageItemEntity(recipe.inputItemId, newQty, preserved = true))
+        ExpansionOpResult.Success("exp_toast_supply_bought", -totalCost)
+    }
+
     suspend fun startFactoryBatch(
         recipeId: String,
         currentGameMinute: Double,
@@ -288,26 +335,46 @@ class ExpansionRepository(
             ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
         val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
         val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
-        if (xp.level < recipe.unlockLevel) {
-            return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
+        val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+        val invRow = inventoryDao.getItem(recipe.inputItemId)
+        val storRow = storageDao.getItem(recipe.inputItemId)
+        val availableQty = (invRow?.quantity ?: 0) + (storRow?.quantity ?: 0)
+        val check = ProgressionGraph.checkFactoryStart(recipe, xp.level, unlocked, availableQty, player.moneyTaka)
+        if (!check.allowed) {
+            return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
         }
-        if (player.moneyTaka < recipe.fuelFeeTaka) {
-            return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
+
+        // Atomically consume real raw ingredients from inventory first, then cold storage.
+        var toConsume = recipe.inputQty
+        if (invRow != null && invRow.quantity > 0 && toConsume > 0) {
+            val take = minOf(invRow.quantity, toConsume)
+            inventoryDao.upsert(invRow.copy(quantity = invRow.quantity - take))
+            toConsume -= take
         }
-        playerDao.updateMoney(player.moneyTaka - recipe.fuelFeeTaka)
+        if (storRow != null && storRow.quantity > 0 && toConsume > 0) {
+            val take = minOf(storRow.quantity, toConsume)
+            storageDao.upsert(storRow.copy(quantity = storRow.quantity - take))
+            toConsume -= take
+        }
+
+        val solarTier = metaDao.getValue(UtilityEnergyEngine.META_SOLAR_TIER)?.toIntOrNull() ?: 0
+        val effectiveFuel = UtilityEnergyEngine.discountedFuelFee(recipe.fuelFeeTaka, solarTier)
+        val speedPct = UtilityEnergyEngine.solarSpeedBonusPercent(solarTier)
+        val effectiveDuration = (recipe.durationMinutes * (100 - speedPct) / 100.0).coerceAtLeast(1.0)
+        playerDao.updateMoney(player.moneyTaka - effectiveFuel)
         factoryDao.upsert(
             FactoryJobEntity(
                 factoryId = recipe.factoryId,
                 recipeId = recipe.recipeId,
                 batchCount = 1,
                 startedGameMinute = currentGameMinute,
-                durationMinutes = recipe.durationMinutes,
+                durationMinutes = effectiveDuration,
                 outputItemId = recipe.outputItemId,
                 outputQty = recipe.outputQty,
                 status = FactoryJobEntity.STATUS_RUNNING,
             )
         )
-        ExpansionOpResult.Success("exp_toast_factory_started", -recipe.fuelFeeTaka)
+        ExpansionOpResult.Success("exp_toast_factory_started", -effectiveFuel)
     }
 
     suspend fun collectFactoryJob(
@@ -372,7 +439,20 @@ class ExpansionRepository(
         val effectiveDay = maxOf(currentDay, worldDao.getWorld()?.currentDay ?: currentDay).coerceAtLeast(1)
         if (!worker.isHired) {
             val signFee = worker.dailyWageTaka * 2L
-            if (player.moneyTaka < signFee) return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
+            val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
+            val unlockedSectors = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+            val hiredIds = workerDao.getWorkers().filter { it.isHired }.map { it.workerId }.toSet()
+            val check = ProgressionGraph.checkWorkerHire(
+                workerId = workerId,
+                playerLevel = xp.level,
+                unlockedSectorIds = unlockedSectors,
+                hiredWorkerIds = hiredIds,
+                moneyTaka = player.moneyTaka,
+                signFeeTaka = signFee,
+            )
+            if (!check.allowed) {
+                return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
+            }
             playerDao.updateMoney(player.moneyTaka - signFee)
             val resumeTask = if (WorkerTasks.isPaused(worker.assignedTask)) {
                 metaDao.getValue("$META_LAST_TASK_PREFIX$workerId")
@@ -879,6 +959,7 @@ class ExpansionRepository(
     companion object {
         private const val META_LAST_TASK_PREFIX = "worker_last_task_"
         private const val META_UNPAID_PREFIX = "worker_unpaid_"
+        private const val META_HATCHERY_START_PREFIX = "hatchery_start_"
     }
 
     suspend fun buyOrUpgradeFleetVehicle(vehicleId: String): ExpansionOpResult = database.withTransaction {
@@ -889,10 +970,9 @@ class ExpansionRepository(
         val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
         val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
         if (!state.isOwned) {
-            if (xp.level < spec.unlockLevel) return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
-            if (player.moneyTaka < spec.purchaseCostTaka) {
-                return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
-            }
+            val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+            val check = ProgressionGraph.checkVehicleBuy(spec, xp.level, unlocked, player.moneyTaka)
+            if (!check.allowed) return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
             playerDao.updateMoney(player.moneyTaka - spec.purchaseCostTaka)
             fleetDao.upsert(state.copy(isOwned = true, fuelPercent = 100f))
             grantXpInternal(120L)
@@ -923,27 +1003,55 @@ class ExpansionRepository(
         ExpansionOpResult.Success("exp_toast_vehicle_recalled")
     }
 
-    suspend fun stockOrHarvestHatchery(pondId: String, currentDay: Int, festivalMult: Float): ExpansionOpResult =
+    suspend fun stockOrHarvestHatchery(
+        pondId: String,
+        currentDay: Int,
+        festivalMult: Float,
+        currentGameMinute: Double = 0.0,
+        isMonsoonOrRain: Boolean = false,
+    ): ExpansionOpResult =
         database.withTransaction {
             val pond = hatcheryDao.getPond(pondId)
                 ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
             val spec = HatcheryCatalog.find(pond.species)
                 ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
             val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
+            val worldNow = worldDao.getWorld()?.totalElapsedGameMinutes ?: 0.0
+            val safeNow = maxOf(currentGameMinute, worldNow)
             val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
 
             if (pond.stockCount <= 0) {
-                if (xp.level < spec.unlockLevel) return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
-                if (player.moneyTaka < spec.stockCostTaka) {
-                    return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
-                }
+                val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+                val check = ProgressionGraph.checkHatcheryStock(spec, xp.level, unlocked, player.moneyTaka)
+                if (!check.allowed) return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
                 playerDao.updateMoney(player.moneyTaka - spec.stockCostTaka)
-                hatcheryDao.upsert(pond.copy(stockCount = 10, growthProgress = 1f, isReady = true))
+                val growMins = HatcheryCatalog.effectiveGrowMinutes(spec, isMonsoonOrRain).toDouble()
+                hatcheryDao.upsert(
+                    pond.copy(
+                        stockCount = 10,
+                        fedUntilGameMinute = safeNow + growMins,
+                        growthProgress = 0f,
+                        isReady = false,
+                    )
+                )
+                metaDao.upsert(ExpansionMetaEntity("$META_HATCHERY_START_PREFIX$pondId", safeNow.toString()))
                 ExpansionOpResult.Success("exp_toast_hatchery_stocked", -spec.stockCostTaka)
             } else {
+                val startedAt = metaDao.getValue("$META_HATCHERY_START_PREFIX$pondId")?.toDoubleOrNull()
+                val readyNow = if (startedAt != null) {
+                    val growMins = HatcheryCatalog.effectiveGrowMinutes(spec, isMonsoonOrRain).toDouble()
+                    safeNow >= startedAt + growMins
+                } else {
+                    // Legacy save safety: ponds already marked ready before timer tracking stay harvestable.
+                    pond.isReady
+                }
+                if (!readyNow) {
+                    return@withTransaction ExpansionOpResult.Failure("exp_err_not_ready")
+                }
                 val earned = MarketPriceBoardEngine.quotedPriceTaka(spec.harvestSellTaka, spec.speciesId, currentDay, festivalMult)
                 playerDao.updateMoney(InfiniteProgressionEngine.saturatingAdd(player.moneyTaka, earned))
-                hatcheryDao.upsert(pond.copy(stockCount = 0, growthProgress = 0f, isReady = false, lastHarvestDay = currentDay))
+                hatcheryDao.upsert(pond.copy(stockCount = 0, fedUntilGameMinute = 0.0, growthProgress = 0f, isReady = false, lastHarvestDay = currentDay))
+                metaDao.upsert(ExpansionMetaEntity("$META_HATCHERY_START_PREFIX$pondId", ""))
                 grantXpInternal(XpRewards.HARVEST_HATCHERY)
                 ExpansionOpResult.Success("exp_toast_hatchery_sold", earned, XpRewards.HARVEST_HATCHERY)
             }
@@ -957,8 +1065,9 @@ class ExpansionRepository(
         if (row.isUnlocked) return@withTransaction ExpansionOpResult.Failure("exp_err_already_unlocked")
         val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
         val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
-        if (xp.level < spec.requiredPlayerLevel) return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
-        if (player.moneyTaka < spec.costTaka) return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
+        val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+        val check = ProgressionGraph.checkSectorUnlock(spec, xp.level, unlocked, player.moneyTaka)
+        if (!check.allowed) return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
 
         playerDao.updateMoney(player.moneyTaka - spec.costTaka)
         sectorDao.upsert(row.copy(isUnlocked = true, unlockedDay = currentDay))
@@ -971,7 +1080,12 @@ class ExpansionRepository(
             val spec = FurnitureCatalog.find(furnitureId)
                 ?: return@withTransaction ExpansionOpResult.Failure("exp_err_not_found")
             val xp = PlayerXpEngine.evaluate((xpDao.getXp() ?: PlayerXpEntity()).totalXp)
-            if (xp.level < spec.unlockLevel) return@withTransaction ExpansionOpResult.Failure("exp_err_level_locked")
+            val unlocked = sectorDao.getSectors().filter { it.isUnlocked }.map { it.sectorId }.toSet()
+            val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
+            val check = ProgressionGraph.checkFurniturePlace(spec, xp.level, unlocked, player.moneyTaka)
+            if (!check.allowed && check.failureReasonKey != "exp_err_insufficient_taka") {
+                return@withTransaction ExpansionOpResult.Failure(check.failureReasonKey ?: "exp_err_level_locked")
+            }
             val existing = furnitureDao.getPlacedFurniture()
             when (FurnitureGridValidator.validatePlacement(spec.zone, gridX, gridY, existing)) {
                 FurniturePlaceResult.OutOfBounds -> return@withTransaction ExpansionOpResult.Failure("exp_err_furn_bounds")
@@ -979,7 +1093,6 @@ class ExpansionRepository(
                 FurniturePlaceResult.OccupiedCell -> return@withTransaction ExpansionOpResult.Failure("exp_err_furn_occupied")
                 FurniturePlaceResult.Valid -> Unit
             }
-            val player = playerDao.getPlayer() ?: return@withTransaction ExpansionOpResult.Failure("exp_err_no_player")
             if (player.moneyTaka < spec.costTaka) return@withTransaction ExpansionOpResult.Failure("exp_err_insufficient_taka")
             playerDao.updateMoney(player.moneyTaka - spec.costTaka)
             furnitureDao.upsert(

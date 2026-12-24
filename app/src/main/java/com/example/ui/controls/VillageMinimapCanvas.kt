@@ -16,14 +16,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.Cabin
+import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.Egg
+import androidx.compose.material.icons.filled.Factory
 import androidx.compose.material.icons.filled.Festival
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Storefront
@@ -754,6 +759,12 @@ fun waypointIconFor(waypointId: String): ImageVector = when (waypointId) {
     WaypointIds.FUEL_PUMP -> Icons.Default.LocalGasStation
     WaypointIds.MELA_GROUND -> Icons.Default.Festival
     WaypointIds.RIVER_VIEWPOINT -> Icons.Default.Landscape
+    WaypointIds.UNION_GANJ -> Icons.Default.Storefront
+    WaypointIds.RIVER_PORT_CHAR -> Icons.Default.DirectionsBoat
+    WaypointIds.DISTRICT_TOWN -> Icons.Default.LocationCity
+    WaypointIds.RICE_MILL -> Icons.Default.Factory
+    WaypointIds.ORCHARD_STORE -> Icons.Default.Park
+    WaypointIds.FISHERY_OFFICE -> Icons.Default.Phishing
     else -> Icons.Default.LocationOn
 }
 

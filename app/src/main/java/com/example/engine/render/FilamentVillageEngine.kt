@@ -139,6 +139,7 @@ class FilamentVillageEngine(
     private val onBikeRecallResult: (BikeRecallOutcome, Float, Float) -> Unit = { _, _, _ -> },
     private val onWorkerTaskCompleted: (WorkerTaskCompletionEvent) -> Unit = {},
     private val onWorkerStatusesUpdated: (List<WorkerLiveStatus>) -> Unit = {},
+    private val onShowcaseStateChanged: (com.example.domain.CameraShowcaseSnapshot?) -> Unit = {},
 ) : Choreographer.FrameCallback {
 
     private val appContext = context.applicationContext
@@ -215,6 +216,10 @@ class FilamentVillageEngine(
     private var pendingBikeState: VehicleStateEntity? = null
     private var waterAsset: FilamentAsset? = null
     private var expansionWorldRenderer: ProceduralExpansionWorldRenderer? = null
+    private var manifestationRenderer: VillageManifestationRenderer? = null
+    private var pendingSprinklerTier: Int = 0
+    private var pendingSolarTier: Int = 0
+    private var pendingPlacedFurnitureIds: Set<String> = emptySet()
     private var unlockedZoneIds: Set<String> = setOf(com.example.domain.ZoneIds.CORE_VILLAGE)
     private var currentNearbyLockedGateZoneId: String? = null
     private var attachedSurfaceRef: WeakReference<SurfaceView>? = null
@@ -521,6 +526,7 @@ class FilamentVillageEngine(
         isResumed = false
         choreographer.removeFrameCallback(this)
         cancelLiveFishing()
+        cancelCameraShowcaseImmediate()
         input.clearTransient()
         audioManager.stopBikeEngine()
         audioManager.pauseAll()
@@ -632,11 +638,31 @@ class FilamentVillageEngine(
         } else {
             zoneIds + com.example.domain.ZoneIds.CORE_VILLAGE
         }
+        val newlyUnlocked = normalized - unlockedZoneIds
         unlockedZoneIds = normalized
         expansionWorldRenderer?.syncUnlockedZones(normalized)
+        if (isGameplayActive && newlyUnlocked.isNotEmpty()) {
+            val gate = com.example.engine.world.ChunkStreamingEngine.zoneGates
+                .firstOrNull { it.zoneId in newlyUnlocked }
+            if (gate != null) {
+                val y = VillageTerrainMath.getWalkableHeight4x(gate.x, gate.z) + 1.8f
+                spawnFxBurst(FxBurstType.SPARKLE, gate.x, y, gate.z)
+            }
+        }
         if (isGameplayActive) {
             emitHudSnapshot()
         }
+    }
+
+    fun updateWorldManifestation(
+        sprinklerTier: Int,
+        solarTier: Int,
+        placedFurnitureIds: Set<String>,
+    ) {
+        pendingSprinklerTier = sprinklerTier
+        pendingSolarTier = solarTier
+        pendingPlacedFurnitureIds = placedFurnitureIds
+        manifestationRenderer?.sync(sprinklerTier, solarTier, placedFurnitureIds)
     }
 
     fun updateAnimals(animals: List<AnimalEntity>) {
@@ -951,6 +977,53 @@ class FilamentVillageEngine(
 
     fun setThirdPersonDistance(distance: Float) {
         cameraController.setDistance(distance)
+    }
+
+    private val cameraShowcaseDirector = com.example.domain.CameraShowcaseDirector()
+    private var lastShowcasePose: com.example.domain.ShowcasePose? = null
+    private var lastEmittedShowcasePhase: com.example.domain.CameraShowcasePhase = com.example.domain.CameraShowcasePhase.IDLE
+    private var lastEmittedShowcaseId: String? = null
+
+    fun startCameraShowcase(request: com.example.domain.CameraShowcaseRequest) {
+        val origin = lastShowcasePose ?: com.example.domain.ShowcasePose(
+            eyeX = characterController.posX,
+            eyeY = characterController.posY + 4.5f,
+            eyeZ = characterController.posZ + 8.5f,
+            targetX = characterController.posX,
+            targetY = characterController.posY + 1.2f,
+            targetZ = characterController.posZ,
+        )
+        cameraShowcaseDirector.start(request, origin)
+        input.clearTransient()
+        emitShowcaseIfChanged(
+            com.example.domain.CameraShowcaseSnapshot(
+                phase = cameraShowcaseDirector.phase,
+                request = request,
+                pose = origin,
+                isInputLocked = true,
+                progress01 = 0f,
+            )
+        )
+    }
+
+    fun skipCameraShowcase() {
+        cameraShowcaseDirector.skip()
+    }
+
+    private fun cancelCameraShowcaseImmediate() {
+        if (cameraShowcaseDirector.isActive) {
+            cameraShowcaseDirector.cancelImmediate()
+            emitShowcaseIfChanged(null)
+        }
+    }
+
+    private fun emitShowcaseIfChanged(snap: com.example.domain.CameraShowcaseSnapshot?) {
+        val newPhase = snap?.phase ?: com.example.domain.CameraShowcasePhase.IDLE
+        val newId = snap?.request?.showcaseId
+        if (newPhase == lastEmittedShowcasePhase && newId == lastEmittedShowcaseId) return
+        lastEmittedShowcasePhase = newPhase
+        lastEmittedShowcaseId = newId
+        mainHandler.post { onShowcaseStateChanged(if (newPhase == com.example.domain.CameraShowcasePhase.IDLE) null else snap) }
     }
 
     fun cycleWeather(): WeatherType {
@@ -1663,13 +1736,34 @@ class FilamentVillageEngine(
         if (abs(cameraController.currentFovDegrees - lastAppliedFovDegrees) > 0.08f) {
             updateCameraProjection()
         }
+        lastShowcasePose = com.example.domain.ShowcasePose(
+            eyeX = pose.eyeX,
+            eyeY = pose.eyeY,
+            eyeZ = pose.eyeZ,
+            targetX = pose.targetX,
+            targetY = pose.targetY,
+            targetZ = pose.targetZ,
+        )
+        val activePose = if (cameraShowcaseDirector.isActive) {
+            val sSnap = cameraShowcaseDirector.step(dt)
+            emitShowcaseIfChanged(sSnap)
+            sSnap.pose ?: pose
+        } else {
+            pose
+        }
+        val lookEyeX = if (activePose is com.example.domain.ShowcasePose) activePose.eyeX else pose.eyeX
+        val lookEyeY = if (activePose is com.example.domain.ShowcasePose) activePose.eyeY else pose.eyeY
+        val lookEyeZ = if (activePose is com.example.domain.ShowcasePose) activePose.eyeZ else pose.eyeZ
+        val lookTargetX = if (activePose is com.example.domain.ShowcasePose) activePose.targetX else pose.targetX
+        val lookTargetY = if (activePose is com.example.domain.ShowcasePose) activePose.targetY else pose.targetY
+        val lookTargetZ = if (activePose is com.example.domain.ShowcasePose) activePose.targetZ else pose.targetZ
         cam.lookAt(
-            pose.eyeX.toDouble(),
-            pose.eyeY.toDouble(),
-            pose.eyeZ.toDouble(),
-            pose.targetX.toDouble(),
-            pose.targetY.toDouble(),
-            pose.targetZ.toDouble(),
+            lookEyeX.toDouble(),
+            lookEyeY.toDouble(),
+            lookEyeZ.toDouble(),
+            lookTargetX.toDouble(),
+            lookTargetY.toDouble(),
+            lookTargetZ.toDouble(),
             0.0,
             1.0,
             0.0,
@@ -2372,6 +2466,9 @@ class FilamentVillageEngine(
                 expansionWorldRenderer = ProceduralExpansionWorldRenderer(eng, scn, loader).also { ewr ->
                     ewr.build(unlockedZoneIds)
                 }
+                manifestationRenderer = VillageManifestationRenderer(eng, scn, loader).also { mr ->
+                    mr.sync(pendingSprinklerTier, pendingSolarTier, pendingPlacedFurnitureIds)
+                }
             }
             SceneLoadStage.HOMESTEAD -> {
                 // Upgradeable hero house & shelter sites (9 GLBs)
@@ -3019,6 +3116,7 @@ class FilamentVillageEngine(
         if (!destroyed.compareAndSet(false, true)) return
         isResumed = false
         ioScope.cancel()
+        cancelCameraShowcaseImmediate()
         choreographer.removeFrameCallback(this)
         mainHandler.removeCallbacksAndMessages(null)
         if (!startupMarkedHealthy) {
@@ -3071,6 +3169,8 @@ class FilamentVillageEngine(
         workerRenderer = null
         expansionWorldRenderer?.destroy()
         expansionWorldRenderer = null
+        runCatching { manifestationRenderer?.destroy() }
+        manifestationRenderer = null
         lodManager = null
         assetLoader = null
         farmPlotRenderer = null

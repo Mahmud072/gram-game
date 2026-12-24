@@ -122,14 +122,56 @@ data class DistrictSectorSpec(
     val centerX: Float,
     val centerZ: Float,
     val halfExtent: Float,
+    val prerequisiteSectorId: String? = null,
+    val waypointId: String = sectorId,
 )
 
 object DistrictSectorCatalog {
     val specs: List<DistrictSectorSpec> = listOf(
-        DistrictSectorSpec(DistrictSectorIds.CORE_VILLAGE, "sector_core_village", 1, 0L, 0f, 0f, 136f),
-        DistrictSectorSpec(DistrictSectorIds.UNION_GANJ, "sector_union_ganj", 11, 25_000L, 210f, 0f, 95f),
-        DistrictSectorSpec(DistrictSectorIds.RIVER_PORT_CHAR, "sector_river_port", 22, 65_000L, -210f, 80f, 105f),
-        DistrictSectorSpec(DistrictSectorIds.DISTRICT_TOWN, "sector_district_town", 35, 160_000L, 0f, -260f, 130f),
+        DistrictSectorSpec(
+            sectorId = DistrictSectorIds.CORE_VILLAGE,
+            titleKey = "sector_core_village",
+            requiredPlayerLevel = 1,
+            costTaka = 0L,
+            centerX = 0f,
+            centerZ = 0f,
+            halfExtent = 78.5f,
+            prerequisiteSectorId = null,
+            waypointId = WaypointIds.HOME,
+        ),
+        DistrictSectorSpec(
+            sectorId = DistrictSectorIds.UNION_GANJ,
+            titleKey = "sector_union_ganj",
+            requiredPlayerLevel = 11,
+            costTaka = 25_000L,
+            centerX = 98f,
+            centerZ = -25f,
+            halfExtent = 34f,
+            prerequisiteSectorId = DistrictSectorIds.CORE_VILLAGE,
+            waypointId = DistrictSectorIds.UNION_GANJ,
+        ),
+        DistrictSectorSpec(
+            sectorId = DistrictSectorIds.RIVER_PORT_CHAR,
+            titleKey = "sector_river_port",
+            requiredPlayerLevel = 22,
+            costTaka = 65_000L,
+            centerX = -96f,
+            centerZ = 88f,
+            halfExtent = 38f,
+            prerequisiteSectorId = DistrictSectorIds.UNION_GANJ,
+            waypointId = DistrictSectorIds.RIVER_PORT_CHAR,
+        ),
+        DistrictSectorSpec(
+            sectorId = DistrictSectorIds.DISTRICT_TOWN,
+            titleKey = "sector_district_town",
+            requiredPlayerLevel = 35,
+            costTaka = 160_000L,
+            centerX = 0f,
+            centerZ = -112f,
+            halfExtent = 38f,
+            prerequisiteSectorId = DistrictSectorIds.RIVER_PORT_CHAR,
+            waypointId = DistrictSectorIds.DISTRICT_TOWN,
+        ),
     )
 
     fun find(sectorId: String): DistrictSectorSpec? = specs.firstOrNull { it.sectorId == sectorId }
@@ -187,14 +229,15 @@ data class HatcherySpeciesSpec(
     val harvestSellTaka: Long,
     val growMinutes: Float,
     val unlockLevel: Int,
+    val requiredSectorId: String = DistrictSectorIds.UNION_GANJ,
 )
 
 object HatcheryCatalog {
     val species: List<HatcherySpeciesSpec> = listOf(
-        HatcherySpeciesSpec("ROHU", "hatchery_rohu", 450L, 1_150L, 90f, 12),
-        HatcherySpeciesSpec("KATLA", "hatchery_katla", 600L, 1_550L, 105f, 18),
-        HatcherySpeciesSpec("PANGAS", "hatchery_pangas", 380L, 980L, 80f, 15),
-        HatcherySpeciesSpec("HILSA", "hatchery_hilsa", 1_400L, 4_200L, 140f, 24),
+        HatcherySpeciesSpec("ROHU", "hatchery_rohu", 450L, 1_150L, 90f, 12, DistrictSectorIds.UNION_GANJ),
+        HatcherySpeciesSpec("PANGAS", "hatchery_pangas", 380L, 980L, 80f, 15, DistrictSectorIds.UNION_GANJ),
+        HatcherySpeciesSpec("KATLA", "hatchery_katla", 600L, 1_550L, 105f, 18, DistrictSectorIds.UNION_GANJ),
+        HatcherySpeciesSpec("HILSA", "hatchery_hilsa", 1_400L, 4_200L, 140f, 24, DistrictSectorIds.RIVER_PORT_CHAR),
     )
 
     fun find(id: String): HatcherySpeciesSpec? = species.firstOrNull { it.speciesId == id }

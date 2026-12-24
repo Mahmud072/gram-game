@@ -176,6 +176,9 @@ interface ExpansionMetaDao {
     @Query("SELECT * FROM expansion_meta")
     fun observeAll(): Flow<List<ExpansionMetaEntity>>
 
+    @Query("SELECT * FROM expansion_meta")
+    suspend fun getAllEntries(): List<ExpansionMetaEntity>
+
     @Query("SELECT metaValue FROM expansion_meta WHERE metaKey = :key LIMIT 1")
     suspend fun getValue(key: String): String?
 

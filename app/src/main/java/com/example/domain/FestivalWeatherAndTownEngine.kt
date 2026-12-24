@@ -82,6 +82,7 @@ data class FurnitureSpec(
     val costTaka: Long,
     val comfortPoints: Int,
     val unlockLevel: Int,
+    val requiredSectorId: String = DistrictSectorIds.CORE_VILLAGE,
 )
 
 object FurnitureCatalog {
@@ -93,14 +94,14 @@ object FurnitureCatalog {
     val RESERVED_DOORWAY_CELLS: Set<Pair<Int, Int>> = setOf(2 to 4, 3 to 4, 2 to 3, 3 to 3)
 
     val specs: List<FurnitureSpec> = listOf(
-        FurnitureSpec("furn_wooden_bed", "furn_wooden_bed", ZONE_INTERIOR, 1_500L, 18, 1),
-        FurnitureSpec("furn_almira", "furn_almira", ZONE_INTERIOR, 2_200L, 20, 4),
-        FurnitureSpec("furn_sofa_set", "furn_sofa_set", ZONE_INTERIOR, 4_500L, 35, 11),
-        FurnitureSpec("furn_wall_clock", "furn_wall_clock", ZONE_INTERIOR, 900L, 10, 2),
-        FurnitureSpec("furn_chandelier", "furn_chandelier", ZONE_INTERIOR, 8_500L, 50, 35),
-        FurnitureSpec("furn_carpet", "furn_carpet", ZONE_INTERIOR, 1_800L, 16, 6),
-        FurnitureSpec("furn_flower_pot", "furn_flower_pot", ZONE_COURTYARD, 650L, 12, 1),
-        FurnitureSpec("furn_gazebo_bench", "furn_gazebo_bench", ZONE_COURTYARD, 6_200L, 42, 22),
+        FurnitureSpec("furn_wooden_bed", "furn_wooden_bed", ZONE_INTERIOR, 1_500L, 18, 1, DistrictSectorIds.CORE_VILLAGE),
+        FurnitureSpec("furn_flower_pot", "furn_flower_pot", ZONE_COURTYARD, 650L, 12, 1, DistrictSectorIds.CORE_VILLAGE),
+        FurnitureSpec("furn_wall_clock", "furn_wall_clock", ZONE_INTERIOR, 900L, 10, 2, DistrictSectorIds.CORE_VILLAGE),
+        FurnitureSpec("furn_almira", "furn_almira", ZONE_INTERIOR, 2_200L, 20, 4, DistrictSectorIds.CORE_VILLAGE),
+        FurnitureSpec("furn_carpet", "furn_carpet", ZONE_INTERIOR, 1_800L, 16, 6, DistrictSectorIds.CORE_VILLAGE),
+        FurnitureSpec("furn_sofa_set", "furn_sofa_set", ZONE_INTERIOR, 4_500L, 35, 11, DistrictSectorIds.UNION_GANJ),
+        FurnitureSpec("furn_gazebo_bench", "furn_gazebo_bench", ZONE_COURTYARD, 6_200L, 42, 22, DistrictSectorIds.RIVER_PORT_CHAR),
+        FurnitureSpec("furn_chandelier", "furn_chandelier", ZONE_INTERIOR, 8_500L, 50, 35, DistrictSectorIds.DISTRICT_TOWN),
     )
 
     fun find(id: String): FurnitureSpec? = specs.firstOrNull { it.furnitureId == id }

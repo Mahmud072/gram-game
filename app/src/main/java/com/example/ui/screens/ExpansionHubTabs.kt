@@ -42,11 +42,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.repository.ExpansionUiSnapshot
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.Color
+import com.example.domain.DistrictSectorIds
 import com.example.domain.FactoryCatalog
 import com.example.domain.FleetVehicleCatalog
 import com.example.domain.FurnitureCatalog
+import com.example.domain.FurnitureSpec
 import com.example.domain.InfiniteProgressionEngine
+import com.example.domain.ProgressionGraph
+import com.example.domain.ProgressionUnlockCheck
 import com.example.domain.RuralBankEngine
+import com.example.domain.WaypointIds
+import com.example.domain.WorkerCatalog
 import com.example.domain.WorkerLiveStatus
 import com.example.domain.WorkerSimPhase
 import com.example.domain.WorkerTasks
@@ -74,21 +83,131 @@ internal fun ExpGlassCard(
 }
 
 @Composable
+internal fun ExpStatusBadge(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ExpPrereqChecklistRow(
+    check: ProgressionUnlockCheck,
+    isBengali: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val levelMark = if (check.levelMet) "✓" else "✗"
+        ExpStatusBadge(
+            label = "$levelMark Lv ${formatNumberLocalized(check.requiredLevel, isBengali)}",
+            containerColor = if (check.levelMet) colors.primaryContainer else colors.errorContainer,
+            contentColor = if (check.levelMet) colors.onPrimaryContainer else colors.onErrorContainer,
+        )
+        val reqSector = check.requiredSectorId
+        if (!reqSector.isNullOrBlank() && reqSector != DistrictSectorIds.CORE_VILLAGE) {
+            val sectorMark = if (check.sectorMet) "✓" else "✗"
+            ExpStatusBadge(
+                label = "$sectorMark ${stringResource(R.string.exp_req_sector, stringResource(sectorTitleRes(reqSector)))}",
+                containerColor = if (check.sectorMet) colors.primaryContainer else colors.errorContainer,
+                contentColor = if (check.sectorMet) colors.onPrimaryContainer else colors.onErrorContainer,
+            )
+        }
+        if (check.requiredInputQty > 0) {
+            val inputMark = if (check.inputMet) "✓" else "✗"
+            ExpStatusBadge(
+                label = "$inputMark ${stringResource(
+                    R.string.exp_req_input,
+                    formatNumberLocalized(check.availableInputQty, isBengali),
+                    formatNumberLocalized(check.requiredInputQty, isBengali),
+                )}",
+                containerColor = if (check.inputMet) colors.primaryContainer else colors.errorContainer,
+                contentColor = if (check.inputMet) colors.onPrimaryContainer else colors.onErrorContainer,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ExpLocateButton(
+    label: String,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp).testTag(testTag),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Icon(
+            imageVector = Icons.Default.MyLocation,
+            contentDescription = null,
+            tint = colors.onSurface,
+            modifier = Modifier.size(16.dp).padding(end = 2.dp),
+        )
+        Text(
+            text = label,
+            color = colors.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 internal fun FactoryAndStorageTabContent(
     snapshot: ExpansionUiSnapshot,
+    moneyTaka: Long,
     currentGameMinute: Double,
     isBengali: Boolean,
     onStartFactory: (String) -> Unit,
+    onBuyFactorySupply: (String) -> Unit,
     onCollectFactory: (Long, Boolean) -> Unit,
     onSellStorage: (String) -> Unit,
+    onLocatePlace: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Text(
-        text = stringResource(R.string.exp_section_factories),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = colors.onSurface,
-    )
+    val playerLevel = snapshot.xpSnapshot.level
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.exp_section_factories),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+        )
+        ExpLocateButton(
+            label = stringResource(R.string.exp_action_locate_place),
+            testTag = "exp_locate_factory_hub",
+            onClick = { onLocatePlace(WaypointIds.RICE_MILL) },
+        )
+    }
     FactoryCatalog.recipes.forEach { recipe ->
         val activeJob = snapshot.factoryJobs.firstOrNull { it.recipeId == recipe.recipeId }
         val isReady = activeJob != null && FactoryCatalog.isJobReady(
@@ -96,50 +215,130 @@ internal fun FactoryAndStorageTabContent(
             activeJob.durationMinutes,
             currentGameMinute,
         )
+        val availableInput = snapshot.availableFactoryInputQty(recipe.inputItemId)
+        val check = ProgressionGraph.checkFactoryStart(
+            recipe = recipe,
+            playerLevel = playerLevel,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            availableInputQty = availableInput,
+            moneyTaka = moneyTaka,
+        )
+        val canBuySupply = recipe.supplyBuyCostTaka > 0L &&
+            check.sectorMet &&
+            check.levelMet &&
+            moneyTaka >= (recipe.supplyBuyCostTaka * recipe.inputQty)
+
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(recipeTitleRes(recipe.recipeId)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        ExpStatusBadge(
+                            label = stringResource(
+                                when {
+                                    isReady -> R.string.exp_state_ready
+                                    activeJob != null -> R.string.exp_state_running
+                                    check.allowed -> R.string.exp_badge_ready
+                                    else -> R.string.exp_badge_locked
+                                }
+                            ),
+                            containerColor = when {
+                                isReady -> colors.primaryContainer
+                                activeJob != null -> colors.tertiaryContainer
+                                check.allowed -> colors.primaryContainer
+                                else -> colors.surfaceVariant
+                            },
+                            contentColor = when {
+                                isReady -> colors.onPrimaryContainer
+                                activeJob != null -> colors.onTertiaryContainer
+                                check.allowed -> colors.onPrimaryContainer
+                                else -> colors.onSurfaceVariant
+                            },
+                        )
+                    }
                     Text(
-                        text = stringResource(recipeTitleRes(recipe.recipeId)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Lv ${formatNumberLocalized(recipe.unlockLevel, isBengali)} · ৳${formatNumberLocalized(recipe.processedValueTaka, isBengali)}",
+                        text = "৳${formatNumberLocalized(recipe.processedValueTaka, isBengali)} · ${formatNumberLocalized(recipe.durationMinutes.toInt(), isBengali)} min",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
-                }
-                if (activeJob == null) {
-                    Button(
-                        onClick = { onStartFactory(recipe.recipeId) },
-                        modifier = Modifier.height(48.dp).testTag("exp_start_${recipe.recipeId}"),
-                    ) {
-                        Text(stringResource(R.string.exp_action_process), maxLines = 1)
+                    if (activeJob == null) {
+                        ExpPrereqChecklistRow(check = check, isBengali = isBengali)
                     }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                }
+            }
+            if (activeJob == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (recipe.supplyBuyCostTaka > 0L) {
+                        val supplyTotal = recipe.supplyBuyCostTaka * recipe.inputQty
                         OutlinedButton(
-                            onClick = { onCollectFactory(activeJob.jobId, true) },
-                            enabled = isReady,
-                            modifier = Modifier.height(48.dp),
-                        ) {
-                            Text(stringResource(R.string.exp_action_store), maxLines = 1)
-                        }
-                        Button(
-                            onClick = { onCollectFactory(activeJob.jobId, false) },
-                            enabled = isReady,
-                            modifier = Modifier.height(48.dp).testTag("exp_collect_${recipe.recipeId}"),
+                            onClick = { onBuyFactorySupply(recipe.recipeId) },
+                            enabled = canBuySupply,
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("exp_buy_supply_${recipe.recipeId}"),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+                            border = BorderStroke(1.dp, colors.outlineVariant),
                         ) {
                             Text(
-                                stringResource(if (isReady) R.string.exp_action_sell else R.string.exp_state_running),
+                                text = stringResource(
+                                    R.string.exp_action_buy_supply,
+                                    formatNumberLocalized(supplyTotal, isBengali),
+                                ),
                                 maxLines = 1,
                             )
                         }
+                    }
+                    Button(
+                        onClick = { onStartFactory(recipe.recipeId) },
+                        enabled = check.allowed,
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("exp_start_${recipe.recipeId}"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                        ),
+                    ) {
+                        Text(stringResource(R.string.exp_action_process), maxLines = 1)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { onCollectFactory(activeJob.jobId, true) },
+                        enabled = isReady,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+                    ) {
+                        Text(stringResource(R.string.exp_action_store), maxLines = 1)
+                    }
+                    Button(
+                        onClick = { onCollectFactory(activeJob.jobId, false) },
+                        enabled = isReady,
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("exp_collect_${recipe.recipeId}"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                        ),
+                    ) {
+                        Text(
+                            stringResource(if (isReady) R.string.exp_action_sell else R.string.exp_state_running),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -198,6 +397,7 @@ internal fun WorkersAndFleetTabContent(
     onRunWorkerShift: () -> Unit,
     onVehicleBuyUpgrade: (String) -> Unit,
     onVehicleRecall: (String) -> Unit,
+    onLocatePlace: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     Text(
@@ -230,7 +430,21 @@ internal fun WorkersAndFleetTabContent(
             }
         }
     }
-    snapshot.workers.forEach { w ->
+    val hiredWorkerIds = snapshot.workers.filter { it.isHired }.map { it.workerId }.toSet()
+    WorkerCatalog.sortedRoster(snapshot.workers).forEach { w ->
+        val spec = WorkerCatalog.find(w.workerId)
+        val signFee = if (w.isHired) 0L else (w.dailyWageTaka * 2L)
+        val hireCheck = ProgressionGraph.checkWorkerHire(
+            workerId = w.workerId,
+            playerLevel = snapshot.xpSnapshot.level,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            hiredWorkerIds = hiredWorkerIds,
+            moneyTaka = moneyTaka,
+            signFeeTaka = signFee,
+        )
+        val prereqWorkerMissing = !w.isHired &&
+            spec?.prerequisiteWorkerId != null &&
+            spec.prerequisiteWorkerId !in hiredWorkerIds
         val isPaused = WorkerTasks.isPaused(w.assignedTask)
         val isUnpaid = w.workerId in snapshot.unpaidWorkerIds
         val liveStatus = workerLiveStatuses[w.workerId]
@@ -247,7 +461,7 @@ internal fun WorkersAndFleetTabContent(
             WorkerSimPhase.PAUSED_REST -> colors.outline
             else -> colors.secondary
         }
-        ExpGlassCard {
+        ExpGlassCard(modifier = Modifier.testTag("exp_worker_card_${w.workerId}")) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -257,17 +471,39 @@ internal fun WorkersAndFleetTabContent(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = stringResource(workerTitleRes(w.workerId)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (spec != null) {
+                            ExpStatusBadge(
+                                label = "#${formatNumberLocalized(spec.serialOrder, isBengali)}",
+                                containerColor = if (w.isHired || hireCheck.allowed) colors.primaryContainer else colors.surfaceVariant,
+                                contentColor = if (w.isHired || hireCheck.allowed) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = stringResource(workerTitleRes(w.workerId)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                    }
                     Text(
                         text = "৳${formatNumberLocalized(w.dailyWageTaka, isBengali)}/day · ${stringResource(workerTaskLabelRes(w.assignedTask))}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (!w.isHired) {
+                        ExpPrereqChecklistRow(check = hireCheck, isBengali = isBengali)
+                        if (prereqWorkerMissing) {
+                            Text(
+                                text = stringResource(R.string.v21_worker_prereq_prev),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.error,
+                            )
+                        }
+                    }
                     if (w.isHired) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -306,6 +542,7 @@ internal fun WorkersAndFleetTabContent(
                 }
                 Button(
                     onClick = { onToggleWorker(w.workerId) },
+                    enabled = w.isHired || hireCheck.allowed,
                     modifier = Modifier.height(48.dp).testTag("exp_worker_${w.workerId}"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (w.isHired) colors.secondary else colors.primary,
@@ -313,7 +550,13 @@ internal fun WorkersAndFleetTabContent(
                     ),
                 ) {
                     Text(
-                        stringResource(if (w.isHired) R.string.exp_action_release else R.string.exp_action_hire),
+                        stringResource(
+                            when {
+                                w.isHired -> R.string.exp_action_release
+                                hireCheck.allowed -> R.string.exp_action_hire
+                                else -> R.string.exp_badge_locked
+                            },
+                        ),
                         maxLines = 1,
                     )
                 }
@@ -420,41 +663,69 @@ internal fun WorkersAndFleetTabContent(
     snapshot.fleetVehicles.forEach { v ->
         val spec = FleetVehicleCatalog.find(v.vehicleId) ?: return@forEach
         val cost = if (!v.isOwned) spec.purchaseCostTaka else FleetVehicleCatalog.upgradeCostTaka(spec, v.upgradeLevel)
+        val check = ProgressionGraph.checkVehicleBuy(
+            spec = spec,
+            playerLevel = snapshot.xpSnapshot.level,
+            unlockedSectorIds = snapshot.unlockedSectorIds,
+            moneyTaka = moneyTaka,
+        )
+        val canAction = if (!v.isOwned) check.allowed else moneyTaka >= cost
         ExpGlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(vehicleTitleRes(v.vehicleId)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(vehicleTitleRes(v.vehicleId)),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        if (!v.isOwned) {
+                            ExpStatusBadge(
+                                label = stringResource(if (check.allowed) R.string.exp_badge_ready else R.string.exp_badge_locked),
+                                containerColor = if (check.allowed) colors.tertiaryContainer else colors.surfaceVariant,
+                                contentColor = if (check.allowed) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                            )
+                        }
+                    }
                     Text(
                         text = if (!v.isOwned) {
-                            "Lv ${formatNumberLocalized(spec.unlockLevel, isBengali)} · ৳${InfiniteProgressionEngine.compactAmountLabel(cost, isBengali)}"
+                            "৳${InfiniteProgressionEngine.compactAmountLabel(cost, isBengali)}"
                         } else {
                             "Lv ${formatNumberLocalized(v.upgradeLevel, isBengali)} · Cap ${formatNumberLocalized(v.cargoCapacity, isBengali)}"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    if (!v.isOwned) {
+                        ExpPrereqChecklistRow(check = check, isBengali = isBengali)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (v.isOwned) {
                         OutlinedButton(
                             onClick = { onVehicleRecall(v.vehicleId) },
                             modifier = Modifier.height(48.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                         ) {
                             Text(stringResource(R.string.exp_action_recall), maxLines = 1)
                         }
                     }
                     Button(
                         onClick = { onVehicleBuyUpgrade(v.vehicleId) },
-                        enabled = moneyTaka >= cost,
+                        enabled = canAction,
                         modifier = Modifier.height(48.dp).testTag("exp_vehicle_${v.vehicleId}"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                        ),
                     ) {
                         Text(stringResource(if (!v.isOwned) R.string.exp_action_buy else R.string.exp_action_upgrade), maxLines = 1)
                     }
@@ -556,34 +827,43 @@ internal fun HomeDecorAndBankTabContent(
         }
     }
 
-    FurnitureCatalog.specs.take(4).forEach { furn ->
-        ExpGlassCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(furnitureTitleRes(furn.furnitureId)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "৳${formatNumberLocalized(furn.costTaka, isBengali)} · +${formatNumberLocalized(furn.comfortPoints, isBengali)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                Button(
-                    onClick = { onPlaceFurniture(furn.furnitureId, selectedX, selectedY) },
-                    enabled = moneyTaka >= furn.costTaka,
-                    modifier = Modifier.height(48.dp).testTag("exp_place_${furn.furnitureId}"),
-                ) {
-                    Text(stringResource(R.string.exp_action_place), maxLines = 1)
-                }
-            }
-        }
+    val interiorItems = remember { FurnitureCatalog.specs.filter { it.zone == FurnitureCatalog.ZONE_INTERIOR } }
+    val courtyardItems = remember { FurnitureCatalog.specs.filter { it.zone == FurnitureCatalog.ZONE_COURTYARD } }
+
+    Text(
+        text = stringResource(R.string.exp_section_interior),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = colors.tertiary,
+    )
+    interiorItems.forEach { furn ->
+        FurnitureCatalogCard(
+            furn = furn,
+            snapshot = snapshot,
+            moneyTaka = moneyTaka,
+            selectedX = selectedX,
+            selectedY = selectedY,
+            isBengali = isBengali,
+            onPlaceFurniture = onPlaceFurniture,
+        )
+    }
+
+    Text(
+        text = stringResource(R.string.exp_section_courtyard),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = colors.tertiary,
+    )
+    courtyardItems.forEach { furn ->
+        FurnitureCatalogCard(
+            furn = furn,
+            snapshot = snapshot,
+            moneyTaka = moneyTaka,
+            selectedX = selectedX,
+            selectedY = selectedY,
+            isBengali = isBengali,
+            onPlaceFurniture = onPlaceFurniture,
+        )
     }
 
     // Rural Bank Savings & Loan
@@ -641,6 +921,68 @@ internal fun HomeDecorAndBankTabContent(
                 modifier = Modifier.weight(1f).height(48.dp),
             ) {
                 Text(stringResource(R.string.exp_bank_repay), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FurnitureCatalogCard(
+    furn: FurnitureSpec,
+    snapshot: ExpansionUiSnapshot,
+    moneyTaka: Long,
+    selectedX: Int,
+    selectedY: Int,
+    isBengali: Boolean,
+    onPlaceFurniture: (String, Int, Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val check = ProgressionGraph.checkFurniturePlace(
+        spec = furn,
+        playerLevel = snapshot.xpSnapshot.level,
+        unlockedSectorIds = snapshot.unlockedSectorIds,
+        moneyTaka = moneyTaka,
+    )
+    ExpGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(furnitureTitleRes(furn.furnitureId)),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                    )
+                    ExpStatusBadge(
+                        label = stringResource(if (check.allowed) R.string.exp_badge_ready else R.string.exp_badge_locked),
+                        containerColor = if (check.allowed) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = if (check.allowed) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = "৳${formatNumberLocalized(furn.costTaka, isBengali)} · +${formatNumberLocalized(furn.comfortPoints, isBengali)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                ExpPrereqChecklistRow(check = check, isBengali = isBengali)
+            }
+            Button(
+                onClick = { onPlaceFurniture(furn.furnitureId, selectedX, selectedY) },
+                enabled = check.allowed,
+                modifier = Modifier.height(48.dp).testTag("exp_place_${furn.furnitureId}"),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                ),
+            ) {
+                Text(stringResource(R.string.exp_action_place), maxLines = 1)
             }
         }
     }

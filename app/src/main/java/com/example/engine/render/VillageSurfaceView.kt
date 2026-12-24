@@ -57,6 +57,7 @@ fun VillageSurfaceView(
             onBikeRecallResult = viewModel::onBikeRecallResult,
             onWorkerTaskCompleted = viewModel::onWorkerTaskCompleted,
             onWorkerStatusesUpdated = viewModel::onWorkerStatusesUpdated,
+            onShowcaseStateChanged = viewModel::onShowcaseStateChanged,
         )
     }
 
@@ -124,6 +125,13 @@ fun VillageSurfaceView(
                     EngineCommand.TriggerPetExcited -> villageEngine.triggerPetExcited()
                     is EngineCommand.SyncWorkers -> villageEngine.updateWorkers(cmd.entries, cmd.targets)
                     is EngineCommand.LocateWorker -> villageEngine.locateWorker(cmd.workerId)
+                    is EngineCommand.StartCameraShowcase -> villageEngine.startCameraShowcase(cmd.request)
+                    EngineCommand.SkipCameraShowcase -> villageEngine.skipCameraShowcase()
+                    is EngineCommand.SyncWorldManifestation -> villageEngine.updateWorldManifestation(
+                        cmd.sprinklerTier,
+                        cmd.solarTier,
+                        cmd.placedFurnitureIds,
+                    )
                 }
             },
             capturePayload = { villageEngine.captureSavePayload() },

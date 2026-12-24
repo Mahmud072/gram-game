@@ -622,6 +622,29 @@ fun AmarGramApp(viewModel: GameViewModel) {
                         onBankRepay = viewModel::bankRepay,
                         onClose = viewModel::closeExpansionHub,
                         workerLiveStatuses = state.workerLiveStatuses,
+                        onLocatePlace = viewModel::locateExpansionWaypoint,
+                        onBuyFactorySupply = viewModel::buyFactorySupply,
+                        isMonsoonOrRain = state.hud.weather == com.example.data.db.WeatherType.RAINY,
+                        inventoryByItemId = state.inventory.associate { it.itemId to it.quantity },
+                        onFulfillOrder = viewModel::fulfillExportOrder,
+                        onUpgradeSprinkler = viewModel::upgradeSprinkler,
+                        onUpgradeSolar = viewModel::upgradeSolarPanel,
+                        onPlayMelaMiniGame = viewModel::playMelaMiniGame,
+                        onRunBoatFishingTrip = viewModel::runBoatFishingTrip,
+                        onOpenBonusHub = viewModel::openBonusHub,
+                    )
+                }
+
+                if (state.overlay == OverlayScreen.PLAYING && state.isBonusHubOpen) {
+                    val simDay = state.hud.currentDay
+                    BonusAndSeasonPassOverlay(
+                        currentDay = simDay,
+                        season = com.example.domain.SeasonCalendar.seasonForDay(simDay),
+                        metaMap = state.expansion.metaMap,
+                        isBengali = isBengali,
+                        onClaimDaily = viewModel::claimDailyCalendarBonus,
+                        onClaimPassTier = viewModel::claimSeasonalPassTier,
+                        onClose = viewModel::closeBonusHub,
                     )
                 }
 
@@ -630,6 +653,7 @@ fun AmarGramApp(viewModel: GameViewModel) {
                     !state.isExpandedMapOpen &&
                     !state.isSmartphoneOpen &&
                     !state.isExpansionHubOpen &&
+                    !state.isBonusHubOpen &&
                     state.liveFishing == null
                 AnimatedVisibility(
                     visible = showInteriorRoom,
@@ -698,6 +722,14 @@ fun AmarGramApp(viewModel: GameViewModel) {
                 FloatingPopupsOverlay(
                     popups = state.floatingPopups,
                     topOffsetDp = popupTopOffsetDp,
+                )
+                CameraShowcaseBanner(
+                    showcase = state.activeShowcase,
+                    onSkip = viewModel::skipCameraShowcase,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(bottom = 22.dp),
                 )
                         }
                     }

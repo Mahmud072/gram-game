@@ -20,6 +20,12 @@ object WaypointIds {
     const val MELA_GROUND = "mela_ground"
     const val RIVER_VIEWPOINT = "river_viewpoint"
     const val BIKE = "bike"
+    const val UNION_GANJ = "union_ganj"
+    const val RIVER_PORT_CHAR = "river_port_char"
+    const val DISTRICT_TOWN = "district_town"
+    const val RICE_MILL = "rice_mill"
+    const val ORCHARD_STORE = "orchard_store"
+    const val FISHERY_OFFICE = "fishery_office"
 }
 
 enum class WaypointCategory {
@@ -111,9 +117,19 @@ object WaypointCatalog {
         VillageWaypointDefinition(WaypointIds.RIVER_VIEWPOINT, WaypointCategory.WATER, -52.5f, -7.5f),
     )
 
+    val expansionLandmarks: List<VillageWaypointDefinition> = listOf(
+        VillageWaypointDefinition(WaypointIds.UNION_GANJ, WaypointCategory.VILLAGE, 98.0f, -25.0f),
+        VillageWaypointDefinition(WaypointIds.RIVER_PORT_CHAR, WaypointCategory.WATER, -96.0f, 88.0f),
+        VillageWaypointDefinition(WaypointIds.DISTRICT_TOWN, WaypointCategory.VILLAGE, 0.0f, -112.0f),
+        VillageWaypointDefinition(WaypointIds.RICE_MILL, WaypointCategory.FARM, -96.0f, 88.0f),
+        VillageWaypointDefinition(WaypointIds.ORCHARD_STORE, WaypointCategory.FARM, -112.0f, 98.0f),
+        VillageWaypointDefinition(WaypointIds.FISHERY_OFFICE, WaypointCategory.WATER, -78.0f, 108.0f),
+    )
+
     val allDefinitions: List<VillageWaypointDefinition> = listOf(bikeDefinition) + staticLandmarks
 
-    private val byIdMap: Map<String, VillageWaypointDefinition> = allDefinitions.associateBy { it.id }
+    private val byIdMap: Map<String, VillageWaypointDefinition> =
+        (allDefinitions + expansionLandmarks).associateBy { it.id }
 
     fun byId(id: String?): VillageWaypointDefinition? {
         if (id.isNullOrBlank()) return null
@@ -159,13 +175,15 @@ object WaypointCatalog {
         isRidingBike: Boolean,
         activeId: String,
         readyIds: Set<String> = emptySet(),
+        includeExpansionLandmarks: Boolean = false,
     ): List<ResolvedWaypoint> {
         val bike = if (!isRidingBike) {
             resolve(WaypointIds.BIKE, playerX, playerZ, bikeX, bikeZ, false, activeId, readyIds)
         } else {
             null
         }
-        val landmarks = staticLandmarks.mapNotNull { def ->
+        val pool = if (includeExpansionLandmarks) staticLandmarks + expansionLandmarks else staticLandmarks
+        val landmarks = pool.mapNotNull { def ->
             resolve(def.id, playerX, playerZ, bikeX, bikeZ, isRidingBike, activeId, readyIds)
         }.sortedWith(
             compareByDescending<ResolvedWaypoint> { it.isActive }

@@ -490,6 +490,8 @@ data class GameUiState(
     val expansion: ExpansionUiSnapshot = ExpansionUiSnapshot(),
     val workerLiveStatuses: Map<String, WorkerLiveStatus> = emptyMap(),
     val isExpansionHubOpen: Boolean = false,
+    val isBonusHubOpen: Boolean = false,
+    val activeShowcase: CameraShowcaseSnapshot? = null,
     val interiorRoom: InteriorRoomState = InteriorRoomState(),
     val npcVoiceEnabled: Boolean = true,
     val isNpcSpeaking: Boolean = false,

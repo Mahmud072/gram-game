@@ -31,6 +31,9 @@ data class FactoryRecipeSpec(
     val durationMinutes: Double,
     val unlockLevel: Int,
     val fuelFeeTaka: Long,
+    val requiredSectorId: String = DistrictSectorIds.UNION_GANJ,
+    val supplyBuyCostTaka: Long = 0L,
+    val waypointId: String = DistrictSectorIds.UNION_GANJ,
 ) {
     val profitMultiplier: Float
         get() = if (rawValueTaka <= 0L) 1f else processedValueTaka.toFloat() / rawValueTaka.toFloat()
@@ -44,7 +47,7 @@ object FactoryCatalog {
             recipeId = "mill_rice",
             factoryId = FactoryIds.RICE_MILL,
             titleKey = "recipe_mill_rice",
-            inputItemId = ExpansionCropIds.CORN,
+            inputItemId = ItemIds.CROP_RICE,
             inputQty = 2,
             outputItemId = "prod_muri_pitha",
             outputQty = 2,
@@ -53,6 +56,9 @@ object FactoryCatalog {
             durationMinutes = 35.0,
             unlockLevel = 11,
             fuelFeeTaka = 20L,
+            requiredSectorId = DistrictSectorIds.UNION_GANJ,
+            supplyBuyCostTaka = 0L,
+            waypointId = DistrictSectorIds.UNION_GANJ,
         ),
         FactoryRecipeSpec(
             recipeId = "press_mustard_oil",
@@ -67,6 +73,9 @@ object FactoryCatalog {
             durationMinutes = 40.0,
             unlockLevel = 12,
             fuelFeeTaka = 25L,
+            requiredSectorId = DistrictSectorIds.UNION_GANJ,
+            supplyBuyCostTaka = 40L,
+            waypointId = DistrictSectorIds.UNION_GANJ,
         ),
         FactoryRecipeSpec(
             recipeId = "boil_sugarcane_gur",
@@ -81,20 +90,9 @@ object FactoryCatalog {
             durationMinutes = 50.0,
             unlockLevel = 15,
             fuelFeeTaka = 35L,
-        ),
-        FactoryRecipeSpec(
-            recipeId = "bake_village_cake",
-            factoryId = FactoryIds.BAKERY,
-            titleKey = "recipe_bakery_cake",
-            inputItemId = ExpansionCropIds.CORN,
-            inputQty = 2,
-            outputItemId = "prod_bakery_cake",
-            outputQty = 2,
-            rawValueTaka = 170L,
-            processedValueTaka = 640L,
-            durationMinutes = 45.0,
-            unlockLevel = 22,
-            fuelFeeTaka = 40L,
+            requiredSectorId = DistrictSectorIds.UNION_GANJ,
+            supplyBuyCostTaka = 65L,
+            waypointId = DistrictSectorIds.UNION_GANJ,
         ),
         FactoryRecipeSpec(
             recipeId = "craft_dairy_ghee",
@@ -109,6 +107,26 @@ object FactoryCatalog {
             durationMinutes = 55.0,
             unlockLevel = 18,
             fuelFeeTaka = 30L,
+            requiredSectorId = DistrictSectorIds.UNION_GANJ,
+            supplyBuyCostTaka = 0L,
+            waypointId = DistrictSectorIds.UNION_GANJ,
+        ),
+        FactoryRecipeSpec(
+            recipeId = "bake_village_cake",
+            factoryId = FactoryIds.BAKERY,
+            titleKey = "recipe_bakery_cake",
+            inputItemId = ItemIds.CROP_RICE,
+            inputQty = 2,
+            outputItemId = "prod_bakery_cake",
+            outputQty = 2,
+            rawValueTaka = 170L,
+            processedValueTaka = 640L,
+            durationMinutes = 45.0,
+            unlockLevel = 22,
+            fuelFeeTaka = 40L,
+            requiredSectorId = DistrictSectorIds.RIVER_PORT_CHAR,
+            supplyBuyCostTaka = 0L,
+            waypointId = DistrictSectorIds.RIVER_PORT_CHAR,
         ),
     )
 
@@ -134,13 +152,14 @@ data class FleetVehicleSpec(
     val safeRecallX: Float,
     val safeRecallZ: Float,
     val isWatercraft: Boolean = false,
+    val requiredSectorId: String = DistrictSectorIds.UNION_GANJ,
 )
 
 object FleetVehicleCatalog {
     val specs: List<FleetVehicleSpec> = listOf(
-        FleetVehicleSpec(FleetVehicleIds.CARGO_VAN, "vehicle_cargo_van", 11, 18_000L, 40, 11.5f, 12f, 18f, false),
-        FleetVehicleSpec(FleetVehicleIds.MINI_TRACTOR, "vehicle_mini_tractor", 22, 42_000L, 28, 8.2f, -18f, 12f, false),
-        FleetVehicleSpec(FleetVehicleIds.ENGINE_TRAWLER, "vehicle_engine_trawler", 22, 36_000L, 60, 10.0f, -165f, 65f, true),
+        FleetVehicleSpec(FleetVehicleIds.CARGO_VAN, "vehicle_cargo_van", 11, 18_000L, 40, 11.5f, 88f, -25f, false, DistrictSectorIds.UNION_GANJ),
+        FleetVehicleSpec(FleetVehicleIds.MINI_TRACTOR, "vehicle_mini_tractor", 22, 42_000L, 28, 8.2f, -86f, 82f, false, DistrictSectorIds.RIVER_PORT_CHAR),
+        FleetVehicleSpec(FleetVehicleIds.ENGINE_TRAWLER, "vehicle_engine_trawler", 22, 36_000L, 60, 10.0f, -76f, 102f, true, DistrictSectorIds.RIVER_PORT_CHAR),
     )
 
     fun find(id: String): FleetVehicleSpec? = specs.firstOrNull { it.vehicleId == id }
@@ -192,14 +211,40 @@ data class WorkerAutomationReport(
     val xpEarned: Long,
 )
 
+data class WorkerUnlockSpec(
+    val workerId: String,
+    val unlockLevel: Int,
+    val requiredSectorId: String,
+    val prerequisiteWorkerId: String? = null,
+    val waypointId: String,
+    val serialOrder: Int,
+)
+
+object WorkerCatalog {
+    val specs: List<WorkerUnlockSpec> = listOf(
+        WorkerUnlockSpec("w_farmer_rahim", 1, DistrictSectorIds.CORE_VILLAGE, null, WaypointIds.FARMLAND, 1),
+        WorkerUnlockSpec("w_gardener_amina", 1, DistrictSectorIds.CORE_VILLAGE, "w_farmer_rahim", WaypointIds.FARMLAND, 2),
+        WorkerUnlockSpec("w_livestock_salam", 6, DistrictSectorIds.CORE_VILLAGE, "w_gardener_amina", WaypointIds.COW_SHED, 3),
+        WorkerUnlockSpec("w_miller_karim", 11, DistrictSectorIds.UNION_GANJ, "w_livestock_salam", WaypointIds.RICE_MILL, 4),
+        WorkerUnlockSpec("w_delivery_babul", 22, DistrictSectorIds.RIVER_PORT_CHAR, "w_miller_karim", WaypointIds.RIVER_PORT_CHAR, 5),
+    )
+
+    private val byIdMap = specs.associateBy { it.workerId }
+
+    fun find(workerId: String): WorkerUnlockSpec? = byIdMap[workerId]
+
+    fun sortedRoster(workers: List<WorkerEntity>): List<WorkerEntity> =
+        workers.sortedBy { byIdMap[it.workerId]?.serialOrder ?: Int.MAX_VALUE }
+}
+
 object WorkerAutomationEngine {
     const val MAX_OFFLINE_SIM_HOURS = 72 // strictly bounded — zero infinite loops!
 
     val defaultRoster: List<WorkerEntity> = listOf(
         WorkerEntity("w_farmer_rahim", "FARMER", "worker_rahim", 1, 180L, false, "WATER_CROPS", 0),
         WorkerEntity("w_gardener_amina", "GARDENER", "worker_amina", 1, 220L, false, "HARVEST_ORCHARD", 0),
-        WorkerEntity("w_miller_karim", "MILL_OPERATOR", "worker_karim", 2, 320L, false, "RUN_MILL", 0),
         WorkerEntity("w_livestock_salam", "LIVESTOCK_HELPER", "worker_salam", 2, 260L, false, "FEED_ANIMALS", 0),
+        WorkerEntity("w_miller_karim", "MILL_OPERATOR", "worker_karim", 2, 320L, false, "RUN_MILL", 0),
         WorkerEntity("w_delivery_babul", "DELIVERY_HELPER", "worker_babul", 3, 400L, false, "SELL_SURPLUS", 0),
     )
 

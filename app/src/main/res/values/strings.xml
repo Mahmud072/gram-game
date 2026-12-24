@@ -1300,4 +1300,161 @@
     <string name="worker_status_walking">Walking to task</string>
     <string name="worker_status_working">Working now</string>
     <string name="worker_status_delivering">Delivering to storage</string>
+
+    <!-- v1.3.5 Strict Progression Graph, Real Raw Inputs & 3D Hub Navigation -->
+    <string name="waypoint_union_ganj">Union Ganj Haat</string>
+    <string name="waypoint_river_port_char">River Port &amp; Char</string>
+    <string name="waypoint_district_town">District Town</string>
+    <string name="waypoint_rice_mill">Rice &amp; Agro Mill</string>
+    <string name="waypoint_orchard_store">Orchard Hub</string>
+    <string name="waypoint_fishery_office">Fishery &amp; Hatchery</string>
+    <string name="exp_toast_supply_bought">Raw ingredient bought and stored.</string>
+    <string name="exp_err_sector_locked">Unlock the required district sector first.</string>
+    <string name="exp_err_missing_ingredients">Not enough raw ingredients. Harvest or buy supply first.</string>
+    <string name="exp_action_locate_place">Locate</string>
+    <string name="exp_action_buy_supply">Buy Supply (৳%1$s)</string>
+    <string name="exp_badge_locked">Locked</string>
+    <string name="exp_badge_ready">Ready to Unlock</string>
+    <string name="exp_badge_active">Active</string>
+    <string name="exp_req_sector">Sector: %1$s</string>
+    <string name="exp_req_input">Input: %1$s/%2$s</string>
+    <string name="exp_hatchery_growing">Growing • %1$s min left</string>
+    <string name="exp_section_interior">Indoor Furniture</string>
+    <string name="exp_section_courtyard">Courtyard Decor</string>
+
+    <!-- v2.0 Level 100 & Infinite Prestige Stars -->
+    <string name="rank_export_emperor">Export Emperor</string>
+    <string name="rank_golden_village_master">Golden Village Master</string>
+    <string name="rank_legendary_visionary">Legendary Visionary</string>
+    <string name="exp_prestige_stars_title">Prestige Stars: ★%1$s</string>
+    <string name="exp_prestige_bonus_badge">+%1$s%% Income Bonus</string>
+    <string name="roadmap_m_lv55">Unlocks Daily Export Contracts and Solar Pump bonus tier.</string>
+    <string name="roadmap_m_lv60">Unlocks high-capacity Sprinkler auto-irrigation efficiency.</string>
+    <string name="roadmap_m_lv65">Achieves Export Emperor rank with boosted wholesale prices.</string>
+    <string name="roadmap_m_lv70">Unlocks Rare Deep-River fishing catches on boat trips.</string>
+    <string name="roadmap_m_lv75">Unlocks Grand Mela Festival double reward bonus.</string>
+    <string name="roadmap_m_lv80">Achieves Golden Village Master rank across all sectors.</string>
+    <string name="roadmap_m_lv85">Unlocks Elite Solar Grid cutting mill processing fees.</string>
+    <string name="roadmap_m_lv90">Unlocks Imperial District export contract slots.</string>
+    <string name="roadmap_m_lv95">Unlocks Golden Trophy recognition and high bank limits.</string>
+    <string name="roadmap_m_lv100">Legendary Visionary achieved — Infinite Prestige Stars unlocked!</string>
+
+    <!-- v2.0 Empire: Export Orders, Sprinkler/Solar, Mela Mini-Games & Boat Trips -->
+    <string name="exp_tab_v2_empire">Empire v2</string>
+    <string name="exp_toast_order_fulfilled">Export contract completed! Taka and XP credited.</string>
+    <string name="exp_toast_sprinkler_upgraded">Smart Sprinkler upgraded for daily auto-irrigation.</string>
+    <string name="exp_toast_solar_upgraded">Solar Power Grid upgraded — fuel fees reduced!</string>
+    <string name="exp_toast_mela_reward">Mela mini-game reward collected!</string>
+    <string name="exp_toast_boat_catch">River fish caught and stored in cold storage!</string>
+    <string name="exp_err_order_done">This contract is already completed today.</string>
+    <string name="exp_err_already_max">Already upgraded to maximum tier.</string>
+    <string name="exp_err_mela_limit">Daily Mela play limit reached (3/3).</string>
+    <string name="exp_err_boat_limit">Daily boat trip limit reached (5/5).</string>
+
+    <string name="v2_orders_title">Daily Orders &amp; Export Contracts</string>
+    <string name="v2_orders_streak">Streak: %1$s days (+%2$s%%)</string>
+    <string name="v2_action_fulfill">Fulfill</string>
+    <string name="v2_order_completed">Delivered</string>
+    <string name="v2_order_export_badge">Export</string>
+    <string name="v2_order_local_badge">Local</string>
+    <string name="v2_order_have_need">Have %1$s / Need %2$s</string>
+
+    <string name="v2_utilities_title">Smart Irrigation &amp; Solar Power</string>
+    <string name="v2_sprinkler_title">Smart Sprinkler Grid</string>
+    <string name="v2_sprinkler_effect">Auto-waters %1$s plots daily</string>
+    <string name="v2_solar_title">Solar Power Grid</string>
+    <string name="v2_solar_effect">-%1$s%% fuel cost • +%2$s%% mill speed</string>
+    <string name="v2_action_upgrade">Upgrade (৳%1$s)</string>
+    <string name="v2_badge_max">MAX</string>
+    <string name="v2_tier_label">Tier %1$s / %2$s</string>
+
+    <string name="v2_mela_title">Mela Mini-Games &amp; Seasonal Festival</string>
+    <string name="v2_mela_plays_left">Plays left: %1$s / %2$s</string>
+    <string name="v2_festival_active">Festival Day • 1.5x Rewards</string>
+    <string name="v2_mela_game_ring_title">Clay Ring Toss</string>
+    <string name="v2_mela_game_ring_desc">Tap in rhythm to land rings on village targets.</string>
+    <string name="v2_mela_game_sort_title">Harvest Crop Sort</string>
+    <string name="v2_mela_game_sort_desc">Sort golden harvest baskets swiftly for bonus Taka.</string>
+    <string name="v2_mela_game_pitha_title">Pitha Craft Dash</string>
+    <string name="v2_mela_game_pitha_desc">Serve warm festive pithas before the crowd cools.</string>
+    <string name="v2_mela_play_btn">Play</string>
+    <string name="v2_mela_tap_instruction">Tap the target fast to build your score!</string>
+    <string name="v2_mela_tap_action">Tap! (+12)</string>
+    <string name="v2_mela_finish_btn">Claim Reward</string>
+    <string name="v2_mela_score_label">Score: %1$s / 100</string>
+    <string name="v2_festival_boishakh">Boishakh Mela</string>
+    <string name="v2_festival_borsha">Borsha River Fest</string>
+    <string name="v2_festival_sharat">Sharat Harvest Fair</string>
+    <string name="v2_festival_nabanna">Nabanna Feast</string>
+    <string name="v2_festival_poush">Poush Pitha Mela</string>
+    <string name="v2_festival_bosonto">Bosonto Color Fest</string>
+
+    <string name="v2_boat_title">Deep-River Boat Trips &amp; Rare Fishing</string>
+    <string name="v2_boat_trips_left">Trips left: %1$s / %2$s</string>
+    <string name="v2_boat_launch_btn">Sail &amp; Fish</string>
+    <string name="v2_boat_fuel_cost">Fuel: ৳%1$s</string>
+    <string name="v2_boat_last_catch">Last catch: %1$s</string>
+    <string name="v2_boat_stats">Caught: %1$s • Rare: %2$s</string>
+    <string name="v2_boat_rare_unlocked">Rare Hilsa &amp; Prawn Active</string>
+    <string name="v2_boat_rare_hint">Rare tier unlocks at Lv 70 or Rain/Borsha</string>
+
+    <string name="v2_fish_rohu">River Rohu</string>
+    <string name="v2_fish_katla">Giant Katla</string>
+    <string name="v2_fish_air">Silver Air Fish</string>
+    <string name="v2_fish_boal">Deep Boal</string>
+    <string name="v2_fish_gold_prawn">Golda Prawn (Rare)</string>
+    <string name="v2_fish_padma_hilsa">Padma Hilsa (Rare)</string>
+
+    <string name="v2_item_muri_pitha">Muri Pitha</string>
+    <string name="v2_item_mustard_oil">Mustard Oil</string>
+    <string name="v2_item_sugarcane_gur">Patali Gur</string>
+    <string name="v2_item_village_cake">Village Cake</string>
+    <string name="v2_item_dairy_ghee">Pure Dairy Ghee</string>
+
+    <!-- v2.1 Serial Locks & Camera Showcase -->
+    <string name="exp_err_prereq_worker_locked">Hire the previous worker first to unlock this role.</string>
+    <string name="showcase_skip">Skip</string>
+    <string name="showcase_sub_sector">New area unlocked — roads &amp; jobs now open!</string>
+    <string name="showcase_sub_worker">Worker hired — now active in the village!</string>
+    <string name="showcase_sub_sprinkler">Smart irrigation upgraded — auto-waters daily!</string>
+    <string name="showcase_sub_solar">Solar power upgraded — reduced fuel &amp; faster mill!</string>
+    <string name="showcase_sub_boat">Boat expedition launched at River Port Char!</string>
+    <string name="showcase_sub_factory">Factory batch running — real raw crop processing!</string>
+    <string name="showcase_sub_locate">Waypoint spotted — follow the golden marker!</string>
+    <!-- v2.1 Daily Calendar, Streak Shield & Seasonal Pass -->
+    <string name="v21_bonus_title">Daily Rewards &amp; Pass</string>
+    <string name="v21_bonus_subtitle">%1$s Season · %2$s-day streak</string>
+    <string name="v21_tab_daily">Daily Calendar</string>
+    <string name="v21_tab_pass">Season Pass</string>
+    <string name="v21_streak_label">Current Streak: %1$s days</string>
+    <string name="v21_shields_count">Shield %1$s/%2$s</string>
+    <string name="v21_shield_short">Shield</string>
+    <string name="v21_shield_active_save">Streak Shield will protect your missed day!</string>
+    <string name="v21_clock_warning">Clock moved backwards — bonus paused safely.</string>
+    <string name="v21_daily_done_hint">Today\'s gift is collected. Return tomorrow!</string>
+    <string name="v21_daily_ready_hint">Claim today\'s gift to grow your streak!</string>
+    <string name="v21_weekly_strip_title">7-Day Rolling Rewards</string>
+    <string name="v21_day_number">Day %1$s</string>
+    <string name="v21_today_badge">TODAY</string>
+    <string name="v21_claimed">Claimed</string>
+    <string name="v21_monthly_progress">30-Day Chest Progress: %1$s / %2$s</string>
+    <string name="v21_chest_chip">Day %1$s</string>
+    <string name="v21_action_claim_daily">Claim Today\'s Gift</string>
+    <string name="v21_already_claimed_today">Claimed for Today</string>
+    <string name="v21_action_claim">Claim</string>
+    <string name="v21_pass_header">%1$s Season Pass</string>
+    <string name="v21_pass_serial_hint">Earn points from orders, mela, boat trips &amp; daily claims. Unlock tiers in order.</string>
+    <string name="v21_pass_tier_title">Tier %1$s · %2$s pts</string>
+    <string name="v21_pass_prev_required">Claim Tier %1$s first</string>
+    <string name="v21_worker_prereq_prev">Requires previous worker hired first</string>
+    <string name="v21_open_bonus_cd">Open daily bonus and season pass</string>
+    <string name="exp_toast_daily_claimed">Daily reward claimed!</string>
+    <string name="exp_toast_daily_milestone">Milestone chest + daily bonus claimed!</string>
+    <string name="exp_toast_daily_shield_saved">Streak Shield saved your streak! Bonus claimed.</string>
+    <string name="exp_err_daily_claimed">Today\'s daily reward is already claimed.</string>
+    <string name="exp_err_daily_clock">Daily reward paused due to clock rollback.</string>
+    <string name="exp_toast_pass_claimed">Season Pass reward claimed!</string>
+    <string name="exp_err_pass_claimed">This pass tier is already claimed.</string>
+    <string name="exp_err_pass_prev_locked">Claim the previous pass tier first.</string>
+    <string name="exp_err_pass_points_low">Not enough season points for this tier yet.</string>
 </resources>

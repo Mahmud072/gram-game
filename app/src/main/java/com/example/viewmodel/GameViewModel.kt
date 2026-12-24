@@ -29,12 +29,14 @@ import com.example.data.db.CropType
 import com.example.data.db.GraphicsQuality
 import com.example.data.db.VehicleStateEntity
 import com.example.data.db.WeatherType
+import com.example.data.db.ZoneUnlockEntity
 import com.example.data.repository.AchievementClaimResult
 import com.example.data.repository.CookingResult
 import com.example.data.repository.CustomCharacterRepository
 import com.example.data.repository.EatFoodResult
 import com.example.data.repository.ExpansionOpResult
 import com.example.data.repository.ExpansionRepository
+import com.example.data.repository.ExpansionV2Repository
 import com.example.data.repository.ExpansionResult
 import com.example.data.repository.GameRepository
 import com.example.data.repository.HudPreferenceStore
@@ -66,6 +68,7 @@ import com.example.domain.EconomyResult
 import com.example.domain.FarmActionResult
 import com.example.domain.FarmingBalance
 import com.example.domain.FishingMiniGameEngine
+import com.example.domain.MelaMiniGameId
 import com.example.domain.FloatingPopup
 import com.example.domain.FxBurstType
 import com.example.domain.GameCatalog
@@ -89,6 +92,7 @@ import com.example.domain.OverlayScreen
 import com.example.domain.PhotoFilter
 import com.example.domain.PhotoModeState
 import com.example.domain.PlotQuickAction
+import com.example.domain.ProgressionGraph
 import com.example.domain.RefuelResult
 import com.example.domain.ReticleStatus
 import com.example.domain.RoomId
@@ -203,6 +207,13 @@ sealed interface EngineCommand {
         val targets: List<WorkerTaskTarget>,
     ) : EngineCommand
     data class LocateWorker(val workerId: String) : EngineCommand
+    data class StartCameraShowcase(val request: com.example.domain.CameraShowcaseRequest) : EngineCommand
+    data object SkipCameraShowcase : EngineCommand
+    data class SyncWorldManifestation(
+        val sprinklerTier: Int,
+        val solarTier: Int,
+        val placedFurnitureIds: Set<String>,
+    ) : EngineCommand
 }
 
 class GameViewModel(
@@ -229,6 +240,9 @@ class GameViewModel(
     private val expansionRepository = ExpansionRepository(
         database = AmarGramDatabase.getInstance(application),
         backupHelper = expansionBackupHelper,
+    )
+    private val expansionV2Repository = ExpansionV2Repository(
+        database = AmarGramDatabase.getInstance(application),
     )
 
     private val initialSafety = startupGuard.evaluateOnLaunch()
@@ -286,12 +300,13 @@ class GameViewModel(
         viewModelScope.launch {
             _uiState.map { it.overlay }.distinctUntilChanged().collectLatest { overlay ->
                 val cur = _uiState.value
-                if (overlay != OverlayScreen.PLAYING && (cur.isExpandedMapOpen || cur.isSmartphoneOpen || cur.isExpansionHubOpen)) {
+                if (overlay != OverlayScreen.PLAYING && (cur.isExpandedMapOpen || cur.isSmartphoneOpen || cur.isExpansionHubOpen || cur.isBonusHubOpen)) {
                     _uiState.update {
                         it.copy(
                             isExpandedMapOpen = false,
                             isSmartphoneOpen = false,
                             isExpansionHubOpen = false,
+                            isBonusHubOpen = false,
                             smartphoneApp = SmartphoneApp.HOME,
                         )
                     }
@@ -566,11 +581,7 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("zoneUnlocksFlow", it) }
                     .collectLatest { zones ->
                         _uiState.update { it.copy(zoneUnlocks = zones) }
-                        val unlocked = buildSet {
-                            add(ZoneIds.CORE_VILLAGE)
-                            zones.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
-                        }
-                        dispatchEngine(EngineCommand.SyncUnlockedZones(unlocked))
+                        syncUnlockedZonesToEngine(zones, _uiState.value.expansion.unlockedSectorIds)
                     }
             }
             launch {
@@ -606,7 +617,18 @@ class GameViewModel(
                     .catch { reportDatabaseStartupError("expansionSnapshotFlow", it) }
                     .collectLatest { exp ->
                         _uiState.update { it.copy(expansion = exp) }
+                        syncUnlockedZonesToEngine(_uiState.value.zoneUnlocks, exp.unlockedSectorIds)
                         pushWorkersToEngine()
+                        dispatchEngine(
+                            EngineCommand.SyncWorldManifestation(
+                                sprinklerTier = exp.metaMap[com.example.domain.UtilityEnergyEngine.META_SPRINKLER_TIER]?.toIntOrNull() ?: 0,
+                                solarTier = exp.metaMap[com.example.domain.UtilityEnergyEngine.META_SOLAR_TIER]?.toIntOrNull() ?: 0,
+                                placedFurnitureIds = exp.placedFurniture
+                                    .filter { it.isPlaced }
+                                    .map { it.furnitureId }
+                                    .toSet(),
+                            ),
+                        )
                     }
             }
         }
@@ -692,10 +714,10 @@ class GameViewModel(
             onCommand(EngineCommand.SyncBuildings(snapshot.buildings))
         }
         onCommand(EngineCommand.SyncAnimals(snapshot.animals))
-        val unlockedOnBind = buildSet {
-            add(ZoneIds.CORE_VILLAGE)
-            snapshot.zoneUnlocks.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
-        }
+        val unlockedOnBind = ProgressionGraph.mappedZoneIdsFor(
+            unlockedSectorIds = snapshot.expansion.unlockedSectorIds,
+            extraUnlockedZoneIds = snapshot.zoneUnlocks.values.filter { it.isUnlocked }.map { it.zoneId }.toSet(),
+        )
         onCommand(EngineCommand.SyncUnlockedZones(unlockedOnBind))
         onCommand(EngineCommand.SelectTool(snapshot.selectedToolId))
         onCommand(EngineCommand.SyncPetType(snapshot.petType))
@@ -2033,11 +2055,14 @@ class GameViewModel(
         viewModelScope.launch {
             when (val res = repository.progression.unlockZone(zoneId)) {
                 is ZoneUnlockResult.Success -> {
-                    val refreshedUnlocked = buildSet {
-                        add(ZoneIds.CORE_VILLAGE)
-                        _uiState.value.zoneUnlocks.values.filter { it.isUnlocked }.forEach { add(it.zoneId) }
-                        add(res.zoneId)
-                    }
+                    val refreshedZones = _uiState.value.zoneUnlocks.values
+                        .filter { it.isUnlocked }
+                        .map { it.zoneId }
+                        .toSet() + res.zoneId
+                    val refreshedUnlocked = ProgressionGraph.mappedZoneIdsFor(
+                        unlockedSectorIds = _uiState.value.expansion.unlockedSectorIds,
+                        extraUnlockedZoneIds = refreshedZones,
+                    )
                     dispatchEngine(EngineCommand.SyncUnlockedZones(refreshedUnlocked))
                     dispatchEngine(EngineCommand.SpawnFxBurst(FxBurstType.SPARKLE))
                     audioManager.triggerCue(AudioCue.SFX_FARM_HARVEST)
@@ -2540,6 +2565,7 @@ class GameViewModel(
         _uiState.update {
             it.copy(
                 isExpansionHubOpen = true,
+                isBonusHubOpen = false,
                 isExpandedMapOpen = false,
                 isSmartphoneOpen = false,
                 smartphoneApp = SmartphoneApp.HOME,
@@ -2554,6 +2580,42 @@ class GameViewModel(
         if (!_uiState.value.isExpansionHubOpen) return
         audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.95f)
         _uiState.update { it.copy(isExpansionHubOpen = false) }
+    }
+
+    fun openBonusHub() {
+        val state = _uiState.value
+        if (state.overlay != OverlayScreen.PLAYING || state.liveFishing != null) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.1f)
+        emitHaptic(HapticKind.LIGHT)
+        _uiState.update {
+            it.copy(
+                isBonusHubOpen = true,
+                isExpansionHubOpen = false,
+                isExpandedMapOpen = false,
+                isSmartphoneOpen = false,
+            )
+        }
+    }
+
+    fun closeBonusHub() {
+        if (!_uiState.value.isBonusHubOpen) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 0.95f)
+        _uiState.update { it.copy(isBonusHubOpen = false) }
+    }
+
+    fun claimDailyCalendarBonus() {
+        val day = currentSimDay()
+        val season = SeasonCalendar.seasonForDay(day).name
+        viewModelScope.launch {
+            emitExpansionResult(expansionV2Repository.claimDailyCalendarBonus(day, season))
+        }
+    }
+
+    fun claimSeasonalPassTier(tier: Int) {
+        val season = SeasonCalendar.seasonForDay(currentSimDay()).name
+        viewModelScope.launch {
+            emitExpansionResult(expansionV2Repository.claimSeasonalPassTier(tier, season))
+        }
     }
 
     private fun currentFestivalPriceMult(): Float {
@@ -2580,8 +2642,101 @@ class GameViewModel(
         viewModelScope.launch { emitExpansionResult(expansionRepository.claimRoadmapMilestone(level)) }
     }
 
+    private fun syncUnlockedZonesToEngine(
+        zoneUnlocks: Map<String, ZoneUnlockEntity>,
+        unlockedSectorIds: Set<String>,
+    ) {
+        val extraZones = zoneUnlocks.values.filter { it.isUnlocked }.map { it.zoneId }.toSet()
+        val combined = ProgressionGraph.mappedZoneIdsFor(
+            unlockedSectorIds = unlockedSectorIds,
+            extraUnlockedZoneIds = extraZones,
+        )
+        dispatchEngine(EngineCommand.SyncUnlockedZones(combined))
+    }
+
+    fun onShowcaseStateChanged(snapshot: com.example.domain.CameraShowcaseSnapshot?) {
+        _uiState.update { it.copy(activeShowcase = snapshot) }
+    }
+
+    fun skipCameraShowcase() {
+        dispatchEngine(EngineCommand.SkipCameraShowcase)
+        _uiState.update { it.copy(activeShowcase = null) }
+    }
+
+    private fun triggerCameraShowcaseForWaypoint(
+        waypointId: String,
+        titleResKey: String,
+        subtitleResKey: String,
+    ) {
+        val def = WaypointCatalog.byId(waypointId) ?: return
+        _uiState.update { it.copy(isExpansionHubOpen = false) }
+        dispatchEngine(EngineCommand.SetPaused(false))
+        dispatchEngine(
+            EngineCommand.StartCameraShowcase(
+                com.example.domain.CameraShowcaseRequest(
+                    showcaseId = "${waypointId}_${titleResKey}",
+                    targetX = def.x,
+                    targetY = 1.4f,
+                    targetZ = def.z,
+                    titleResKey = titleResKey,
+                    subtitleResKey = subtitleResKey,
+                )
+            )
+        )
+    }
+
     fun unlockDistrictSector(sectorId: String) {
-        viewModelScope.launch { emitExpansionResult(expansionRepository.unlockDistrictSector(sectorId, currentSimDay())) }
+        viewModelScope.launch {
+            val result = expansionRepository.unlockDistrictSector(sectorId, currentSimDay())
+            emitExpansionResult(result)
+            if (result is ExpansionOpResult.Success) {
+                syncUnlockedZonesToEngine(
+                    _uiState.value.zoneUnlocks,
+                    _uiState.value.expansion.unlockedSectorIds + sectorId,
+                )
+                val spec = com.example.domain.DistrictSectorCatalog.find(sectorId)
+                if (spec != null) {
+                    _uiState.update { it.copy(isExpansionHubOpen = false) }
+                    dispatchEngine(EngineCommand.SetPaused(false))
+                    dispatchEngine(
+                        EngineCommand.StartCameraShowcase(
+                            com.example.domain.CameraShowcaseRequest(
+                                showcaseId = "sector_$sectorId",
+                                targetX = spec.centerX,
+                                targetY = 2.0f,
+                                targetZ = spec.centerZ,
+                                titleResKey = spec.titleKey,
+                                subtitleResKey = "showcase_sub_sector",
+                                orbitRadius = 15.5f,
+                                elevation = 8.5f,
+                            )
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun locateExpansionWaypoint(waypointId: String) {
+        val normalized = WaypointCatalog.normalizeId(waypointId)
+        if (normalized.isEmpty()) return
+        audioManager.triggerCue(AudioCue.SFX_UI_CLICK, pitchMultiplier = 1.06f)
+        emitHaptic(HapticKind.LIGHT)
+        lastObservedDbWaypointId = normalized
+        _uiState.update {
+            it.copy(
+                isExpansionHubOpen = false,
+                activeWaypointId = normalized,
+            )
+        }
+        dispatchEngine(EngineCommand.SetPaused(false))
+        emitToast(UiToast.WaypointSet(normalized))
+        triggerCameraShowcaseForWaypoint(normalized, normalized, "showcase_sub_locate")
+        if (_uiState.value.hasActiveSave) {
+            viewModelScope.launch {
+                repository.updateActiveWaypoint(normalized)
+            }
+        }
     }
 
     fun orchardAction(treeId: String) {
@@ -2591,14 +2746,35 @@ class GameViewModel(
     }
 
     fun hatcheryAction(pondId: String) {
+        val (nowMin, _) = currentSimClock()
+        val isRain = _uiState.value.hud.weather == com.example.data.db.WeatherType.RAINY
         viewModelScope.launch {
-            emitExpansionResult(expansionRepository.stockOrHarvestHatchery(pondId, currentSimDay(), currentFestivalPriceMult()))
+            emitExpansionResult(
+                expansionRepository.stockOrHarvestHatchery(
+                    pondId = pondId,
+                    currentDay = currentSimDay(),
+                    festivalMult = currentFestivalPriceMult(),
+                    currentGameMinute = nowMin,
+                    isMonsoonOrRain = isRain,
+                )
+            )
         }
+    }
+
+    fun buyFactorySupply(recipeId: String) {
+        viewModelScope.launch { emitExpansionResult(expansionRepository.buyFactorySupply(recipeId)) }
     }
 
     fun startFactory(recipeId: String) {
         val (nowMin, _) = currentSimClock()
-        viewModelScope.launch { emitExpansionResult(expansionRepository.startFactoryBatch(recipeId, nowMin)) }
+        val season = SeasonCalendar.seasonForDay(currentSimDay()).name
+        viewModelScope.launch {
+            val res = expansionRepository.startFactoryBatch(recipeId, nowMin)
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                expansionV2Repository.addSeasonalPassPoints(season, com.example.domain.DailyBonusAndSeasonPassEngine.PASS_PTS_FACTORY)
+            }
+        }
     }
 
     fun collectFactory(jobId: Long, storeCold: Boolean) {
@@ -2618,8 +2794,20 @@ class GameViewModel(
 
     fun toggleWorker(workerId: String) {
         viewModelScope.launch {
-            emitExpansionResult(expansionRepository.toggleHireWorker(workerId, currentSimDay()))
+            val result = expansionRepository.toggleHireWorker(workerId, currentSimDay())
+            emitExpansionResult(result)
             pushWorkersToEngine()
+            if (result is ExpansionOpResult.Success && result.messageKey == "exp_toast_worker_hired") {
+                val spec = com.example.domain.WorkerCatalog.find(workerId)
+                val worker = _uiState.value.expansion.workers.firstOrNull { it.workerId == workerId }
+                if (spec != null) {
+                    triggerCameraShowcaseForWaypoint(
+                        waypointId = spec.waypointId,
+                        titleResKey = worker?.displayKey ?: spec.workerId,
+                        subtitleResKey = "showcase_sub_worker",
+                    )
+                }
+            }
         }
     }
 
@@ -2851,6 +3039,73 @@ class GameViewModel(
 
     fun bankRepay(amount: Long) {
         viewModelScope.launch { emitExpansionResult(expansionRepository.bankRepay(amount)) }
+    }
+
+    fun fulfillExportOrder(orderId: String) {
+        val day = currentSimDay()
+        val season = SeasonCalendar.seasonForDay(day).name
+        viewModelScope.launch {
+            val res = expansionV2Repository.fulfillExportOrder(orderId, day)
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                expansionV2Repository.addSeasonalPassPoints(season, com.example.domain.DailyBonusAndSeasonPassEngine.PASS_PTS_ORDER)
+            }
+        }
+    }
+
+    fun upgradeSprinkler() {
+        viewModelScope.launch {
+            val res = expansionV2Repository.upgradeSprinkler()
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                triggerCameraShowcaseForWaypoint(WaypointIds.FARMLAND, "farmland", "showcase_sub_sprinkler")
+            }
+        }
+    }
+
+    fun upgradeSolarPanel() {
+        viewModelScope.launch {
+            val res = expansionV2Repository.upgradeSolarPanel()
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                triggerCameraShowcaseForWaypoint(WaypointIds.HOME, "home", "showcase_sub_solar")
+            }
+        }
+    }
+
+    fun playMelaMiniGame(gameId: MelaMiniGameId, score: Int) {
+        val day = currentSimDay()
+        val season = SeasonCalendar.seasonForDay(day).name
+        viewModelScope.launch {
+            val res = expansionV2Repository.recordMelaMiniGameResult(
+                gameId = gameId,
+                score = score,
+                currentDay = day,
+            )
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                expansionV2Repository.addSeasonalPassPoints(season, com.example.domain.DailyBonusAndSeasonPassEngine.PASS_PTS_MELA)
+            }
+        }
+    }
+
+    fun runBoatFishingTrip() {
+        val state = _uiState.value
+        val day = currentSimDay()
+        val season = SeasonCalendar.seasonForDay(day)
+        val isRain = state.hud.weather == WeatherType.RAINY
+        viewModelScope.launch {
+            val res = expansionV2Repository.runBoatFishingTrip(
+                currentDay = day,
+                seasonKey = season.name,
+                isRainOrStorm = isRain,
+            )
+            emitExpansionResult(res)
+            if (res is ExpansionOpResult.Success) {
+                expansionV2Repository.addSeasonalPassPoints(season.name, com.example.domain.DailyBonusAndSeasonPassEngine.PASS_PTS_BOAT)
+                triggerCameraShowcaseForWaypoint(WaypointIds.RIVER_PORT_CHAR, "river_port_char", "showcase_sub_boat")
+            }
+        }
     }
 
     fun selectSmartphoneApp(app: SmartphoneApp) {
@@ -4010,6 +4265,12 @@ class GameViewModel(
                 isRaining = (payload?.weather ?: _uiState.value.hud.weather) == WeatherType.RAINY,
                 festivalMult = currentFestivalPriceMult(),
             )
+            runCatching {
+                expansionV2Repository.runDailySprinklerAutoWater(
+                    currentDay = newDay,
+                    nowGameMinute = payload?.totalElapsedGameMinutes ?: _uiState.value.hud.totalElapsedGameMinutes,
+                )
+            }
             val plots = repository.cropPlotsFlow.first()
             val animals = repository.animalsFlow.first()
             dispatchEngine(EngineCommand.SyncCropPlots(plots))

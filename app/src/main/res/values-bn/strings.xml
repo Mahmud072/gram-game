@@ -1300,4 +1300,161 @@
     <string name="worker_status_walking">কাজের দিকে যাচ্ছে</string>
     <string name="worker_status_working">কাজ করছে</string>
     <string name="worker_status_delivering">স্টোরেজে জমা দিচ্ছে</string>
+
+    <!-- v1.3.5 Strict Progression Graph, Real Raw Inputs & 3D Hub Navigation -->
+    <string name="waypoint_union_ganj">ইউনিয়ন গঞ্জ হাট</string>
+    <string name="waypoint_river_port_char">নদী বন্দর ও চর</string>
+    <string name="waypoint_district_town">জেলা শহর</string>
+    <string name="waypoint_rice_mill">রাইস ও এগ্রো মিল</string>
+    <string name="waypoint_orchard_store">ফল বাগান কেন্দ্র</string>
+    <string name="waypoint_fishery_office">মৎস্য ও হ্যাচারি</string>
+    <string name="exp_toast_supply_bought">কাঁচামাল কেনা ও স্টোরেজে জমা হয়েছে।</string>
+    <string name="exp_err_sector_locked">আগে প্রয়োজনীয় জেলা সেক্টর আনলক করুন।</string>
+    <string name="exp_err_missing_ingredients">পর্যাপ্ত কাঁচামাল নেই। আগে ফসল তুলুন বা কিনে নিন।</string>
+    <string name="exp_action_locate_place">যান / খুঁজুন</string>
+    <string name="exp_action_buy_supply">কাঁচামাল কিনুন (৳%1$s)</string>
+    <string name="exp_badge_locked">লক করা</string>
+    <string name="exp_badge_ready">খোলার উপযুক্ত</string>
+    <string name="exp_badge_active">সক্রিয়</string>
+    <string name="exp_req_sector">সেক্টর: %1$s</string>
+    <string name="exp_req_input">কাঁচামাল: %1$s/%2$s</string>
+    <string name="exp_hatchery_growing">বড় হচ্ছে • %1$s মিনিট বাকি</string>
+    <string name="exp_section_interior">ঘরের আসবাবপত্র</string>
+    <string name="exp_section_courtyard">উঠানের সাজসজ্জা</string>
+
+    <!-- v2.0 Level 100 & Infinite Prestige Stars -->
+    <string name="rank_export_emperor">রপ্তানি সম্রাট</string>
+    <string name="rank_golden_village_master">স্বর্ণগ্রাম নির্মাতা</string>
+    <string name="rank_legendary_visionary">কিংবদন্তি স্বপ্নদ্রষ্টা</string>
+    <string name="exp_prestige_stars_title">প্রেস্টিজ স্টার: ★%1$s</string>
+    <string name="exp_prestige_bonus_badge">+%1$s%% আয় বোনাস</string>
+    <string name="roadmap_m_lv55">দৈনিক রপ্তানি চুক্তি ও সোলার পাম্প বোনাস আনলক হয়।</string>
+    <string name="roadmap_m_lv60">উচ্চ ক্ষমতার স্প্রিংকলার অটো-সেচ সুবিধা আনলক হয়।</string>
+    <string name="roadmap_m_lv65">রপ্তানি সম্রাট র‍্যাংক ও বাড়তি পাইকারি দর অর্জন।</string>
+    <string name="roadmap_m_lv70">বোট ট্রিপে গভীর নদীর বিরল মাছ ধরার সুযোগ আনলক হয়।</string>
+    <string name="roadmap_m_lv75">জেলা মেলায় দ্বিগুণ পুরস্কার বোনাস আনলক হয়।</string>
+    <string name="roadmap_m_lv80">সব সেক্টর জুড়ে স্বর্ণগ্রাম নির্মাতা র‍্যাংক অর্জন।</string>
+    <string name="roadmap_m_lv85">এলিট সোলার গ্রিড চালু হয়ে কারখানার খরচ আরও কমে।</string>
+    <string name="roadmap_m_lv90">বিশেষ বড় রপ্তানি চুক্তির স্লট আনলক হয়।</string>
+    <string name="roadmap_m_lv95">স্বর্ণ ট্রফি সম্মাননা ও সর্বোচ্চ ব্যাংক সুবিধা আনলক হয়।</string>
+    <string name="roadmap_m_lv100">কিংবদন্তি স্বপ্নদ্রষ্টা অর্জন — অসীম প্রেস্টিজ স্টার চালু!</string>
+
+    <!-- v2.0 Empire: Export Orders, Sprinkler/Solar, Mela Mini-Games & Boat Trips -->
+    <string name="exp_tab_v2_empire">সাম্রাজ্য v2</string>
+    <string name="exp_toast_order_fulfilled">রপ্তানি চুক্তি সম্পন্ন! টাকা ও এক্সপি যোগ হয়েছে।</string>
+    <string name="exp_toast_sprinkler_upgraded">স্মার্ট স্প্রিংকলার আপগ্রেড হয়েছে — প্রতিদিন অটো সেচ চলবে।</string>
+    <string name="exp_toast_solar_upgraded">সোলার পাওয়ার গ্রিড আপগ্রেড হয়েছে — জ্বালানি খরচ কমেছে!</string>
+    <string name="exp_toast_mela_reward">মেলার মিনি-গেম পুরস্কার জমা হয়েছে!</string>
+    <string name="exp_toast_boat_catch">নদীর মাছ ধরা হয়েছে এবং কোল্ড স্টোরেজে রাখা হয়েছে!</string>
+    <string name="exp_err_order_done">আজ এই চুক্তিটি ইতিমধ্যেই সম্পন্ন হয়েছে।</string>
+    <string name="exp_err_already_max">ইতিমধ্যেই সর্বোচ্চ ধাপে আপগ্রেড করা আছে।</string>
+    <string name="exp_err_mela_limit">আজকের মেলার খেলার সীমা শেষ (৩/৩)।</string>
+    <string name="exp_err_boat_limit">আজকের নৌকা ভ্রমণের সীমা শেষ (৫/৫)।</string>
+
+    <string name="v2_orders_title">দৈনিক অর্ডার ও রপ্তানি চুক্তি</string>
+    <string name="v2_orders_streak">ধারাবাহিক: %1$s দিন (+%2$s%%)</string>
+    <string name="v2_action_fulfill">জমা দিন</string>
+    <string name="v2_order_completed">সরবরাহ সম্পন্ন</string>
+    <string name="v2_order_export_badge">রপ্তানি</string>
+    <string name="v2_order_local_badge">স্থানীয়</string>
+    <string name="v2_order_have_need">আছে %1$s / লাগবে %2$s</string>
+
+    <string name="v2_utilities_title">স্মার্ট সেচ ও সোলার পাওয়ার</string>
+    <string name="v2_sprinkler_title">স্মার্ট স্প্রিংকলার গ্রিড</string>
+    <string name="v2_sprinkler_effect">প্রতিদিন %1$s টি জমিতে অটো পানি</string>
+    <string name="v2_solar_title">সোলার পাওয়ার গ্রিড</string>
+    <string name="v2_solar_effect">-%1$s%% জ্বালানি খরচ • +%2$s%% মিল গতি</string>
+    <string name="v2_action_upgrade">আপগ্রেড (৳%1$s)</string>
+    <string name="v2_badge_max">সর্বোচ্চ</string>
+    <string name="v2_tier_label">ধাপ %1$s / %2$s</string>
+
+    <string name="v2_mela_title">মেলা মিনি-গেম ও মৌসুমি উৎসব</string>
+    <string name="v2_mela_plays_left">বাকি খেলা: %1$s / %2$s</string>
+    <string name="v2_festival_active">উৎসবের দিন • ১.৫x পুরস্কার</string>
+    <string name="v2_mela_game_ring_title">মাটির রিং ছোড়া</string>
+    <string name="v2_mela_game_ring_desc">তালে তালে ট্যাপ করে লক্ষ্যে রিং ফেলুন।</string>
+    <string name="v2_mela_game_sort_title">ফসল বাছাই খেলা</string>
+    <string name="v2_mela_game_sort_desc">সোনালি ফসলের ঝুড়ি দ্রুত সাজিয়ে বাড়তি টাকা জিতুন।</string>
+    <string name="v2_mela_game_pitha_title">পিঠা উৎসব দৌড়</string>
+    <string name="v2_mela_game_pitha_desc">ভিড় ঠান্ডা হওয়ার আগেই গরম পিঠা পরিবেশন করুন।</string>
+    <string name="v2_mela_play_btn">খেলুন</string>
+    <string name="v2_mela_tap_instruction">স্কোর বাড়াতে দ্রুত টার্গেটে ট্যাপ করুন!</string>
+    <string name="v2_mela_tap_action">ট্যাপ! (+১২)</string>
+    <string name="v2_mela_finish_btn">পুরস্কার নিন</string>
+    <string name="v2_mela_score_label">স্কোর: %1$s / ১০০</string>
+    <string name="v2_festival_boishakh">বৈশাখী মেলা</string>
+    <string name="v2_festival_borsha">বর্ষা নদী উৎসব</string>
+    <string name="v2_festival_sharat">শরৎ নবান্ন মেলা</string>
+    <string name="v2_festival_nabanna">নবান্ন উৎসব</string>
+    <string name="v2_festival_poush">পৌষ পিঠা মেলা</string>
+    <string name="v2_festival_bosonto">বসন্ত রঙ উৎসব</string>
+
+    <string name="v2_boat_title">বোট ট্রিপ ও গভীর নদীর বিরল মাছ</string>
+    <string name="v2_boat_trips_left">বাকি ট্রিপ: %1$s / %2$s</string>
+    <string name="v2_boat_launch_btn">নৌকা ছাড়ুন ও মাছ ধরুন</string>
+    <string name="v2_boat_fuel_cost">জ্বালানি: ৳%1$s</string>
+    <string name="v2_boat_last_catch">শেষ শিকার: %1$s</string>
+    <string name="v2_boat_stats">মোট মাছ: %1$s • বিরল: %2$s</string>
+    <string name="v2_boat_rare_unlocked">বিরল ইলিশ ও গলদা সক্রিয়</string>
+    <string name="v2_boat_rare_hint">বিরল মাছ খোলে লেভেল ৭০ বা বৃষ্টি/বর্ষায়</string>
+
+    <string name="v2_fish_rohu">নদীর রুই</string>
+    <string name="v2_fish_katla">বড় কাতলা</string>
+    <string name="v2_fish_air">রূপালি আইড়</string>
+    <string name="v2_fish_boal">গভীর বোয়াল</string>
+    <string name="v2_fish_gold_prawn">গলদা চিংড়ি (বিরল)</string>
+    <string name="v2_fish_padma_hilsa">পদ্মার ইলিশ (বিরল)</string>
+
+    <string name="v2_item_muri_pitha">মুড়ি পিঠা</string>
+    <string name="v2_item_mustard_oil">সরিষার তেল</string>
+    <string name="v2_item_sugarcane_gur">পাটালি গুড়</string>
+    <string name="v2_item_village_cake">গ্রামের পিঠা কেক</string>
+    <string name="v2_item_dairy_ghee">খাঁটি দেশি ঘি</string>
+
+    <!-- v2.1 Serial Locks & Camera Showcase -->
+    <string name="exp_err_prereq_worker_locked">এই কর্মীকে নেওয়ার আগে আগের কর্মীকে নিয়োগ দিন।</string>
+    <string name="showcase_skip">বাদ দিন</string>
+    <string name="showcase_sub_sector">নতুন এলাকা খুলেছে — রাস্তা ও কাজ এখন চালু!</string>
+    <string name="showcase_sub_worker">কর্মী নিয়োগ হয়েছে — গ্রামে সরাসরি কাজ শুরু!</string>
+    <string name="showcase_sub_sprinkler">স্মার্ট সেচ আপগ্রেড — প্রতিদিন অটো পানি দেবে!</string>
+    <string name="showcase_sub_solar">সোলার পাওয়ার আপগ্রেড — খরচ কম ও মিলের গতি বেশি!</string>
+    <string name="showcase_sub_boat">নৌকা ট্রিপ চালু — রিভার পোর্ট চর ঘাট!</string>
+    <string name="showcase_sub_factory">কারখানায় কাজ শুরু — আসল ফসলে উৎপাদন চলছে!</string>
+    <string name="showcase_sub_locate">জায়গাটি দেখানো হচ্ছে — সোনালি পিন অনুসরণ করুন!</string>
+    <!-- v2.1 Daily Calendar, Streak Shield & Seasonal Pass -->
+    <string name="v21_bonus_title">দৈনিক বোনাস ও পাস</string>
+    <string name="v21_bonus_subtitle">%1$s মৌসুম · %2$s দিনের ধারাবাহিকতা</string>
+    <string name="v21_tab_daily">দৈনিক ক্যালেন্ডার</string>
+    <string name="v21_tab_pass">সিজনাল পাস</string>
+    <string name="v21_streak_label">বর্তমান ধারা: %1$s দিন</string>
+    <string name="v21_shields_count">শিল্ড %1$s/%2$s</string>
+    <string name="v21_shield_short">শিল্ড</string>
+    <string name="v21_shield_active_save">বোনাস শিল্ড আপনার মিস হওয়া দিন রক্ষা করবে!</string>
+    <string name="v21_clock_warning">সময় পিছিয়ে গেছে — বোনাস নিরাপদে স্থগিত রাখা হয়েছে।</string>
+    <string name="v21_daily_done_hint">আজকের উপহার নেওয়া হয়েছে। কাল আবার আসুন!</string>
+    <string name="v21_daily_ready_hint">আজকের উপহার নিয়ে আপনার স্ট্রিক বাড়ান!</string>
+    <string name="v21_weekly_strip_title">৭ দিনের ধারাবাহিক পুরস্কার</string>
+    <string name="v21_day_number">দিন %1$s</string>
+    <string name="v21_today_badge">আজ</string>
+    <string name="v21_claimed">নেওয়া হয়েছে</string>
+    <string name="v21_monthly_progress">৩০ দিনের চেস্ট অগ্রগতি: %1$s / %2$s</string>
+    <string name="v21_chest_chip">দিন %1$s</string>
+    <string name="v21_action_claim_daily">আজকের উপহার নিন</string>
+    <string name="v21_already_claimed_today">আজকেরটি নেওয়া হয়েছে</string>
+    <string name="v21_action_claim">সংগ্রহ</string>
+    <string name="v21_pass_header">%1$s সিজনাল পাস</string>
+    <string name="v21_pass_serial_hint">অর্ডার, মেলা, বোট ট্রিপ ও দৈনিক বোনাস থেকে পয়েন্ট পান। ক্রম মেনে ধাপ খুলুন।</string>
+    <string name="v21_pass_tier_title">ধাপ %1$s · %2$s পয়েন্ট</string>
+    <string name="v21_pass_prev_required">আগে ধাপ %1$s সংগ্রহ করুন</string>
+    <string name="v21_worker_prereq_prev">আগে আগের কর্মীকে নিয়োগ দিতে হবে</string>
+    <string name="v21_open_bonus_cd">দৈনিক বোনাস ও সিজনাল পাস খুলুন</string>
+    <string name="exp_toast_daily_claimed">দৈনিক বোনাস সংগ্রহ হয়েছে!</string>
+    <string name="exp_toast_daily_milestone">মাইলস্টোন চেস্ট ও দৈনিক বোনাস সংগ্রহ হয়েছে!</string>
+    <string name="exp_toast_daily_shield_saved">বোনাস শিল্ড আপনার ধারা রক্ষা করেছে! বোনাস পাওয়া গেছে।</string>
+    <string name="exp_err_daily_claimed">আজকের দৈনিক বোনাস আগেই নেওয়া হয়েছে।</string>
+    <string name="exp_err_daily_clock">সময় পিছিয়ে যাওয়ায় বোনাস নিরাপদে বন্ধ রাখা হয়েছে।</string>
+    <string name="exp_toast_pass_claimed">সিজনাল পাসের পুরস্কার সংগ্রহ হয়েছে!</string>
+    <string name="exp_err_pass_claimed">এই ধাপটি আগেই সংগ্রহ করা হয়েছে।</string>
+    <string name="exp_err_pass_prev_locked">আগে আগের পাস ধাপটি সংগ্রহ করুন।</string>
+    <string name="exp_err_pass_points_low">এই ধাপের জন্য এখনো পর্যাপ্ত পয়েন্ট হয়নি।</string>
 </resources>

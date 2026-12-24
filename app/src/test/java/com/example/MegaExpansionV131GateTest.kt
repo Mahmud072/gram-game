@@ -16,6 +16,7 @@ import com.example.data.db.DatabaseMigrations
 import com.example.data.db.DistrictSectorEntity
 import com.example.data.db.FurnitureItemEntity
 import com.example.data.db.PlayerXpEntity
+import com.example.data.db.StorageItemEntity
 import com.example.data.db.WorkerEntity
 import com.example.data.repository.ExpansionOpResult
 import com.example.data.repository.ExpansionRepository
@@ -35,6 +36,7 @@ import com.example.domain.FurnitureCatalog
 import com.example.domain.FurnitureGridValidator
 import com.example.domain.FurniturePlaceResult
 import com.example.domain.HatcheryCatalog
+import com.example.domain.ItemIds
 import com.example.domain.MarketPriceBoardEngine
 import com.example.domain.PlayerRankTier
 import com.example.domain.PlayerXpEngine
@@ -95,7 +97,7 @@ class MegaExpansionV131GateTest {
         assertEquals(1, PlayerXpEngine.evaluate(-500L).level)
         val overflowSnap = PlayerXpEngine.evaluate(Long.MAX_VALUE)
         assertTrue(overflowSnap.totalXp <= PlayerXpEngine.MAX_SAFE_XP)
-        assertEquals(PlayerRankTier.MYTHIC_VISIONARY, overflowSnap.rank)
+        assertEquals(PlayerRankTier.LEGENDARY_VISIONARY, overflowSnap.rank)
 
         // CSV claimed levels round-trip
         val csv = PlayerXpEngine.formatClaimedLevels(setOf(5, 2, 11))
@@ -219,7 +221,9 @@ class MegaExpansionV131GateTest {
                 // Unlock Union Ganj sector
                 assertTrue(repo.unlockDistrictSector(DistrictSectorIds.UNION_GANJ, 23) is ExpansionOpResult.Success)
 
-                // Factory -> Cold Storage -> Sell round-trip
+                // Factory -> Cold Storage -> Sell round-trip (requires real raw rice input)
+                assertTrue(repo.startFactoryBatch("mill_rice", currentGameMinute = 100.0) is ExpansionOpResult.Failure)
+                migratedDb.storageItemDao().upsert(StorageItemEntity(ItemIds.CROP_RICE, quantity = 2))
                 val startRes = repo.startFactoryBatch("mill_rice", currentGameMinute = 100.0)
                 assertTrue(startRes is ExpansionOpResult.Success)
                 val jobId = migratedDb.factoryJobDao().getActiveJobs().first().jobId
